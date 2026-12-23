@@ -1,0 +1,13 @@
+node_modules/
+/source/bundle.js
+/source/*.jpg
+/source/*.jpeg
+/source/*.png
+/source/*.webm
+/source/*.mp4
+/source/*.log
+/source/*-report.json
+.env
+.env.*
+.DS_Store
+Thumbs.db
