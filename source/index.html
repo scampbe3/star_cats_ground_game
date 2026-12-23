@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Star Cats · Relay 07</title>
+<style>
+*{box-sizing:border-box} :root{--amber:#ffbe59;--ice:#83eeff;--navy:#0d192b;--mono:'Consolas',monospace;--bold:'Arial Black','Segoe UI Black',Arial,sans-serif}
+body{margin:0;overflow:hidden;color:#f4f6f6;background:#101c2c;font:16px 'Segoe UI',Arial,sans-serif;user-select:none}
+canvas,.screen,#vignette{position:fixed;inset:0;width:100%;height:100%}
+#game{z-index:0;touch-action:none}
+#hud{pointer-events:none;z-index:2}
+#vignette{z-index:1;pointer-events:none;background:radial-gradient(ellipse farthest-side at 53% 47%, transparent 51%,#09132926 90%,#09132955 130%)}
+.screen{z-index:3;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:5.5vh 6.1vw;background:linear-gradient(90deg,#070f20ee 0%,#091529c4 23%,#08142660 44%,transparent 68%),linear-gradient(0deg,#070f20ad,transparent 23%)}
+[hidden]{display:none!important}
+.brand{display:flex;align-items:center;font:italic 900 clamp(17px,1.68vw,30px) var(--bold);letter-spacing:.075em;position:absolute;top:6%;left:6.1vw;gap:.55em}
+.brand svg{height:1.65em;width:1.9em}
+sup{color:var(--amber);font-size:.61em}
+.mono,.tiny,kbd,.over,button{font:bold clamp(11px,.94vw,17px) var(--mono);letter-spacing:.115em;text-transform:uppercase}
+.over{color:var(--amber);display:flex;align-items:center;gap:14px}
+.over:before{content:'';width:45px;height:3px;background:currentColor;box-shadow:0 0 10px #ffb13677}
+h1,h2{font:italic 900 min(8.1vw,14vh) / 1 var(--bold);letter-spacing:-.081em;margin:.095em 0 .145em -.045em;white-space:nowrap}
+h1 span,h2 span{color:var(--amber)}
+h2{font-size:min(6.2vw,12vh);margin-bottom:.22em}
+p{margin:0;color:#e0e6ee;line-height:1.6;font-size:clamp(14px,1.28vw,24px);font-weight:500;max-width:34vw}
+#title .actions{gap:10px}#title .actions button:not(.primary){padding:0 1.22em}#title .primary{min-width:12.3vw}.actions{display:flex;gap:14px;margin-top:5.3vh;align-items:center;flex-wrap:wrap}
+button{cursor:pointer;color:inherit;display:inline-flex;justify-content:center;align-items:center;gap:1.1em;transition:background .15s,transform .15s,color .15s;min-height:clamp(44px,4.05vw,76px);padding:0 1.72em;border:1px solid #bac7d26b;background:#0d1c31a6}
+button:hover,button.active{color:var(--navy);background:#e3f6ff;border-color:#e3f6ff}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:2px solid white;outline-offset:4px}
+.primary{background:var(--amber);color:var(--navy);gap:2.3em;min-width:15.4vw;border:none;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px), calc(100% - 13px) 100%,0 100%);font:bold clamp(15px,1.18vw,24px) 'Segoe UI',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.primary:hover{background:#ffe0a7}
+.primary:after{content:'❯❯';font-size:.96em;font-weight:900;letter-spacing:-.3em;transform:skewX(-8deg)}
+#pick,#pick label{display:flex;align-items:center;gap:1em}
+#pick{flex-wrap:wrap;gap:1em 2em;margin-top:1.8vh;font-size:clamp(10px,.84vw,15px);color:#dae8f1;letter-spacing:.09em}
+#pick select{font:inherit;letter-spacing:.07em;text-transform:uppercase;min-width:10em;padding:.49em .66em;background:#0d1c31e6;color:var(--ice);border:1px solid #bac7d26b;cursor:pointer}
+#pick #area{min-width:13em}
+#pick option{background:var(--navy)}
+.keys{position:absolute;left:6.1vw;right:6.1vw;bottom:5.4vh;display:grid;grid-template-columns:repeat(7,max-content);grid-template-rows:repeat(2,auto);grid-auto-flow:column;row-gap:1.15vh;justify-content:space-between;align-items:center}
+.keys span{display:flex;align-items:center;gap:.52em;font-size:clamp(9px,.89vw,16px);text-transform:uppercase;letter-spacing:.045em;color:#f3f7ff;font-weight:600;white-space:nowrap;text-shadow:0 1px 4px #000}
+kbd{color:white;letter-spacing:.025em;font-size:1.05em;border:1px solid #d6ebff75;background:#0b1727bf;padding:.3em .52em;border-radius:4px;box-shadow:0 2px #d6ebff38}
+#pause .keys:before{content:'Shotgun · Click to fire. Hold to charge, then release or let the bar fill to fire automatically.\A Katana · Chain three clicks. Steer the spin with A/D. During the lunge, W extends and S brakes.\A Middle-click to guard the front 120°. Raise guard just before a combo hit to parry Vex.';position:absolute;left:0;bottom:calc(100% + 1.8vh);font-size:clamp(11px,1.04vw,16px);color:#d3e8f8;white-space:pre-line;line-height:1.6}
+#pause,#result{background:linear-gradient(90deg,#071122ee,#09152b99 51%,#09152b55);backdrop-filter:blur(6px)}
+#pause .actions,#result .actions{margin-top:3.5vh}
+#prefs{position:absolute;right:4.3vw;top:5.8%;display:flex;gap:10px;z-index:6}
+#prefs button{min-height:38px;padding:0 1em;font-size:12px;letter-spacing:.085em}
+#prefs svg{width:17px;height:17px}
+#lab{background:linear-gradient(90deg,#081325aa,transparent 44%);pointer-events:none;justify-content:flex-start;padding-top:6vh;--gap:clamp(3px,.72vh,9px);--panel:min(31vw,456px)}
+#lab>*{pointer-events:auto}
+#lab h2{font-size:min(4.7vw,8vh);margin:.22em 0 .34em}
+#lab button{min-height:clamp(23px,4.46vh,52px);padding:0 .86em;font-size:clamp(10px,.98vw,16px);letter-spacing:.08em;white-space:nowrap}
+#lab .row{display:flex;gap:var(--gap);width:var(--panel)}
+#lab .row button{flex:1}
+#lab .actors button{padding:0 .48em;font-size:clamp(9px,.92vw,15px);letter-spacing:.04em}
+#lab .actors{min-width:max-content}
+#lab .active{color:#0c1f32;background:var(--amber);border-color:var(--amber)}
+#lab #labweapon{color:var(--ice);border-color:#82eeff9e}
+#lab #labweapon:hover{color:#0c1f32}
+#lab #labweapon::after{content:'⇄';font:1.25em Arial}
+#clips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin:2.2vh 0 1.66vh;width:var(--panel)}
+#lab .tiny{color:#bbd5ec;margin-bottom:1vh}
+#labfooter{position:absolute;bottom:5vh;display:flex;align-items:center;gap:1em}
+#labhelp{position:absolute;right:5vw;bottom:5vh;text-align:right;line-height:2}
+input{accent-color:var(--amber);cursor:pointer;width:15vw}
+#loading{z-index:7;align-items:center;background:#0a1526;gap:3vh}
+#loading svg{width:86px}
+#loading .mono{letter-spacing:.3em}
+#loading:after{content:'';width:175px;height:3px;background:linear-gradient(90deg,transparent 0%,#fdc279 50%,transparent 100%);background-size:70%;animation:slide .85s linear infinite}
+@keyframes slide{to{background-position:-233% 0}}
+#sensitivity{display:flex;align-items:center;gap:.8em;margin-top:max(3.2vh,1.85em)}
+#sensitivity label{margin-right:.6em}
+#sensitivity .scale{position:relative;width:15vw;margin:0 8px}
+#sens{display:block;width:calc(100% + 16px);margin:0 -8px}
+#sensitivity output{position:absolute;bottom:calc(100% + 2px);transform:translateX(-50%);color:var(--amber);letter-spacing:.03em;pointer-events:none}
+@media(max-width:1050px){
+ .keys{left:4.8vw;right:4.8vw}
+ .keys span{letter-spacing:.02em;gap:.38em}
+ kbd{padding:.28em .4em}
+ #lab{--panel:max(236px,29.7vw)}
+ #lab #labhelp{font-size:10px;bottom:3.4vh}
+ #lab button{padding:0 .45em;gap:.46em;letter-spacing:.045em}
+}
+@media(max-aspect-ratio:6/5){#labhelp{display:none}.actions{gap:8px}button{padding:0 1.1em}#lab{--panel:max(35vw,232px)}}
+@media(max-width:920px){.keys{grid-template-columns:repeat(5,max-content);grid-template-rows:repeat(3,auto)}}
+@media(max-width:665px){.keys{grid-template-columns:repeat(3,max-content);grid-template-rows:repeat(5,auto)}}
+@media(max-width:410px){.keys span{font-size:2.1vw;gap:.26em;letter-spacing:0}}
+@media(max-height:640px){#lab{padding-top:4.8vh}#lab button{min-height:clamp(18px,4.6vh,29px)}#labfooter{bottom:3vh}.keys{bottom:4%}.brand{top:4%}.actions{margin-top:3.5vh}}
+#clips:has(button:nth-child(20):not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
+#clips button:nth-child(20){grid-column:span 2}
+#clips button:nth-child(19):has(+button[hidden]){grid-column:1/-1}
+#lab #clips button{padding-inline:3px}
+@media(max-height:410px){#lab{--gap:2px;padding-top:3vh}#lab h2{font-size:6vh}#lab button{min-height:clamp(16px,4.6vh,19px)}#labfooter{bottom:2.6vh}}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs><symbol id="crest" viewBox="0 0 72 60"><path fill="#ffbe59" d="M6 4 26 14 36 2 46 14 66 4 61 30 36 56 11 30Z"/><path fill="#101b2d" d="M13 13 28 20H44L59 13 55 30 36 49 17 30Z"/><path fill="#fff6dd" d="m19 24 13 4 2 6-10-4zm34 0-13 4-2 6 10-4zM31 37H41L36 42Z"/><path fill="#ffbe59" d="M36 10 37.8 17 44 19 37.8 21 36 27 34.2 21 28 19 34.2 17Z"/></symbol></defs></svg>
+<canvas id="game"></canvas><div id="vignette"></div><canvas id="hud"></canvas>
+<section class="screen" id="loading"><svg viewBox="0 0 72 60"><use href="#crest"/></svg><div class="mono" id="status">Preparing the relay</div></section>
+<section class="screen" id="title" hidden>
+<div class="brand"><svg viewBox="0 0 72 60"><use href="#crest"/></svg>STAR CATS</div>
+<div class="over">Cascade Basin &nbsp; / &nbsp; Raid</div>
+<h1>RELAY <span>07</span></h1>
+<p>Fight through the arena, seize the crossing<br>and clear the wreck in the harbor.</p>
+<div class="actions"><button id="deploy" class="primary">Raid</button><button id="survive" title="Fight five waves anywhere in the basin">Survival</button><button id="explore" title="Walk the basin without enemies. Press H to hide or show Rose.">Explore</button><button class="inspect">Inspect rigs</button></div>
+<div class="mono" id="pick"><label>Survival &amp; Explore start <select id="area" aria-label="Survival and Explore starting area"></select></label>
+<label>Ruins <select id="ruins" aria-label="Ruins style"><option value="alloy">Sci-fi</option><option value="stone">Stone</option></select></label></div>
+<div class="keys" id="keys">
+<span><kbd>WASD</kbd>Move</span><span><kbd>Shift + W</kbd>Sprint</span>
+<span><kbd>Space</kbd>Jump &nbsp; <kbd>E</kbd>Climb</span><span><kbd>Space ×2</kbd>Boot jets</span>
+<span><kbd>Q</kbd>Lock on</span><span><kbd>Alt</kbd>Roll &nbsp; <kbd>F</kbd>Dash</span>
+<span><kbd>LMB</kbd>Fire / charge / strike</span><span><kbd>RMB</kbd>Secondary</span>
+<span><kbd>1 / Wheel ↓</kbd>Gun / katana</span><span><kbd>2 / Wheel ↑</kbd>Secondary</span>
+<span><kbd>R</kbd>Reload</span><span><kbd>MMB</kbd>Zoom / Guard</span>
+<span><kbd>C</kbd>Crouch</span><span><kbd>Tab</kbd>Map &nbsp; <kbd>Esc</kbd>Pause</span>
+</div>
+</section>
+<section class="screen" id="pause" hidden><div class="over"><span id="runMode">Raid</span> / Relay 07</div><h2>PAUSED</h2><p id="exploreHint" hidden>Press H to hide or show Rose</p>
+<div class="actions"><button class="primary" id="resume">Resume</button><button class="inspect">Inspect rigs</button><button class="quit">End run</button></div>
+<div class="mono" id="sensitivity"><label for="sens">Mouse sensitivity</label><span aria-hidden="true">0</span>
+<div class="scale"><input type="range" id="sens" min=".15" max="2" step=".05" value=".65"><output for="sens" id="sensValue"></output></div>
+<span aria-hidden="true">100</span></div></section>
+<section class="screen" id="result" hidden><div class="over" id="summary"></div><h2 id="outcome"></h2><p id="stats"></p>
+<div class="actions"><button id="again" class="primary">Retry</button><button class="quit">Main menu</button></div></section>
+<section class="screen" id="lab" hidden>
+<div class="over">Animation lab</div><h2 id="actorname">ROSE</h2>
+<div class="row actors"><button id="crimson">Rose</button><button id="aegis">Jackal</button><button id="brute">Brute</button><button id="vex">Vex</button><button id="labweapon" title="Switch primary weapon">Shotgun</button></div>
+<div id="clips"></div>
+<div class="row"><button id="bones">Skeleton</button><button id="slow">¼ speed</button></div>
+<div id="labfooter"><button id="back">‹ Back</button><button id="freeze">Pause</button><input type="range" aria-label="Animation position" id="playhead" min="0" max="1" value="0" step=".001"></div>
+<div class="tiny" id="labhelp">Drag to orbit &nbsp; / &nbsp; Scroll to zoom<br>Right-drag to pan</div>
+</section>
+<div id="prefs" hidden><button id="sound">Audio on</button><button title="Fullscreen" aria-label="Fullscreen" id="full"><svg viewBox="0 0 20 20"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg></button></div>
+<script src="bundle.js"></script></body></html>

@@ -7,6 +7,7 @@ node_modules/
 /source/*.mp4
 /source/*.log
 /source/*-report.json
+/outputs/*.html
 .env
 .env.*
 .DS_Store
