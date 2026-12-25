@@ -20,12 +20,19 @@ const { formSquad, loadouts, Vector3 } = new Function(
 const kit = loadouts.find((a) => a.name === 'Vandal')
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 const body = (z) => ({ position: V(0, 0, z), scale: V(1, 1, 1) })
-function lane(line, clear = () => true) {
+function lane(line, clear = () => true, anchor = null) {
   const g = { time: 0, velocity: V(), crouch: 0, rollWeight: 0 }
   const player = { root: body(8) }
   const e = { root: body(0), loadout: kit, cd: 0, life: 60, grounded: true }
   const arena = { onFloor: (p) => p, line, path: (p, q) => [q] }
-  const squad = formSquad(g, [e], player, {}, arena, clear)
+  const team = [e]
+  if (anchor) {
+    const friend = { root: body(8), life: 300 }
+    friend.root.position.x = anchor
+    team.push(friend)
+  }
+  const squad = formSquad(g, team, player, {}, arena, clear)
+  if (anchor) Object.assign(team[1], { canSee: true, task: 'suppress' })
   g.time = 5
   e.canSee = true
   e.intent = { order: 'hold', fireAt: g.time }
@@ -59,4 +66,12 @@ assert.equal(
   'hold',
   'no shot through cover',
 )
+for (const x of [-14, 14]) {
+  const { e } = lane(
+    () => true,
+    () => true,
+    x,
+  )
+  assert.ok(e.goal.x * x < 0, 'cross to the opposite flank from the suppressing gunner')
+}
 console.log('Vandal flanks to either side, commits to the exit and rejects blocked lanes.')

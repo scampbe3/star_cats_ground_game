@@ -1,5 +1,6 @@
 import { atelier, tau, v } from './masonry.js'
 import { ground } from './ground.js'
+import { registerProp, markProp } from './placements.js'
 const { sin, cos, PI } = Math
 export const homeBoxes = []
 const noop = () => {}
@@ -11,6 +12,9 @@ export function homes(scene, plants) {
     [-78, -68, true],
     [-96, -45, false],
   ]) {
+    const id = sun ? 'cliff-house-north' : 'cliff-house-south',
+      first = homeBoxes.length
+    if (scene) markProp(id)
     // Limewashed stone, scalloped kiln tiles, bronze condensers. East and
     // south doors frame the two different overlooks from the sleeping bays.
     const clay = 0xc88e61,
@@ -155,6 +159,17 @@ export function homes(scene, plants) {
       }
     }
     flush('Cliff dwelling', true)
+    if (scene) markProp()
+    else
+      registerProp(
+        id,
+        sun ? 'North cliff house' : 'South cliff house',
+        'Buildings',
+        x,
+        22,
+        z,
+        homeBoxes.slice(first),
+      )
   }
 }
 homes()

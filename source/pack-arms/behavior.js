@@ -10,15 +10,42 @@ export function createTactics({ profile: p, primary }, random = Math.random) {
     shootAt = 0,
     fireAt = null
   let sprintUntil = 0,
-    burstAt = null
+    burstAt = null,
+    retreatUntil = 0
+  const deliberate = primary.kind === 'sniper' || primary.kind === 'chargedBolt'
   return function step(
     now,
-    { distance, visible, lowVisible = visible, canMove = true, canFire = true, normalPace = 2.6 },
+    {
+      distance,
+      visible,
+      lowVisible = visible,
+      canMove = true,
+      canFire = true,
+      normalPace = 2.6,
+      ascending = false,
+    },
   ) {
     const inRange = visible && distance <= Math.min(primary.range, p.engage)
-    const pushed = visible && distance < p.withdraw && canMove
-    const hold = inRange && !pushed && (!canMove || now >= relocateUntil)
-    if (fireAt !== null && now >= fireAt + primary.duration) fireAt = null
+    // Inside his preferred range Morrow used to retreat indefinitely.
+    // Take the shot, then use the bolt cycle to make space for the next.
+    if (fireAt !== null && now >= fireAt + primary.duration) {
+      fireAt = null
+      if (deliberate) retreatUntil = shootAt - 0.25
+    }
+    const pushed = visible && distance < p.withdraw && canMove && (!deliberate || now < retreatUntil)
+    // The new firing position only starts when the boots land. Preserve
+    // the weapon cycle while moving onto it.
+    if (ascending) relocateUntil = 0
+    const hold = !ascending && inRange && !pushed && (!canMove || now >= relocateUntil)
+    // Losing a sightline before the trigger breaks still requires the
+    // entire warning again. Only a released round costs a full cycle.
+    if (
+      deliberate &&
+      fireAt !== null &&
+      now - fireAt < primary.times[0] &&
+      (!hold || !canFire || (low && !lowVisible))
+    )
+      shootAt = now + 0.18
 
     if (!hold) {
       postUntil = 0

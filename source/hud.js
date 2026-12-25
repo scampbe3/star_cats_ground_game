@@ -1,4 +1,5 @@
 import { primaryStats, spreadFactor } from './arsenal.js'
+import { secondaryCooldowns } from './equipment.js'
 const canvas = document.getElementById('hud'),
   c = canvas.getContext('2d')
 const ink = '#091526e8',
@@ -39,6 +40,8 @@ const two = (x) => String(x).padStart(2, '0')
 const steel = '#bfcede',
   track = '#405369',
   deep = '#091526'
+const allyBlue = '#59c7ff',
+  enemyRed = '#ff5059'
 const sat = (x) => min(1, max(0, x))
 const seconds = (t) => (Math.ceil(t * 10) / 10).toFixed(1) + 's'
 // Anchor the bracket in the ribcage using the same pose that is about
@@ -168,7 +171,7 @@ export function draw(g, cam, player, foes) {
   let mark = null
   for (let e of remaining) {
     // The HUD is drawn after the rigs have rendered. Reuse those matrices
-    // so health and charge markers follow the actual crouch, tuck and climb.
+    // so warning markers follow the actual crouch, tuck and climb.
     const joint = (name) => e.skin.skeleton.getBoneByName(name).matrixWorld.elements
     const head = joint('head'),
       chest = joint('chest')
@@ -223,10 +226,6 @@ export function draw(g, cam, player, foes) {
       if (locked && g.lockLost > 0) continue
       c.shadowColor = '#120d1c'
       c.shadowBlur = 4
-      if (!e.vex && (e.life < e.max || e.charge)) {
-        rect(u - 24, v - 10, 48, 5, ink)
-        rect(u - 23, v - 9, (46 * e.life) / e.max, 3, e.charge ? gold : red)
-      }
       if (!locked)
         poly(
           [
@@ -239,7 +238,7 @@ export function draw(g, cam, player, foes) {
       c.shadowBlur = 0
       if (windingUp) {
         c.save()
-        c.translate(u, v - (e.life < e.max ? 26 : 18))
+        c.translate(u, v - 18)
         c.beginPath()
         c.arc(0, 0, 13, 0, 2 * PI)
         c.fillStyle = deep
@@ -275,67 +274,142 @@ export function draw(g, cam, player, foes) {
   if (g.banner > 0) {
     const top = g.danger ? max(h * 0.272, min(h * 0.184, 154) + 62) : h * 0.272
     c.globalAlpha = min(g.banner * 2, 1)
+    // Keep the area name readable against the outpost's ceiling lights.
+    c.save()
+    c.shadowColor = '#030d1c'
+    c.shadowBlur = 6
+    c.shadowOffsetY = 2
+    c.font = 'italic bold 27px ' + wide
+    c.textAlign = 'center'
+    c.strokeStyle = 'rgba(7,18,32,.82)'
+    c.lineWidth = 3
+    c.lineJoin = 'round'
+    c.strokeText(g.bannerText, 0, -top)
     label(g.bannerText, 0, -top, 27, white, 'center', wide, true)
+    c.restore()
     line(-54, -top + 12, 54, -top + 12, gold, 3)
     c.globalAlpha = 1
   }
   if (g.danger) grenadeAlert(g, player.root.position, w, h)
   c.restore()
   const inset = Math.round(min(32, w * 0.033, h * 0.038))
+  const raidWidth = 272,
+    panel = g.raid ? raidWidth : 194
+  const panelScale = min(1, w / 920)
+  // Keep the compass and section label apart on small displays.
+  const scaleLeft = g.route ? min(1, w / 1024) : panelScale
   c.save()
   c.translate(inset, inset)
-  if (g.duel && foes[0]) {
-    // Leave the centre above the reticle clear throughout a diving attack.
-    const v = foes[0],
-      length = min(304, w * 0.39)
-    poly(
-      [
-        [0, 0],
-        [length, 0],
-        [length, 58],
-        [length - 12, 70],
-        [0, 70],
-      ],
-      ink,
+  c.scale(scaleLeft, scaleLeft)
+  poly(
+    [
+      [0, 0],
+      [panel, 0],
+      [panel, 44],
+      [panel - 12, 56],
+      [0, 56],
+    ],
+    ink,
+  )
+  rect(0, 0, 4, 56, gold)
+  const progress = two(g.wave) + ' / ' + two(g.waveCount)
+  const count = two(remaining.length) + (remaining.length === 1 ? ' HOSTILE' : ' HOSTILES')
+  if (g.raid) {
+    label(progress, 17, 23, 14, steel)
+    label(g.section, 88, 24, 16, white, 'left', wide, true)
+    const waveText = g.raidWaves ? 'WAVE ' + g.raidWave + '/' + g.raidWaves + '  ·  ' : ''
+    const clearText =
+      g.raidWave < g.raidWaves
+        ? 'WAVE CLEAR'
+        : g.section === 'SWITCHBACKS' && !g.upperPass
+          ? 'LOWER BEND CLEAR'
+          : 'AREA CLEAR'
+    label(
+      !remaining.length ? clearText : g.duel ? 'DEFEAT VEX' : waveText + 'DEFEAT ' + count,
+      18,
+      44,
+      14,
+      gold,
     )
-    rect(0, 0, 4, 70, gold)
-    label('VEX', 17, 24, 18, white, 'left', wide, true)
-    label(Math.ceil(max(0, v.life)) + ' / ' + v.max, length - 16, 24, 14, white, 'right')
-    meter(17, 33, length - 33, 7, v.life / v.max, red)
-    label('WAVE 01 / 01', 17, 58, 13, gold)
-    const stopped = g.time < v.vexState?.blockedUntil
-    const parried = v.vexState?.mode === 'parried'
-    if ((parried || stopped || v.guarding) && v.life > 0 && length > 200)
-      label(
-        parried ? 'PARRIED' : stopped ? 'BLOCKED' : 'GUARD',
-        length - 18,
-        58,
-        13,
-        parried ? ice : gold,
-        'right',
-      )
   } else {
-    poly(
-      [
-        [0, 0],
-        [194, 0],
-        [194, 44],
-        [182, 56],
-        [0, 56],
-      ],
-      ink,
-    )
-    rect(0, 0, 4, 56, gold)
-    label('WAVE ' + two(g.wave) + ' / ' + two(g.waveCount), 17, 24, 17, white, 'left', wide, true)
-    label(two(remaining.length) + (remaining.length === 1 ? '  HOSTILE' : '  HOSTILES'), 18, 44, 14, gold)
+    label('WAVE ' + progress, 17, 24, 17, white, 'left', wide, true)
+    label(g.duel && remaining.length ? 'DEFEAT VEX' : count, 18, 44, 14, gold)
   }
   c.restore()
+  targetBar(g, w, inset, raidWidth * panelScale)
   c.shadowBlur = 5
   c.shadowColor = '#071022'
   label('SCORE', w - inset, inset + 14, 14, white, 'right')
   label(String(g.score).padStart(6, '0'), w - inset, inset + 45, 27, white, 'right', wide, true)
   c.shadowBlur = 0
   equipment(g, inset, h - inset)
+  c.restore()
+}
+// Use a single health scale for ordinary encounters, allies and the boss.
+// Only available screen space controls its width. Aim can switch targets
+// on any frame, so draw the exact fraction without carrying a trailing fill.
+function targetBar(g, w, inset, panel) {
+  // Snapshot the visible readout. A fading bar must never extend aim assist
+  // or reveal health or guard changes behind a wall.
+  const actor = g.sighted
+  if (actor) {
+    const ally = actor === g.turret
+    const view = (g.targetDisplay ??= {})
+    view.seen = g.time
+    view.ally = ally
+    view.health = ally ? actor.hp : actor.life
+    view.capacity = actor.max
+    view.name = ally
+      ? 'AUTO TURRET'
+      : actor.vex
+        ? 'VEX'
+        : actor.drone
+          ? 'DRONE'
+          : actor.brute
+            ? 'BRUTE'
+            : actor.reserve?.toUpperCase() || 'JACKAL'
+    view.guard = !actor.vex
+      ? ''
+      : actor.vexState?.mode === 'parried'
+        ? 'PARRIED'
+        : g.time < actor.vexState?.blockedUntil
+          ? 'BLOCKED'
+          : actor.guarding
+            ? 'GUARD'
+            : ''
+  }
+  if (!g.targetDisplay) return
+  const { seen, ally, health, capacity, name, guard } = g.targetDisplay
+  const opacity = 1 - (g.time - seen) / 1.5
+  if (opacity <= 0) {
+    g.targetDisplay = null
+    return
+  }
+  if (g.map) return
+  const color = ally ? allyBlue : enemyRed
+  const room = min(496, w * 0.43, w - 2 * (inset + panel + 18))
+  const width = max(254, room),
+    scale = room / width
+  c.save()
+  c.translate((w - room) * 0.5, 0)
+  c.scale(scale, scale)
+  c.globalAlpha = opacity
+  poly(
+    [
+      [0, 0],
+      [width, 0],
+      [width, 45],
+      [width - 11, 56],
+      [11, 56],
+      [0, 45],
+    ],
+    ink,
+  )
+  rect(15, 11, 4, 14, color)
+  label(name, 27, 24, 16, white, 'left', wide, true)
+  if (guard) label(guard, 76, 23, 13, guard === 'PARRIED' ? ice : gold)
+  label(Math.ceil(health) + ' / ' + capacity, width - 15, 24, 15, white, 'right')
+  meter(15, 32, width - 30, 12, health / capacity, color)
   c.restore()
 }
 function arc(x, y, r, start, end, color, width) {
@@ -489,16 +563,15 @@ function combo(g) {
   const k = g.slash?.kind
   return k === 'light' ? 1 : k === 'medium' ? 2 : k ? 3 : g.chain?.next === 'medium' ? 1 : g.chain ? 2 : 0
 }
-function magazine(g, r, accent) {
+function magazine(g, r) {
   const width = 4.65,
     length = 8.1
-  const color = g.ammo === 1 ? '#ff9060' : accent
   for (let i = 0; i < g.ammo; i++) {
     const angle = PI * 0.5 + 1.33 * (0.5 - i / (g.capacity - 1))
     c.save()
     c.rotate(angle)
     rect(r - length - 5.4, -width * 0.5 - 1, length + 2, width + 2, '#031120e6')
-    rect(r - length - 4.4, -width * 0.5, length, width, color)
+    rect(r - length - 4.4, -width * 0.5, length, width, ice)
     c.restore()
   }
 }
@@ -523,7 +596,7 @@ function reticle(g, r, mark) {
   // Keep the lock above the sight outline but the rounds and aim dot
   // above both, including when the camera sweeps across the marked foe.
   if (mark) drawLock(mark, g)
-  magazine(g, r, accent)
+  magazine(g, r)
   if (g.charge) capacitor(g.charge)
   c.lineCap = 'round'
   if (g.toss > 0) {
@@ -657,6 +730,8 @@ function equipment(g, x, y) {
     w = 326
   if (t && t.hp > 0) {
     const life = max(0, Math.ceil(t.ttl ?? 60 - t.age))
+    c.save()
+    c.translate(0, -13)
     poly(
       [
         [0, -151],
@@ -673,33 +748,42 @@ function equipment(g, x, y) {
     deviceIcon(true, ice)
     c.restore()
     label('TURRET', 41, -130, 14, white)
-    meter(99, -139, 49, 7, t.hp / t.max, t.hp > 25 ? ice : red)
+    meter(99, -139, 49, 7, t.hp / t.max, allyBlue)
     label(String(Math.ceil(t.hp)), 181, -130, 15, white, 'right')
     line(191, -143, 191, -127, track)
     label(life + 's', 229, -130, 15, gold, 'right')
+    c.restore()
   }
   const plate = c.createLinearGradient(0, 0, w, 0)
   plate.addColorStop(0, '#081628ee')
   plate.addColorStop(1, '#081627dc')
   poly(
     [
-      [0, -115],
-      [w - 14, -115],
-      [w, -101],
+      [0, -128],
+      [w - 14, -128],
+      [w, -114],
       [w, 0],
       [0, 0],
     ],
     plate,
   )
-  rect(0, -115, 4, 46, accent)
-  rect(0, -69, 4, 37, cd ? track : gold)
-  rect(5, -69, w - 5, 1, '#cedfff33')
+  rect(0, -128, 4, 38, cd ? track : gold)
+  rect(0, -90, 4, 46, accent)
+  rect(5, -90, w - 5, 1, '#cedfff33')
   c.save()
-  c.translate(16 + (katana ? -3 : 0), -97)
+  c.translate(51, -109)
+  c.scale(0.93, 0.93)
+  deviceIcon(secondary, cd ? steel : gold)
+  c.restore()
+  label(secondary ? 'AUTO TURRET' : 'GRENADE', 98, -103, 15, white, 'left', wide, true)
+  label(cd ? seconds(cd) : 'READY', 310, -103, 16, cd ? gold : ice, 'right')
+  if (cd) rect(258, -97, 52 * sat(1 - cd / secondaryCooldowns[secondary]), 2, gold)
+  c.save()
+  c.translate(16 + (katana ? -3 : 0), -72)
   c.scale(0.79, 0.79)
   primaryIcon(katana, accent)
   c.restore()
-  label(katana ? 'LASER KATANA' : 'LASER SHOTGUN', 98, -86, 15, white, 'left', wide, true)
+  label(katana ? 'LASER KATANA' : 'LASER SHOTGUN', 98, -61, 15, white, 'left', wide, true)
   if (katana) {
     const name =
       g.perfectFlash > 0
@@ -709,42 +793,32 @@ function equipment(g, x, y) {
           : g.block > 0
             ? 'GUARD'
             : { sweep: 'SWEEP', plunge: 'DIVE', lunge: 'DASH' }[g.slash?.kind]
-    if (name) label(name, 310, -86, 16, ice, 'right')
+    if (name) label(name, 310, -61, 16, ice, 'right')
     else
       for (let i = 0; i < 3; i++) {
         const x = 248 + i * 21
         poly(
           [
-            [x, -85],
-            [x + 7, -100],
-            [x + 22, -100],
-            [x + 15, -85],
+            [x, -60],
+            [x + 7, -75],
+            [x + 22, -75],
+            [x + 15, -60],
           ],
           i < combo(g) ? ice : '#55687c',
         )
       }
   } else {
     const count = g.ammo <= capacity * 0.23 ? '#ff9567' : accent
-    label(String(g.ammo), 282, -81, 32, count, 'right', wide, true)
-    label('/' + capacity, 311, -82, 17, steel, 'right')
+    label(String(g.ammo), 282, -56, 32, count, 'right', wide, true)
+    label('/' + capacity, 311, -57, 17, steel, 'right')
   }
-  if (g.reload > 0) rect(98, -76, 126 * sat(1 - g.reload / g.reloadTime), 2.5, gold)
-  c.save()
-  c.translate(51, -51)
-  c.scale(0.93, 0.93)
-  deviceIcon(secondary, cd ? steel : gold)
-  c.restore()
-  label(secondary ? 'AUTO TURRET' : 'GRENADE', 98, -45, 15, white, 'left', wide, true)
-  label(cd ? seconds(cd) : 'READY', 310, -45, 16, cd ? gold : ice, 'right')
-  if (cd) rect(258, -39, 52 * sat(1 - cd / (secondary ? 5 : 3)), 2, gold)
+  if (g.reload > 0) rect(98, -51, 126 * sat(1 - g.reload / g.reloadTime), 2.5, gold)
   // Stacked vitals share endpoints and leave the HP count unobstructed.
-  rect(0, -32, w, 32, '#061022a8')
-  const hp = g.hp <= 25 ? '#ff6555' : g.hp <= 50 ? gold : ice
-  rect(16, -18, 13, 4, hp)
-  rect(20.5, -22.5, 4, 13, hp)
-  label(String(Math.ceil(g.hp)), 69, -10, 18, white, 'right', wide)
-  meter(81, -25, w - 97, 10, g.hp / 100, hp)
-  if (g.hp > 0) rect(81, -25, (w - 97) * sat(g.hp / 100), 2, '#ffffff65')
-  stamina(g, 81, -12, w - 97)
+  rect(0, -44, w, 44, '#061022a8')
+  const hp = g.hp <= 25 ? enemyRed : g.hp <= 50 ? '#ffcf52' : allyBlue
+  label(String(Math.ceil(g.hp)), 62, -14, 21, white, 'right', wide)
+  meter(76, -35, w - 92, 15, g.hp / 100, hp)
+  if (g.hp > 0) rect(76, -35, (w - 92) * sat(g.hp / 100), 2, '#ffffff55')
+  stamina(g, 76, -15, w - 92)
   c.restore()
 }

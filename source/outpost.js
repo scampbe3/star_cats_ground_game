@@ -2,6 +2,7 @@ import { atelier, v, tau } from './masonry.js'
 import { parkFighter } from './parked.js'
 import { ground } from './ground.js'
 import { labPlan } from './districts.js'
+import { registerProp, markProp, attachProp, addFoundation } from './placements.js'
 
 // The drawing pass and collision pass share floor plans, including furniture.
 export const siteBoxes = []
@@ -22,9 +23,25 @@ export function sites(scene, plants) {
   const panel = (x, y, z, w, h, d, c, cut = 0.02) => block(x, y, z, w, h, d, c, 0, cut, 0, 1)
   const strip = (x, y, z, w, h, d, c = light) => block(x, y, z, w, h, d, c, 0, 0, 0, 2)
   function solid(x, z, w, d, b, h, opt = {}) {
-    if (!scene) siteBoxes.push({ x, z, w, d, base: b, h, ...opt })
+    if (!scene) {
+      const box = { x, z, w, d, base: b, h, ...opt }
+      siteBoxes.push(box)
+      return box
+    }
   }
-  function machine(x, y, z, w, d, h, c = plate) {
+  // The same scope owns all parts of a unit, including footing and pipe colliders.
+  function equipment(id, label, x, y, z, assemble) {
+    const key = 'outpost-' + id,
+      first = siteBoxes.length
+    if (scene) markProp(key)
+    assemble(x, y, z)
+    if (scene) markProp()
+    else registerProp(key, label, 'Equipment', x, y, z, siteBoxes.slice(first))
+  }
+  function machine(id, label, x, y, z, w, d, h, c = plate) {
+    equipment(id, label, x, y, z, () => chassis(x, y, z, w, d, h, c))
+  }
+  function chassis(x, y, z, w, d, h, c) {
     solid(x, z, w, d, y, y + h)
     // Seat the chassis below the lid. Two upward faces at exactly the
     // same height compete in the depth buffer as the camera moves.
@@ -154,7 +171,16 @@ export function sites(scene, plants) {
       }
     flush('Watch station', true)
   }
+  const station = 'outpost-station',
+    stairs = 'outpost-stairs',
+    pad = 'outpost-pad'
+  const stationStart = siteBoxes.length
+  if (scene) markProp(station)
   building(74, -25, 16, 14, labPlan.floor)
+  if (!scene)
+    registerProp(station, 'Outpost station', 'Buildings', 74, Y, -25, siteBoxes.slice(stationStart))
+  const stairStart = siteBoxes.length
+  if (scene) markProp(stairs)
   for (let i = 0; i < 15; i++) {
     const z = -18 + (14.5 - i) * 0.62,
       h = 8 + 0.28 * (i + 1)
@@ -166,8 +192,19 @@ export function sites(scene, plants) {
     for (let j = -2; j <= 2; j++) panel(74 + 0.51 * j, h + 0.011, z, 0.41, 0.021, 0.066, ink)
     for (const s of [-1, 1]) strip(74 + 1.49 * s, h - 0.04, z + 0.33, 0.44, 0.06, 0.03, amber)
   }
+  if (!scene)
+    registerProp(
+      stairs,
+      'Outpost entrance stairs',
+      'Buildings',
+      74,
+      Y,
+      -13.35,
+      siteBoxes.slice(stairStart),
+    )
   // Service trim, expansion joints and armoured pressure frames.
   for (const s of [-1, 1]) {
+    if (scene) markProp(stairs)
     for (let k = 0; k < 15; k++) {
       const z = -18 + (14.5 - k) * 0.62
       panel(
@@ -180,6 +217,7 @@ export function sites(scene, plants) {
         k % 4 ? chrome : plate,
       )
     }
+    if (scene) markProp(station)
     for (const u of [-1, 1]) {
       const x = 74 + s * 7.32,
         z = -25 + u * 6.26
@@ -253,6 +291,7 @@ export function sites(scene, plants) {
   }
   for (const x of [73, 75]) pipe(v(x, 11.74, -25), v(x, 11.33, -25), 0.048, ink)
   // Shielded cables carry power to the stairs.
+  if (scene) markProp(stairs)
   for (const x of [71.4, 76.6])
     for (let i = 0; i < 3; i++) {
       pipe(
@@ -262,54 +301,64 @@ export function sites(scene, plants) {
         i === 2 ? rust : chrome,
       )
     }
+  if (scene) markProp()
   flush('Pressure panels', true)
   // Cushioned observation pit around a suspended relief globe.
-  consoleAt(69.92, Y, -30.27, 3)
-  consoleAt(78.12, Y, -30.27, 3)
-  for (let x of [69.6, 78.4]) machine(x, Y, -20, 2.1, 1.36, 1.14)
-  solid(74, -25, 2.48, 2.48, 8, 9.11)
-  disk(74, 8.55, -25, 1.25, 1.1, ink, 1, 16, 1.37)
-  disk(74, 9.06, -25, 1.39, 0.1, chrome, 1, 24)
-  disk(74, 9.12, -25, 1.1, 0.025, 0x236672, 2, 32)
-  for (let i = 0; i < 32; i++) {
-    const a = (i * tau) / 32
-    block(
-      74 + 1.27 * cos(a),
-      9.12,
-      -25 + 1.27 * sin(a),
-      0.1,
-      0.02,
-      0.053,
-      i % 4 ? light : amber,
-      -a,
-      0,
-      0,
-      2,
+  for (const [side, x] of [
+    ['West', 69.92],
+    ['East', 78.12],
+  ]) {
+    equipment('console-' + side.toLowerCase(), side + ' control console', x, Y, -30.27, (u, y, z) =>
+      consoleAt(u, y, z, 3),
     )
   }
-  // Relief model of the coast, machined into the table.
-  for (let i = -5; i <= 5; i++)
-    for (let j = -5; j <= 5; j++) {
-      if (i * i + j * j > 26) continue
-      const h = 0.04 + Math.max(0, ground(20 * i, 23 * j) + 3.6) * 0.016
-      strip(
-        74 + i * 0.188,
-        9.14 + h / 2,
-        -25 + j * 0.188,
-        0.178,
-        h,
-        0.178,
-        h > 0.23 ? 0xb9eff6 : h > 0.08 ? 0x57bfbc : 0x23869a,
+  machine('cabinet-west', 'West survey cabinet', 69.6, Y, -20, 2.1, 1.36, 1.14)
+  machine('cabinet-east', 'East survey cabinet', 78.4, Y, -20, 2.1, 1.36, 1.14)
+  equipment('relief-table', 'Terrain model table', 74, Y, -25, () => {
+    solid(74, -25, 2.48, 2.48, 8, 9.11)
+    disk(74, 8.55, -25, 1.25, 1.1, ink, 1, 16, 1.37)
+    disk(74, 9.06, -25, 1.39, 0.1, chrome, 1, 24)
+    disk(74, 9.12, -25, 1.1, 0.025, 0x236672, 2, 32)
+    for (let i = 0; i < 32; i++) {
+      const a = (i * tau) / 32
+      block(
+        74 + 1.27 * cos(a),
+        9.12,
+        -25 + 1.27 * sin(a),
+        0.1,
+        0.02,
+        0.053,
+        i % 4 ? light : amber,
+        -a,
+        0,
+        0,
+        2,
       )
     }
+    // Relief model of the coast, machined into the table.
+    for (let i = -5; i <= 5; i++)
+      for (let j = -5; j <= 5; j++) {
+        if (i * i + j * j > 26) continue
+        const h = 0.04 + Math.max(0, ground(20 * i, 23 * j) + 3.6) * 0.016
+        strip(
+          74 + i * 0.188,
+          9.14 + h / 2,
+          -25 + j * 0.188,
+          0.178,
+          h,
+          0.178,
+          h > 0.23 ? 0xb9eff6 : h > 0.08 ? 0x57bfbc : 0x23869a,
+        )
+      }
+  })
   // The east stacks and upper landing retain their cover. On the west
   // side the lone white cabinet now leaves a lane beside the building.
-  machine(83.7, Y, -30, 2.42, 2.36, 2.14, rust)
-  machine(85.85, Y, -30, 1.89, 2.1, 1.06)
-  machine(79.62, labPlan.floor, -20.3, 2.45, 1.73, 1.2)
+  machine('stack-tall', 'Tall yard cabinet', 83.7, Y, -30, 2.42, 2.36, 2.14, rust)
+  machine('stack-low', 'Low yard cabinet', 85.85, Y, -30, 1.89, 2.1, 1.06)
+  machine('landing-cabinet', 'Upper landing cabinet', 79.62, labPlan.floor, -20.3, 2.45, 1.73, 1.2)
   flush('Survey room', true)
   function mast(x, y, z, k) {
-    machine(x, y, z, 2.6, 2.56, 1.9, rust)
+    chassis(x, y, z, 2.6, 2.56, 1.9, rust)
     solid(x, z, 1, 1, y + 1.9, y + 6 * k, { noClimb: true })
     pipe(v(x, y + 1, z), v(x, y + 6 * k, z), 0.45, chrome, 1, 10, 0.27)
     for (let i = 0; i < 3; i++) disk(x, y + 3 * k + i * 0.26, z, 0.67, 0.17, ink, 1, 10)
@@ -340,21 +389,23 @@ export function sites(scene, plants) {
     pipe(p(0, 0, 1.78), p(0, 0, 2.24), 0.26, rust, 1, 12)
     pipe(p(0, 0, 2.24), p(0, 0, 2.33), 0.24, amber, 2, 12)
   }
-  mast(74, labPlan.roof, -28.8, 1.28)
+  equipment('dish', 'Satellite dish', 74, labPlan.roof, -28.8, (x, y, z) => mast(x, y, z, 1.28))
   // Solar array with amber collector edges, and a coolant yard.
   for (let i = 0; i < 3; i++) {
     const x = 56 + 6 * i
-    solid(x, -41, 5, 4.1, 8, 9.54)
-    panel(x, 8.69, -41, 4.92, 1.41, 4, ink, 0.22)
-    for (let j = -2; j <= 2; j++)
-      for (let k = -1; k <= 1; k++) {
-        panel(x + j * 0.99, 9.44, -41 + k * 1.33, 0.958, 0.19, 1.29, 0x264b6a)
-        for (let l = -1; l <= 1; l++)
-          panel(x + j * 0.99 + l * 0.27, 9.54, -41 + k * 1.33, 0.016, 0.012, 1.27, chrome)
-      }
-    for (let s of [-1, 1]) strip(x, 9.38, -41 + 2 * s, 4.91, 0.07, 0.058, amber)
+    equipment('solar-' + (i + 1), 'Solar array ' + (i + 1), x, Y, -41, () => {
+      solid(x, -41, 5, 4.1, 8, 9.54)
+      panel(x, 8.69, -41, 4.92, 1.41, 4, ink, 0.22)
+      for (let j = -2; j <= 2; j++)
+        for (let k = -1; k <= 1; k++) {
+          panel(x + j * 0.99, 9.44, -41 + k * 1.33, 0.958, 0.19, 1.29, 0x264b6a)
+          for (let l = -1; l <= 1; l++)
+            panel(x + j * 0.99 + l * 0.27, 9.54, -41 + k * 1.33, 0.016, 0.012, 1.27, chrome)
+        }
+      for (let s of [-1, 1]) strip(x, 9.38, -41 + 2 * s, 4.91, 0.07, 0.058, amber)
+    })
   }
-  for (const [x, z, h] of [
+  for (const [i, [x, z, h]] of [
     [91, -34, 2.6],
     [91, -29, 1.42],
     [91, -24, 2.2],
@@ -364,46 +415,83 @@ export function sites(scene, plants) {
     [61, -29, 1.33],
     [70, -37, 1.04],
     [85, -38, 1.37],
-  ]) {
-    machine(x, Y, z, 2.8, 2.29, h, h > 1.6 ? rust : plate)
+  ].entries()) {
+    machine(
+      'machine-' + (i + 1),
+      'Yard machine ' + (i + 1),
+      x,
+      Y,
+      z,
+      2.8,
+      2.29,
+      h,
+      h > 1.6 ? rust : plate,
+    )
   }
   for (let i = 0; i < 3; i++) {
     const x = 78 + 5.54 * i
-    solid(x, -43, 3.42, 3.44, 8, 10.7)
-    disk(x, 9.29, -43, 1.84, 2.61, sea, 1, 18)
-    for (const h of [8.14, 8.6, 10.26, 10.59]) disk(x, h, -43, 1.91, 0.18, plate, 1, 18)
-    for (const j of [-1, 1]) {
-      const a = v(x + j * 1.45, 9, -42),
-        b = v(a.x, 8, -39),
-        radius = 0.153
-      pipe(a, b, radius, ink)
-      // Narrow slices follow the tube, including the open space below it.
-      // The same surfaces support footsteps, sentries and weapon traces.
-      if (!scene) {
-        const count = 18,
-          dz = (b.z - a.z) / count,
-          dy = (b.y - a.y) / count
-        const half = radius * Math.hypot(1, dy / dz)
-        for (let n = 0; n < count; n++) {
-          const z = a.z + (n + 0.5) * dz,
-            y = a.y + (n + 0.5) * dy
-          solid(a.x, z, 2 * radius, dz, y - half, y + half, {
-            step: true,
-            noClimb: true,
-            strut: true,
-          })
+    equipment('tank-' + (i + 1), 'Coolant tank ' + (i + 1), x, Y, -43, () => {
+      solid(x, -43, 3.42, 3.44, 8, 10.7)
+      disk(x, 9.29, -43, 1.84, 2.61, sea, 1, 18)
+      for (const h of [8.14, 8.6, 10.26, 10.59]) disk(x, h, -43, 1.91, 0.18, plate, 1, 18)
+      for (const j of [-1, 1]) {
+        const a = v(x + j * 1.45, 9, -42),
+          b = v(a.x, 8, -39),
+          radius = 0.153
+        pipe(a, b, radius, ink)
+        // Narrow slices follow the tube, including the open space below it.
+        // The same surfaces support footsteps, sentries and weapon traces.
+        if (!scene) {
+          const count = 18,
+            dz = (b.z - a.z) / count,
+            dy = (b.y - a.y) / count
+          const half = radius * Math.hypot(1, dy / dz)
+          for (let n = 0; n < count; n++) {
+            const z = a.z + (n + 0.5) * dz,
+              y = a.y + (n + 0.5) * dy
+            solid(a.x, z, 2 * radius, dz, y - half, y + half, {
+              step: true,
+              noClimb: true,
+              strut: true,
+            })
+          }
         }
       }
-    }
+    })
   }
   flush('Collector court', true)
   // The apron is confined to the level seaward side. Keep the stone
   // stairhead and the service yards beside the tanks and arrays clear.
+  if (scene) markProp(pad)
+  else registerProp(pad, 'Fighter landing pad', 'Buildings', 75.5, Y, -4, [])
   for (let x = 56; x <= 95; x += 3)
     for (let z = -10; z <= 2; z += 3) {
       panel(x, 7.95, z, 2.974, 0.126, 2.974, 0x657879, 0.17)
     }
+  if (scene) markProp()
   flush('Station aprons')
   parkFighter(scene, solid, a)
+  if (!scene) {
+    // Attach only equipment supported by a building or its deck. The
+    // coolant yard, solar arrays and exterior cabinets stand on the ground.
+    for (const child of [
+      stairs,
+      'outpost-lab',
+      'outpost-console-west',
+      'outpost-console-east',
+      'outpost-cabinet-west',
+      'outpost-cabinet-east',
+      'outpost-relief-table',
+      'outpost-landing-cabinet',
+    ]) {
+      attachProp(station, child)
+    }
+    attachProp('outpost-lab', 'outpost-lab-stairs')
+    attachProp('outpost-lab', 'outpost-dish')
+    attachProp(pad, 'parked-fighter')
+    addFoundation(pad, [
+      { x: 75.5, z: -4, w: 42, d: 15, base: 7.887, h: 8.013, bridge: true, floorPanel: true },
+    ])
+  }
 }
 sites()

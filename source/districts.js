@@ -1,3 +1,4 @@
+import { registerProp } from './placements.js'
 import { ground, westHall } from './ground.js'
 import { canalX, bridges, bridgeParts } from './span.js'
 export const blocks = [],
@@ -18,11 +19,23 @@ function low(x, z, w, d, rise) {
 }
 // Buttresses and parapets. The parapets are broken to allow a drop to the channel.
 for (const sign of [-1, 1]) {
-  const x = canalX + sign * 4.52
-  add(x, 0, 0.97, 32, 2.4, -2.55, true, 'bank').step = true
+  const x = canalX + sign * 4.52,
+    first = features.length
+  const bank = add(x, 0, 0.97, 32, 2.4, -2.55, true, 'bank')
+  bank.step = true
   for (let z of [-14.4, -2.45, 3.4, 13.7]) {
     add(x, z, 0.84, 2.33, 3.47, 2.4, false, 'parapet')
   }
+  const side = sign < 0 ? 'West' : 'East'
+  registerProp(
+    'canal-bank-' + side.toLowerCase(),
+    side + ' canal bank',
+    'Bridges',
+    x,
+    bank.base,
+    0,
+    features.slice(first),
+  )
 }
 // The upper lab keeps its full flight by turning onto a landing
 // beside the north end of the roof.
@@ -72,8 +85,30 @@ function gallery(x, y, z, style) {
     b[style] = true
   }
 }
+const hallStart = features.length
 gallery(westHall.x, westHall.y, westHall.z, 'hall')
+registerProp(
+  'west-hall',
+  'West Hall',
+  'Buildings',
+  westHall.x,
+  westHall.y,
+  westHall.z,
+  features.slice(hallStart),
+)
+const labStart = features.length
 gallery(labPlan.x, labPlan.floor, labPlan.z, 'lab')
+const labParts = features.slice(labStart),
+  labSteps = labParts.filter((b) => b.step)
+registerProp(
+  'outpost-lab',
+  'Upper research lab',
+  'Buildings',
+  labPlan.x,
+  labPlan.floor,
+  labPlan.z,
+  labParts.filter((b) => !b.step),
+)
 // The grounds of the northern temple and a breached harbor gate.
 for (const [x, z, w, d, h] of [
   [-21, -39, 2, 6, 2.45],
@@ -146,6 +181,18 @@ const landing = add(
   'bridge',
 )
 landing.lab = landing.landing = true
+// Keep the return landing with the treads. Its position in features
+// stays unchanged so the unedited level retains the original box order.
+const stairCentre = (landing.z - landing.d / 2 + labSteps[0].z + labSteps[0].d / 2) / 2
+registerProp(
+  'outpost-lab-stairs',
+  'Lab stairs and landing',
+  'Buildings',
+  labPlan.stairX,
+  labPlan.floor,
+  stairCentre,
+  [...labSteps, landing],
+)
 // The signal observatory on the far side of the aqueduct and the shore lookout.
 for (const [x, z, y] of [
   [-11, -38, 4],
@@ -156,6 +203,15 @@ for (const [x, z, y] of [
     for (let j of [-1, 1])
       add(x + i * 3.4, z + j * 2.2, 1.32, 1.32, y + 5.34, y - 3.85, true, 'column')
   add(x, z, 8.65, 5.93, y + 6.1, y + 5.34, true, 'lintel')
+  registerProp(
+    'lookout-' + x,
+    x === -24 ? 'Shore lookout' : x === 23 ? 'East observatory' : 'North observatory',
+    'Buildings',
+    x,
+    y,
+    z,
+    features.slice(-5),
+  )
 }
 for (const [x, z, h, red] of [
   [-37.8, 6, 9, 1],
@@ -188,3 +244,25 @@ for (const [x, z, h, red] of [
   t.height = h
   t.red = !!red
 }
+for (const b of trees)
+  registerProp(
+    'tree-' + b.x + '-' + b.z,
+    b.red ? 'Red maple' : 'Maple',
+    'Trees',
+    b.x,
+    ground(b.x, b.z),
+    b.z,
+    [b],
+  )
+for (const b of blocks)
+  registerProp('wall-' + b.x + '-' + b.z, 'Ruin wall', 'Cover', b.x, b.base, b.z, [b])
+for (const b of cargo)
+  registerProp(
+    'cargo-' + b.x + '-' + b.z,
+    b.h - b.base > 2 ? 'Freight container' : 'Supply crate',
+    'Cargo',
+    b.x,
+    b.base,
+    b.z,
+    [b],
+  )

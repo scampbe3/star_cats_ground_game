@@ -31,6 +31,8 @@ require('./test.cjs')(
         [91, -87, 27.4, 4.3],
       ]
       const pass = [...bends, [8, -95, 33]]
+      const { x: wx, z: wz, h: roof } = qa.boxes.find((b) => b.hall && b.bridge && b.x < 0)
+      const floor = roof - 3.92
       const trips = [
         ['broken east', [12, -8], [29, -8, 2.4], [23, -8, 3.67]],
         ['broken west', [29, -8, 2.4], [12, -8], [23, -8, 3.67]],
@@ -54,8 +56,8 @@ require('./test.cjs')(
         ['south ascent', [12, 9], [74, -7, 8], [23, 9, 2.4], 'open hill'],
         ['south descent', [74, -7, 8], [12, 9], 'open hill', [23, 9, 2.4]],
         ['channel', [23, -27, 4], [23, 37, qa.ground(23, 37)], [23, -8, -2.4], [23, 9, -2.4]],
-        ['west gallery', [-41, -9, 4], [-41, -24, 7.92]],
-        ['west underpass', [-46, -24, 4], [-36, -24, 4], [-41, -24, 4]],
+        ['west gallery', [wx, wz + 14, floor], [wx, wz, roof]],
+        ['west underpass', [wx - 5, wz, floor], [wx + 5, wz, floor], [wx, wz, floor]],
         ['east terrace', [34, 10, 2.4], [34, -4, 2.4]],
         ['satellite ascent', [74, -6, 8], [74, -26, 16.12], [74, -19, 12.2], [68.5, -30, 16.12]],
         ['satellite descent', [74, -26, 16.12], [74, -6, 8], [68.5, -30, 16.12], [74, -19, 12.2]],
@@ -65,7 +67,7 @@ require('./test.cjs')(
         ['harbor breach', [-1, 33, qa.ground(-1, 33)], [-1, 48, -4.5], [-1, 43, -4.5]],
         ['cross district', [-29, -35, 4], [31, 18, 1.5]],
         ['bridge to ditch', [21, -8, 2.4], [23, -8, -2.4]],
-        ['hall to roof', [-41, -24, 4], [-41, -24, 7.92]],
+        ['hall to roof', [wx, wz, floor], [wx, wz, roof]],
         ['north cliff', [-10, -32, 4], [-78, -68, 22], ...pass],
         ['cliff shelf', [-78, -68, 22], [-96, -45, 22]],
         ['high bridge east', [-17, -95, 33], [33, -95, 33], [8, -95, 33]],

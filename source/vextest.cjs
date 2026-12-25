@@ -13,10 +13,7 @@ require('./test.cjs')(
         qa.start(false, 2)
         const { g, player, foes } = qa.state,
           e = foes[0]
-        check(
-          g.duel && g.waveCount === 1 && foes.length === 1 && e.vex && e.life === 1000,
-          'Duel setup',
-        )
+        check(g.duel && g.waveCount === 1 && foes.length === 1 && e.vex && e.life === 1000, 'Duel setup')
         check(
           e.primary === 0 && e.gun.visible && e.offhand.visible && e.offMuzzle && e.max === 1000,
           'Dual swords',
@@ -73,30 +70,30 @@ require('./test.cjs')(
               seen.add(shot)
               const origin = shot.a.position.clone().addScaledVector(shot.dir, -shot.speed / hz)
               const muzzle = shots.length % 2 ? e.offMuzzle : e.muzzle
+              check(origin.distanceTo(muzzle.getWorldPosition(p.clone())) < 0.02, 'Wrong pistol fired')
               check(
-                origin.distanceTo(muzzle.getWorldPosition(p.clone())) < 0.02,
-                'Wrong pistol fired',
-              )
-              check(
-                shot.damage === 8 &&
-                  shot.sender === e &&
-                  shot.a.material.uniforms.tint.value.y > 0.05,
+                shot.damage === 8 && shot.sender === e && shot.a.material.uniforms.tint.value.y > 0.05,
                 'Pistol bolt settings',
               )
               shots.push(shot)
             }
         }
         check(shots.length === 4 && e.pistol && e.primary === 1, 'Dual pistol volley')
-        const strike = (n, blast = null) =>
-          qa.damageEnemy(e, n, foot.clone().setY(foot.y + 1), false, 'primary', blast)
+        // These hits must land to exercise the damage-driven weapon switch.
+        const strike = (n, blast = null) => {
+          const random = Math.random
+          Math.random = () => 0.5
+          try {
+            qa.damageEnemy(e, n, foot.clone().setY(foot.y + 1), false, 'primary', blast)
+          } finally {
+            Math.random = random
+          }
+        }
         for (let i = 0; i < 3; i++) {
           strike(20)
           tick()
         }
-        check(
-          !e.pistol && e.primary === 0 && far.s.mode === 'guard',
-          'Pistol hits did not draw blades',
-        )
+        check(!e.pistol && e.primary === 0 && far.s.mode === 'guard', 'Pistol hits did not draw blades')
         for (let i = 0; i < hz * 0.3 && !e.guarding; i++) tick()
         check(e.guarding, 'No guard')
         const hp = e.life
@@ -133,10 +130,7 @@ require('./test.cjs')(
         )
         strike(e.life + 10)
         for (let i = 0; i < hz * 1.3; i++) tick()
-        check(
-          e.death && e.offMuzzle.getWorldPosition(p.clone()).distanceTo(foot) < 3,
-          'Sword death',
-        )
+        check(e.death && e.offMuzzle.getWorldPosition(p.clone()).distanceTo(foot) < 3, 'Sword death')
         const roofs = []
         // Both cottages, including the narrow terrace behind the raised tiles.
         for (const [x, y, z] of [
@@ -204,7 +198,7 @@ require('./test.cjs')(
       qa.start(true, 2)
       check(!qa.state.g.duel && !qa.state.foes.length, 'Explore duel leak')
       qa.start('raid')
-      check(!qa.state.g.duel && qa.state.g.waveCount === 3, 'Raid duel leak')
+      check(!qa.state.g.duel && qa.state.g.waveCount === 9, 'Raid must start outside the final duel')
       return report
     })
     console.log('Cliff houses duel', result)

@@ -1,3 +1,4 @@
+import { markProp, registerProp, props } from './placements.js'
 import { Vector3 } from 'three'
 
 // The full Star Cats fighter looks along +Z in its source frame.
@@ -20,10 +21,22 @@ export function prepareFighter(model) {
   })
 }
 export function parkFighter(scene, solid, { block, pipe, disk, flush }) {
-  if (scene && fighter) scene.add(fighter)
+  const id = 'parked-fighter',
+    boxes = []
+  const add = (...args) => {
+    const b = solid(...args)
+    if (!scene) boxes.push(b)
+  }
+  if (scene) {
+    markProp(id)
+    if (fighter) {
+      if (props.get(id).split) props.get(id).model = fighter
+      else scene.add(fighter)
+    }
+  }
   // Short cross sections leave the swept leading edges open to walking.
   const slice = (aft, forward, half, low, top, side = 0) =>
-    solid(x - (aft + forward) * 0.5, z + side, forward - aft, half * 2, deck + low, deck + top, {
+    add(x - (aft + forward) * 0.5, z + side, forward - aft, half * 2, deck + low, deck + top, {
       fighter: true,
     })
   slice(3.27, 5.44, 0.43, 1.05, 1.59)
@@ -55,7 +68,7 @@ export function parkFighter(scene, solid, { block, pipe, disk, flush }) {
     const xx = x + (s ? 2.7 : -3.15),
       zz = z + s * 1.36
     const p = (u, h, r = 0) => new Vector3(xx + u, deck + h, zz + s * r)
-    solid(xx, zz, 1.04, 0.54, 8, 9.18, { fighter: true })
+    add(xx, zz, 1.04, 0.54, 8, 9.18, { fighter: true })
     if (!scene) continue
     const base = p(0.08, 0.25, 0.07),
       hub = p(-0.13, 0.72, -0.02)
@@ -76,5 +89,8 @@ export function parkFighter(scene, solid, { block, pipe, disk, flush }) {
       pipe(pivot, cap, 0.115, steel)
     }
   }
-  if (scene) flush('Fighter landing gear', true)
+  if (scene) {
+    markProp()
+    flush('Fighter landing gear', true)
+  } else registerProp(id, 'Rose’s fighter', 'Vehicles', x, deck, z, boxes)
 }

@@ -3,6 +3,13 @@ import * as T from 'three'
 export const vexTip = [0, 1.12, 0]
 export const vexLaser = 0xff4738
 
+// A mixed shell can engage both blades. Use the same hand assignment
+// for weapon sockets, animation, trails and combat.
+export function bladeCatch(state, hand) {
+  if (state?.headGuard?.hand === hand) return state.headGuard
+  return state?.bodyGuard?.hand === hand ? state.bodyGuard : null
+}
+
 // Continue the emitter's scarlet wash along the edge. Build the silhouette
 // in eye space so the glow does not wink out when a blade goes edge-on.
 function bladeLight() {

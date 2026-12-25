@@ -1,3 +1,4 @@
+import { registerProp, markProp } from './placements.js'
 import { atelier, v, tau, ivy } from './masonry.js'
 const { abs, min, max, cos, sin, hypot } = Math
 const sat = (x) => min(1, max(0, x))
@@ -92,6 +93,7 @@ for (const [x, u, h] of firs) {
     noClimb: true,
     tunnel: true,
   })
+  registerProp('cave-fir', 'Cave fir', 'Trees', x, deck, axis - u, [tunnelBoxes.at(-1)])
 }
 export function tunnel(scene, plants, ground) {
   const raw = atelier(scene, 17835)
@@ -132,7 +134,9 @@ export function tunnel(scene, plants, ground) {
     const u = j * 1.58
     crag(1.09, u, 1.83 + r() * 0.78, 2.37, 6.54, 9.53 + 3.24 * r(), j % 3 ? 0x837260 : 0x957658, 2)
   }
+  markProp('cave-fir')
   for (const [x, u, h] of firs) plants.fir(x, ground(x, axis - u) - 0.24, axis - u, h, false)
+  markProp()
   for (let i = 0; i < 220; i++) {
     const s = i % 2 ? -1 : 1,
       along = 11 * r(),

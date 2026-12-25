@@ -1,3 +1,5 @@
+import { registerProp } from './placements.js'
+
 // Level deck rectangles are shared by the drawing, collision and navigation
 // passes. Broken halves stop exactly at the visible lips of the breach.
 function deck(west, east, z, h, flags = {}) {
@@ -30,9 +32,12 @@ function part(shape, x, z, w, d, base, h, props = {}) {
 // Preserve the drop from the intact deck to the channel. On the broken
 // crossing all masonry (including the underside) ends short of the breach.
 export const vaults = []
+const brokenBoxes = [],
+  intactBoxes = []
 const soffit = (u) => 1.92 - 1.39 * (1 - Math.sqrt(Math.max(0, 1 - (u / 4.09) ** 2)))
 for (const b of bridges) {
   if (b.highland) continue
+  const first = bridgeParts.length
   const sides = b.broken ? [Math.sign(b.x - canalX)] : [-1, 1]
   for (const s of sides) {
     const limit = b.broken ? 1.45 : 0,
@@ -45,7 +50,7 @@ for (const b of bridges) {
         mid = (lo + hi) / 2
       const x = canalX + s * mid,
         z = b.z
-      vaults.push({ x, z, w: hi - lo, s, lo, hi, top: soffit(lo), bottom: soffit(hi) })
+      vaults.push({ deck: b, x, z, w: hi - lo, s, lo, hi, top: soffit(lo), bottom: soffit(hi) })
       if (soffit(mid) < 1.89) part('soffit', x, z, hi - lo, 5.03, soffit(mid), 1.923)
     }
     for (const t of [-1, 1]) {
@@ -76,15 +81,36 @@ for (const b of bridges) {
       }
     }
   }
+  const boxes = b.broken ? brokenBoxes : intactBoxes
+  boxes.push(b, ...bridgeParts.slice(first))
 }
 // Only these two collapsed blocks are large enough to stand on. Keep
 // the longitudinal channel clear through the middle of the debris fan.
-part('debris', canalX - 2.29, -8.66, 1.63, 1.14, -2.48, -1.83, { noClimb: false })
-part('debris', canalX + 2.37, -7.41, 1.36, 1.63, -2.48, -1.71, { noClimb: false })
+brokenBoxes.push(part('debris', canalX - 2.29, -8.66, 1.63, 1.14, -2.48, -1.83, { noClimb: false }))
+brokenBoxes.push(part('debris', canalX + 2.37, -7.41, 1.36, 1.63, -2.48, -1.71, { noClimb: false }))
+registerProp(
+  'broken-span',
+  'Broken span',
+  'Bridges',
+  canalX,
+  brokenBoxes[0].h,
+  brokenBoxes[0].z,
+  brokenBoxes,
+)
+registerProp(
+  'east-bridge',
+  'East bridge',
+  'Bridges',
+  canalX,
+  intactBoxes[0].h,
+  intactBoxes[0].z,
+  intactBoxes,
+)
 
 // A tied arch: all hangers, overhead ties and the collision strips use
 // exactly the same set of panel points as the visible girders.
 export const highSpan = bridges.find((b) => b.highland)
+const firstArchPart = bridgeParts.length
 const { x, z, h } = highSpan
 export const archNodes = Array.from({ length: 19 }, (_, i) => {
   const u = (i - 9) / 9
@@ -124,3 +150,7 @@ for (const i of [4, 7, 11, 14]) {
   const p = archNodes[i]
   part('tie', p.x, z, 0.332, 4.6, p.y - 0.202, p.y + 0.171)
 }
+registerProp('high-bridge', 'High bridge', 'Bridges', x, h, z, [
+  highSpan,
+  ...bridgeParts.slice(firstArchPart),
+])

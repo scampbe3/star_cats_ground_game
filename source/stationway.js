@@ -2,6 +2,7 @@ import { atelier, v, ivy } from './masonry.js'
 import { alloy, iron, frame, copper, hull, ceramic, teal } from './alloy.js'
 import { stepsY } from './access.js'
 import { ground } from './ground.js'
+import { registerProp, markProp, addFoundation } from './placements.js'
 
 // Stone stairs built into the bank. The centre of each tread stays
 // continuous. Damage is concentrated on the nosings and outer cheeks.
@@ -54,7 +55,27 @@ for (const [x, left, right] of [
   }
 }
 
+// The original hill supports the three landing slabs between flights.
+// A moved or copied stair needs its own walking surface across that metre.
+const landingX = 45.5,
+  landingY = stepsY(landingX)
+registerProp('station-stairs', 'Station access stairs', 'Stairs', landingX, landingY, z0, wayBoxes)
+addFoundation('station-stairs', [
+  {
+    x: landingX,
+    z: z0,
+    w: 1,
+    d: 3.636,
+    base: landingY - 0.2,
+    h: landingY,
+    approach: true,
+    step: true,
+    noClimb: true,
+  },
+])
+
 export function stationway(scene, plants) {
+  markProp('station-stairs')
   const raw = atelier(scene, 698, true),
     { color, block, random: r, flush } = raw
   raw.finish(0.77)
@@ -94,7 +115,20 @@ export function stationway(scene, plants) {
     if (alloy) block(x - 0.268, h - 0.081, z, 0.117, 0.123, 2.69, iron, 0, 0.018)
   }
   for (let j = -1; j <= 1; j++)
-    block(45.5, 5.107, z0 + j * 1.212, 0.996, 0.208, 1.211, worn(cap), 0, 0.055, 0.018, 0, 0.021)
+    block(
+      landingX,
+      5.107,
+      z0 + j * 1.212,
+      0.996,
+      0.208,
+      1.211,
+      worn(cap),
+      0,
+      0.055,
+      0.018,
+      0,
+      0.021,
+    )
   for (const [i, b] of walls.entries()) {
     const { x, z, w, d, h, base: y, rise } = b
     const s = Math.sign(z - z0),
@@ -196,5 +230,6 @@ export function stationway(scene, plants) {
       w * 0.12,
     )
   }
+  markProp()
   flush('Old hillside stair', true)
 }

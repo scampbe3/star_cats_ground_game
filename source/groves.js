@@ -1,3 +1,4 @@
+import { tag, linkBatch } from './placements.js'
 import * as T from 'three'
 
 const V = (...a) => new T.Vector3(...a)
@@ -27,8 +28,7 @@ function leafAtlas() {
   function leaf(x, y, a, len, width, col, maple = false) {
     const dx = cos(a),
       dy = sin(a)
-    const at = (l, w) =>
-      ctx.lineTo(x + l * dx * len - w * dy * width, y + l * dy * len + w * dx * width)
+    const at = (l, w) => ctx.lineTo(x + l * dx * len - w * dy * width, y + l * dy * len + w * dx * width)
     ctx.fillStyle = col
     ctx.beginPath()
     ctx.moveTo(x, y)
@@ -154,10 +154,8 @@ function leafAtlas() {
         const x = rand(37, 218),
           y = rand(24, 143)
         stroke(128 + rand(-27, 27), 249, x, y, 2.3, '#96ac53')
-        for (const s of [-1, 1])
-          leaf((128 + x) / 2, (249 + y) / 2, -PI / 2 + s * 0.74, 42, 7, '#b2bd5c')
-        for (let k = 0; k < 6; k++)
-          leaf(x, y, (k * tau) / 6, rand(10, 17), 6, j % 3 ? '#ffbd55' : '#ffebaa')
+        for (const s of [-1, 1]) leaf((128 + x) / 2, (249 + y) / 2, -PI / 2 + s * 0.74, 42, 7, '#b2bd5c')
+        for (let k = 0; k < 6; k++) leaf(x, y, (k * tau) / 6, rand(10, 17), 6, j % 3 ? '#ffbd55' : '#ffebaa')
         ctx.fillStyle = '#fb6132'
         ctx.beginPath()
         ctx.arc(x, y, 5.4, 0, tau)
@@ -215,6 +213,7 @@ export function grove(scene) {
   const offsets = (p, x, y, z) => p.clone().add(V(x, y, z))
   function card(tile, center, right, top, col, shade = 1, wind = 0, tip = wind) {
     const n = green.positions.length / 3
+    tag(green, n, 4)
     const U = (tile % 4) / 4,
       Y = 1 - (tile >> 2) / 4
     for (let i = 0; i < 4; i++) {
@@ -269,6 +268,7 @@ export function grove(scene) {
           i === sides
             ? V().fromArray(wood.positions, row * 3)
             : points[j].clone().addScaledVector(normal, radii[j] * roll(0.967, 1.033))
+        tag(wood, wood.positions.length / 3)
         wood.positions.push(p.x, p.y, p.z)
         wood.normals.push(normal.x, normal.y, normal.z)
         wood.uv.push(i / sides, distance)
@@ -402,11 +402,9 @@ export function grove(scene) {
         a = phase + j * 2.4 + rand(-0.26, 0.26)
       const root = trunk[3 + Math.floor(u * 4.7)]
       const span = H * (0.346 - 0.2 * u * u) * rand(0.74, 1.07) * breadth
-      const end = at(
-        lean * (0.4 + u * 0.6),
-        0.475 + u * 0.415 + rand(-0.043, 0.059),
-        tilt * u * 0.55,
-      ).add(radial(a, span))
+      const end = at(lean * (0.4 + u * 0.6), 0.475 + u * 0.415 + rand(-0.043, 0.059), tilt * u * 0.55).add(
+        radial(a, span),
+      )
       limb(root, end, a, span, j)
     }
     spray(trunk[8], H * 0.22, phase)
@@ -463,12 +461,7 @@ export function grove(scene) {
     for (let i = 0; i < 4; i++) {
       const a = phase + i * 2.4,
         size = detail(0.32, 0.49)
-      const center = offsets(
-        V(x, y, z),
-        detail(-0.085, 0.085),
-        detail(-0.088, 0.03),
-        detail(-0.08, 0.08),
-      )
+      const center = offsets(V(x, y, z), detail(-0.085, 0.085), detail(-0.088, 0.03), detail(-0.08, 0.08))
       card(
         7,
         center,
@@ -486,11 +479,7 @@ export function grove(scene) {
       for (let i = 0; i < 3; i++) {
         const a = phase + (i * PI) / 3 + j * 0.41
         const base = V(x + sin(phase + j) * 0.034, y0 + 0.033, z)
-        const top = V(
-          rand(-0.066, 0.066),
-          h * 1.52 * (i === 0 ? 1 : detail(0.66, 1.03)),
-          rand(-0.063, 0.063),
-        )
+        const top = V(rand(-0.066, 0.066), h * 1.52 * (i === 0 ? 1 : detail(0.66, 1.03)), rand(-0.063, 0.063))
         const k = (j + 1) / count
         card(
           12 + ((i + j) % 2),
@@ -521,6 +510,7 @@ export function grove(scene) {
         const top = offsets(base, lean * h, h * 1.11, 0)
         const n = wood.positions.length / 3
         for (const pt of [p, top, q]) {
+          tag(wood, wood.positions.length / 3)
           wood.positions.push(pt.x, pt.y, pt.z)
           wood.uv.push(0, 0.5)
           wood.normals.push(cos(a + PI / 3), 0, sin(a + PI / 3))
@@ -531,9 +521,7 @@ export function grove(scene) {
     for (let j = 0; j < 5; j++) {
       const q = j / 4,
         a = j * 2.4 + x + z
-      const center = offsets(base, lean * h * q, (0.54 + q * 0.57) * h, 0).add(
-        radial(a, (1 - q) * 0.16 * h),
-      )
+      const center = offsets(base, lean * h * q, (0.54 + q * 0.57) * h, 0).add(radial(a, (1 - q) * 0.16 * h))
       const w = h * (0.82 - q * 0.39) * ridge(0.93, 1.22)
       for (let i = 0; i < 3; i++) {
         const angle = a + (i * PI) / 3,
@@ -555,10 +543,7 @@ export function grove(scene) {
   // Spruce whorls. A dense seam at the centre keeps the trunk hidden
   // through the canopy while the hanging tips catch the breeze.
   function fir(x, y, z, h, russet) {
-    const tint = C(russet ? 0x994226 : 0x173c38).lerp(
-      C(russet ? 0xf0a53d : 0x41827a),
-      ridge(0.23, 0.91),
-    )
+    const tint = C(russet ? 0x994226 : 0x173c38).lerp(C(russet ? 0xf0a53d : 0x41827a), ridge(0.23, 0.91))
     const u = ridge(-0.023, 0.023) * h,
       t = ridge(-0.022, 0.022) * h,
       foot = V(x, y - 0.32, z)
@@ -617,6 +602,7 @@ export function grove(scene) {
       add('position', data.positions, 3)
       add('color', data.colors, 3)
       geo.setIndex(data.index)
+      linkBatch(data, geo)
       add('uv', data.uv, 2)
       if (data === green) {
         add('bend', data.bend, 1)
@@ -628,11 +614,7 @@ export function grove(scene) {
       if (data === green) mesh.renderOrder = 2
       scene.add(mesh)
     }
-    batch(
-      wood,
-      new T.MeshLambertMaterial({ vertexColors: true, map: barkTexture() }),
-      'Crooked branches',
-    )
+    batch(wood, new T.MeshLambertMaterial({ vertexColors: true, map: barkTexture() }), 'Crooked branches')
     const mat = new T.MeshBasicMaterial({
       vertexColors: true,
       map: leafAtlas(),
@@ -653,12 +635,12 @@ export function grove(scene) {
           '#include <begin_vertex>',
           `
        #include <begin_vertex>
-       foliageView.w=abs(dot(normal,normalize(cameraPosition-position)));
+       foliageView.w=abs(dot(mat3(modelMatrix)*normal,normalize(cameraPosition-(modelMatrix*vec4(position,1.)).xyz)));
        float phase=dot(position,vec3(.72,.44,.31));
        transformed.x+=bend*(sin(phase+1.43*breeze)+.41*sin(phase*3.32+3.45*breeze));
        transformed.y+=bend*.42*sin(phase*1.72+2.22*breeze);
        transformed.z+=bend*.28*cos(phase+1.78*breeze);
-       foliageView.xyz=transformed-cameraPosition;
+       foliageView.xyz=(modelMatrix*vec4(transformed,1.)).xyz-cameraPosition;
      `,
         )
       // Cards are batched across many trees. Fade only individual leaf
@@ -705,9 +687,11 @@ export function grove(scene) {
       else focus.value.w = 0
     }
   }
-  function reserveDraws(shapeCount, detailCount) {
+  function reserveDraws(shapeCount, detailCount, seasonCount = 0, ridgeCount = 0) {
     for (let i = 0; i < shapeCount; i++) rand()
     for (let i = 0; i < detailCount; i++) detail()
+    for (let i = 0; i < seasonCount; i++) season()
+    for (let i = 0; i < ridgeCount; i++) ridge()
   }
   return { tree, tuft, vine, finish, copse, fir, reserveDraws }
 }

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import { distance, toward } from './routes.js'
 import { waterAt } from './ground.js'
-const { min, max, abs, sin, cos, random } = Math
+const { min, max, abs, sin, cos } = Math
 const V = (...a) => new Vector3(...a),
   up = (p, h) => p.clone().add(V(0, h, 0))
 const roles = ['assault', 'flanker', 'marksman', 'support', 'scout', 'assault', 'flanker']
@@ -9,6 +9,7 @@ const roles = ['assault', 'flanker', 'marksman', 'support', 'scout', 'assault', 
 // Sightings are shared at intervals. Occluded players leave a last-known
 // position, not a live target. A noisy sprint or nearby gunshot gives a clue.
 export function formSquad(g, foes, player, eq, arena, clear) {
+  const { random } = Math
   const pp = player.root.position
   const contact = pp.clone(),
     velocity = V()
@@ -34,12 +35,12 @@ export function formSquad(g, foes, player, eq, arena, clear) {
         ? 'interceptor'
         : e.pistol
           ? 'flanker'
-          : roles[i]
+          : roles[i % roles.length]
     const lane = pos.x > pp.x ? 1 : -1
     const range = kit
       ? { support: 14, marksman: 28, flanker: 8 }[role]
       : { assault: 5.4, flanker: 9, marksman: 15.7, support: 12, scout: 7.2, interceptor: 9 }[role]
-    if (kit?.profile.burst) e.passAt = g.time + kit.profile.burst.first[0]
+    if (kit?.profile.burst) e.passAt = g.time + 0.52
     Object.assign(e, {
       role,
       lane,
@@ -140,7 +141,7 @@ export function formSquad(g, foes, player, eq, arena, clear) {
     if (task === 'sneak') e.shootFrom = g.time + 1.2 + random() * 1.2
     else e.shootFrom = 0
     if (task === 'withdraw') e.recover = g.time + 3.4
-    if (task === 'climb') e.perchAt = g.time + 9 + random() * 5
+    if (task === 'climb') e.perchAt = g.time + (e.boots ? 7 + random() * 2 : 9 + random() * 5)
   }
   function reserved(e, q) {
     let penalty = 0
@@ -150,6 +151,19 @@ export function formSquad(g, foes, player, eq, arena, clear) {
     }
     return penalty
   }
+  // Spread Vandal away from the pack's existing firing line. The largest
+  // gain comes from crossing to the side of a teammate pinning Rose.
+  function crossfire(e, q) {
+    const approach = toward(contact, q)
+    let value = 0
+    for (const a of foes) {
+      if (a === e || a.life <= 0 || a.drone || !a.canSee) continue
+      const separation = 1 - approach.dot(toward(contact, a.root.position))
+      const weight = a.task === 'suppress' ? 4.4 : 2.6
+      value = max(value, weight * min(1.3, separation))
+    }
+    return value
+  }
   // Vandal cuts across the sightline, then carries on past the target.
   // Pick a straight, connected lane once per burst. Never bend it around a
   // moving target or send him over a lip to complete a pass.
@@ -157,7 +171,7 @@ export function formSquad(g, foes, player, eq, arena, clear) {
     const p = e.root.position,
       d = distance(p, contact)
     const { burst, withdraw, engage, baseSpeed } = e.loadout.profile
-    if (d < withdraw + 0.4 || d > engage || abs(contact.y - p.y) > 2 || e.attackTurret || !e.canSee)
+    if (d < withdraw + 0.2 || d > engage || abs(contact.y - p.y) > 3.3 || e.attackTurret || !e.canSee)
       return false
     const out = toward(contact, p),
       side = V(out.z, 0, -out.x)
@@ -171,6 +185,7 @@ export function formSquad(g, foes, player, eq, arena, clear) {
       // A long crossing takes priority. Shorter tangents are useful in
       // courtyards and on the bridge where the opposite side is blocked.
       for (const [across, ahead] of [
+        [7.8, -2.4],
         [6.8, -1.6],
         [5.2, 1],
         [5.6, 0.73 * d],
@@ -203,6 +218,7 @@ export function formSquad(g, foes, player, eq, arena, clear) {
           2 * lateral -
           reserved(e, q) -
           reserved(e, firing) * 0.6 +
+          crossfire(e, q) +
           (sign === e.lane ? 0.9 : 0)
         if (score > best) {
           best = score
@@ -217,23 +233,51 @@ export function formSquad(g, foes, player, eq, arena, clear) {
     const between = ([a, b]) => a + (b - a) * random()
     e.passSprint = g.time + between(burst.duration)
     e.passAt = e.passSprint + between(burst.gap)
+    // Let him settle and return fire after a passing boost before
+    // committing to another takeoff.
+    e.perchAt = max(e.perchAt, e.passSprint + 2.2)
     e.lane = -lane
     return true
+  }
+  // Grudge braces when defending a short lane. On a long sightline,
+  // advance a few steps only if he can keep the gun on the same opening.
+  function suppress(e) {
+    const p = e.root.position,
+      d = distance(p, e.pin)
+    let goal = p
+    if (d > 15) {
+      const q = arena.onFloor(p.clone().addScaledVector(toward(p, e.pin), min(4.2, d - 14)))
+      if (
+        q &&
+        abs(q.y - p.y) < 1 &&
+        arena.line(p, q) &&
+        waterAt(q.x, q.z) <= q.y + 0.03 &&
+        reserved(e, q) < 1.3 &&
+        clear(up(q, 1.56), e.pin)
+      )
+        goal = q
+    }
+    send(e, 'suppress', goal, e.loadout.primary.duration)
+    if (goal === p) e.route = []
+    e.coverUntil = 0
   }
   function perch(e) {
     const p = e.root.position,
       want = e.role === 'marksman'
+    const skirmish = e.loadout?.profile.burst,
+      reach = want ? 11.5 : skirmish ? 8.5 : 6.3
+    const start = arena.project(p)
     let candidate,
       high = -Infinity
-    for (const edge of arena.local(p, 11.5, 'edges')) {
+    for (const edge of arena.local(p, reach, 'edges')) {
       const { entry, top, b } = edge
       const trip = distance(p, entry),
         range = distance(top, contact)
       if (
-        trip > (want ? 11.5 : 6.3) ||
-        range < 4.5 ||
+        trip > reach ||
+        range < (skirmish ? 3.8 : 4.5) ||
         range > (e.loadout?.profile.engage ?? 23) ||
-        !arena.line(arena.project(p), entry)
+        !arena.line(start, entry)
       )
         continue
       if (
@@ -247,15 +291,26 @@ export function formSquad(g, foes, player, eq, arena, clear) {
         )
       )
         continue
-      if (!clear(up(top, 1.37), up(contact, 1.12))) continue
+      if (!clear(up(top, skirmish ? 1.03 : 1.37), up(contact, 1.12))) continue
       const score =
-        1.48 * (b.h - entry.y) - 0.6 * trip - 0.37 * abs(range - e.preferred) - reserved(e, entry) + random()
+        1.48 * (b.h - entry.y) -
+        0.6 * trip -
+        0.37 * abs(range - e.preferred) -
+        reserved(e, entry) +
+        (skirmish ? crossfire(e, top) - reserved(e, top) : 0) +
+        random()
       if (score > high) {
         high = score
         candidate = edge
       }
     }
     if (!candidate) return false
+    // Decide once for the whole lane, regardless of the number of props.
+    // If Vandal stays low, commit to ground flanks for several bursts.
+    if (skirmish && random() >= (e.canSee ? 0.35 : 0.5)) {
+      e.perchAt = g.time + 5 + random() * 2
+      return false
+    }
     send(e, 'climb', candidate.entry, 2.3 + distance(p, candidate.entry) / 2.5, candidate)
     return true
   }
@@ -284,7 +339,10 @@ export function formSquad(g, foes, player, eq, arena, clear) {
       const direct = arena.line(p, q)
       let value =
         -0.58 * abs(range - desired) - 0.235 * trip + random() * 1.67 - reserved(e, q) - (direct ? 0 : 1.7)
-      if (flank) value += min(7, max(-3, cross * e.lane)) * 0.78
+      if (flank) {
+        value += min(7, max(-3, cross * e.lane)) * 0.78
+        if (e.loadout?.profile.burst) value += crossfire(e, q)
+      }
       if (e.loadout?.primary.kind === 'sniper' && !friend) {
         // Give the rifle a clear lane from a low position when possible.
         // A corner that blocks the standing shot is only a last resort.
@@ -387,7 +445,10 @@ export function formSquad(g, foes, player, eq, arena, clear) {
       far = d > e.preferred + 3.2
     const harassed = e.pressureUntil > g.time
     const separated = abs(p.y - contact.y) > 2.25 && !e.canSee
-    if (d < 28 && p.y < -2.8 && g.time >= e.perchAt) {
+    // Grudge can board a wreck when the hull blocks his fire, but has
+    // little reason to follow Rose onto it while his gun has an angle.
+    const heavy = e.loadout?.primary.sustained
+    if (d < 28 && p.y < -2.8 && g.time >= e.perchAt && (!heavy || (!e.canSee && g.time - e.lastIntel > 2))) {
       const segments = arena.wreckRoute(contact)
       if (segments && !foes.some((a) => a !== e && a.life > 0 && a.boarding?.segments === segments)) {
         board(e, segments)
@@ -457,10 +518,12 @@ export function formSquad(g, foes, player, eq, arena, clear) {
       send(e, 'search', arena.project(contact.clone().add(sweep)), 2.85 + random() * 1.25)
       return
     }
+    const chance = marksman ? 0.51 : heavy ? (e.canSee ? 0 : 0.02) : 0.145
     if (
+      !e.boots &&
       g.time >= e.perchAt &&
       d > 6 &&
-      ((marksman && e.task === 'deploy') || random() < (marksman ? 0.51 : 0.145)) &&
+      ((marksman && e.task === 'deploy') || random() < chance) &&
       perch(e)
     )
       return
@@ -517,12 +580,35 @@ export function formSquad(g, foes, player, eq, arena, clear) {
     // pathfinding and its commitments to a ledge or an explosive dodge.
     if (e.intent && !(e.task === 'escape' && g.time < e.until) && !(e.task === 'climb' && g.time < e.until)) {
       const order = e.intent.order
+      if (e.loadout.primary.sustained && e.intent.fireAt !== null && e.pin) {
+        if (e.task !== 'suppress') suppress(e)
+        return
+      }
       if (e.loadout.profile.burst) {
         if (e.task === 'driveBy') {
           if (g.time < e.until && e.route.length && e.stalled < 0.24 && order !== 'withdraw') return
           e.until = 0
         }
         if (e.intent.fireAt === g.time && g.time >= e.passAt && driveBy(e)) return
+        // Take a flanking perch on the approach or between bursts. Leave
+        // the first clear shot and any committed crossing uninterrupted.
+        if (
+          g.time >= e.perchAt &&
+          e.intent.fireAt === null &&
+          order !== 'withdraw' &&
+          (order !== 'hold' || e.shotAt >= 0) &&
+          !e.attackTurret &&
+          g.time - squad.seen < 2 &&
+          distance(e.root.position, contact) < 21 &&
+          arena.free(e.root.position)
+        ) {
+          e.perchAt = g.time + 2
+          if (perch(e)) return
+        }
+        if (order === 'advance' && distance(e.root.position, contact) < 19) {
+          if (e.task !== 'flank' || g.time >= e.until || e.stalled > 0.5) station(e, 'flank')
+          return
+        }
         if (order === 'relocate') {
           if (e.task !== 'flank' || g.time >= e.until) station(e, 'flank')
           return

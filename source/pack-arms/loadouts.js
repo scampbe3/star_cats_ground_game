@@ -73,11 +73,53 @@ export const loadouts = [
     primary: { ...pulse, name: 'Compact SMG', socket: 'Muzzle', times: volley(4, 0.15, 0.075), duration: 1 },
     secondary: grenade,
   },
+  {
+    name: 'Gallows',
+    primary: {
+      ...pulse,
+      name: 'Charge pistol',
+      kind: 'chargedBolt',
+      socket: 'Muzzle',
+      clip: 'Charge Shot',
+      chargeTime: 0.8,
+      cooldown: 1.4,
+      damage: 16,
+      speed: 50,
+      times: [0.8],
+      duration: 1.44,
+    },
+    secondary: {
+      name: 'Commander pulse',
+      kind: 'commander',
+      clip: 'Commander Pulse',
+      radius: 7,
+      duration: 10,
+      cooldown: 15,
+      rate: 3.375,
+      times: [0.46],
+      animationDuration: 1.18,
+    },
+  },
 ].map((kit) => {
   const loadout = { ...kit, profile: profiles[kit.name] }
   return { ...loadout, drill: fieldDrill(loadout) }
 })
+function ramp(t, start, end) {
+  const u = Math.max(0, Math.min(1, (t - start) / (end - start)))
+  return u * u * (3 - 2 * u)
+}
+// Gallows draws his open hand to the breastplate before signaling outward.
+export function commanderPose(t) {
+  return {
+    signal: ramp(t, 0, 0.32) * (1 - ramp(t, 0.71, 1.18)),
+    order: ramp(t, 0.31, 0.51) * (1 - ramp(t, 0.72, 1.18)),
+  }
+}
 export function kickAt(spec, t) {
+  if (spec.kind === 'chargedBolt') {
+    const since = t - spec.times[0]
+    return ramp(since, 0, 0.042) * (1 - ramp(since, 0.042, 0.253))
+  }
   const [strength, decay] = {
     rocket: [1.72, 15],
     sniper: [1.36, 18],

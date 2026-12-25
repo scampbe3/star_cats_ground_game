@@ -1,7 +1,7 @@
 import { pierVerge } from './strand.js'
 import { skyline, tunnelMouth, mouth } from './tunnel.js'
 import * as T from 'three'
-import { ground, X, Z, westExtent } from './ground.js'
+import { ground, X, Z, westExtent, westHall } from './ground.js'
 import { trees, blocks, features, extras, stairs } from './districts.js'
 import { atelier, randomStream, v, tau, mineral } from './masonry.js'
 import { alloy } from './alloy.js'
@@ -13,7 +13,7 @@ const { abs, min, max, floor, cos, sin, hypot, PI } = Math
 const unit = (x) => min(1, max(0, x))
 const noise = (x, z) =>
   0.55 * sin(1.27 * x + 0.57 * z) + 0.43 * cos(0.46 * x + z * 1.13) + 0.36 * sin(2.37 * z - 2.8 * x)
-export function trail(x, z) {
+export function trail(x, z, seed = false) {
   const w = x + 72 + 7 * sin(0.08 * z),
     n = x + 12 - 7 * sin(z * 0.112)
   if (z < -48) {
@@ -22,7 +22,14 @@ export function trail(x, z) {
     const south = abs(z + 58 + 6 * sin(x * 0.091)) + max(0, x - 16)
     return min(high, valley, south, abs(n) + max(0, -z - 59))
   }
-  return min(abs(z + 8 + sin(x * 0.19) * 2), abs(w), abs(n), abs(x - 74) + max(0, z + 8))
+  // Aim the path between the columns by the time it meets the floor.
+  // Keep the original centerline for deterministic forest seeding.
+  let center = -8 - 2 * sin(x * 0.19)
+  if (!seed && x < -40 && x >= westHall.x - 6) {
+    const t = unit((-x - 40) / (-westHall.x - 44))
+    center += (westHall.z - center) * t * t * (3 - 2 * t)
+  }
+  return min(abs(z - center), abs(w), abs(n), abs(x - 74) + max(0, z + 8))
 }
 function path(x, z, original = false) {
   if (abs(x) > 40 || z < -44) return trail(x, z)

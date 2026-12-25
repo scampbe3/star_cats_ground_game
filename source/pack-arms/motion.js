@@ -231,7 +231,13 @@ export function motion(model, cat, gun, back = null, offhand = null) {
     relax = 0,
     draw = gun.userData.primary,
     vex = null,
+    signal = 0,
+    order = 0,
   } = {}) {
+    const unit = gun.userData.unit,
+      officer = unit === 3,
+      freeHand = unit === 2 || officer
+    if (!officer) signal = order = 0
     // The reload clock keeps running. Blend only the arm and torso motion
     // out of the tuck and back into the current phase of the reload.
     let reloadWeight = 1
@@ -379,7 +385,9 @@ export function motion(model, cat, gun, back = null, offhand = null) {
       0.28 * down +
       0.078 * setDown +
       (launch ? 0.041 * launch.weight : 0)
-    const base = (cat ? 0.084 : 0.069) + 0.015 * Math.abs(lean) - (cat ? 0.023 : 0.02) * bound
+    // Gallows stands taller through the hips and carries the pistol low.
+    const base =
+      (cat ? 0.084 : officer ? 0.024 : 0.069) + 0.015 * Math.abs(lean) - (cat ? 0.023 : 0.02) * bound
     B.hips.position
       .copy(R.hips)
       .add(
@@ -432,8 +440,7 @@ export function motion(model, cat, gun, back = null, offhand = null) {
     put(
       'spine',
       euler(
-        0.105 +
-          push +
+        (officer ? -0.012 + 0.71 * push + 0.046 * order : 0.105 + push) +
           0.037 * dip -
           0.26 * pitch -
           0.19 * hurt -
@@ -463,7 +470,9 @@ export function motion(model, cat, gun, back = null, offhand = null) {
           0.034 * pace * sin(2 * a - 1.55) +
           0.015 * drift * (1 - move),
         -0.12 +
-          0.039 * brace -
+          0.039 * brace +
+          0.145 * signal -
+          0.32 * order -
           0.44 * hipTwist +
           0.54 * chestTwist -
           0.118 * lean +
@@ -480,7 +489,7 @@ export function motion(model, cat, gun, back = null, offhand = null) {
     put(
       'neck',
       euler(
-        -0.026 - 0.38 * push - 0.16 * pitch - 0.033 * dip,
+        (officer ? 0.018 - 0.31 * push : -0.026 - 0.38 * push) - 0.16 * pitch - 0.033 * dip,
         0.157 -
           0.052 * bound -
           0.039 * brace -
@@ -494,9 +503,8 @@ export function motion(model, cat, gun, back = null, offhand = null) {
     put(
       'head',
       euler(
-        -0.38 * pitch -
-          0.056 -
-          0.22 * push -
+        -0.38 * pitch +
+          (officer ? 0.049 - 0.165 * push : -0.056 - 0.22 * push) -
           0.067 * bound -
           0.061 * race -
           0.085 * low +
@@ -773,7 +781,7 @@ export function motion(model, cat, gun, back = null, offhand = null) {
       )
     const tilted = euler(
       -pitch -
-        0.092 * kick +
+        (officer ? 0.18 : 0.092) * kick +
         0.29 * carry +
         0.47 * throwWeight +
         (0.072 + 0.072 * swing) * sling +
@@ -783,7 +791,7 @@ export function motion(model, cat, gun, back = null, offhand = null) {
         0.066 * pump * looseCarry +
         0.088 * land +
         0.009 * pump * steady * loose,
-      -0.035 -
+      (officer ? 0 : -0.035) -
         0.22 * load -
         0.165 * throwWeight +
         0.062 * lean +
@@ -834,16 +842,20 @@ export function motion(model, cat, gun, back = null, offhand = null) {
       origin.y += (0.024 * pump + 0.015 * sweep) * carrySwing
       origin.z += 0.023 * carrySwing
     }
-    const unit = gun.userData.unit,
-      freeHand = unit === 2
     const atRest = (1 - Math.max(aim, shooting)) * (1 - throwWeight) * (1 - load)
     const rot = tilted.clone()
     rot.slerp(
-      euler(
-        [0.205, 0.095, 0.32][unit] + 0.11 * sprint + 0.066 * swing,
-        [0.72, 0.84, 0.86][unit] + 0.13 * swing - 0.14 * sprint,
-        -0.11 + 0.065 * drift,
-      ),
+      officer
+        ? euler(
+            1.175 - 0.48 * move - 0.21 * swing + 0.016 * drift,
+            -0.32 + 0.15 * move + 0.07 * swing,
+            -0.21 + 0.024 * drift,
+          )
+        : euler(
+            [0.205, 0.095, 0.32][unit] + 0.11 * sprint + 0.066 * swing,
+            [0.72, 0.84, 0.86][unit] + 0.13 * swing - 0.14 * sprint,
+            -0.11 + 0.065 * drift,
+          ),
       atRest,
     )
 
@@ -862,15 +874,24 @@ export function motion(model, cat, gun, back = null, offhand = null) {
       P.chest
         .clone()
         .add(
-          V(
-            [-0.161, -0.151, -0.277][unit] - 0.013 * swing,
-            [-0.059, -0.021, -0.082][unit] - 0.03 * sprint + 0.015 * pump,
-            [0.276, 0.26, 0.295][unit] + 0.033 * swing,
-          ),
+          officer
+            ? V(
+                -0.352 + 0.018 * swing,
+                -0.363 + 0.138 * move + 0.03 * pump,
+                0.133 + 0.073 * move + 0.118 * swing,
+              )
+            : V(
+                [-0.161, -0.151, -0.277][unit] - 0.013 * swing,
+                [-0.059, -0.021, -0.082][unit] - 0.03 * sprint + 0.015 * pump,
+                [0.276, 0.26, 0.295][unit] + 0.033 * swing,
+              ),
         ),
       atRest,
     )
-    if (freeHand) grip.z += 0.147 * aim
+    if (officer) {
+      grip.z += 0.207 * aim
+      grip.y += 0.015 * aim
+    } else if (freeHand) grip.z += 0.147 * aim
     else if (unit === 0) grip.y -= 0.149 * aim
     else grip.x -= 0.025 * aim
     // Keep the support wrist within its reachable sphere while strafing.
@@ -904,9 +925,15 @@ export function motion(model, cat, gun, back = null, offhand = null) {
         const touch = T.MathUtils.smoothstep(load, 0, 0.72)
         target.lerp(mag, touch)
         wrist.slerp(euler(0.04, -1.98, 0.21), touch)
+        if (signal) {
+          const salute = P.chest.clone().add(V(0.073, 0.134, 0.267))
+          const send = P.armL.clone().add(V(0.364, 0.026, 0.263))
+          target.lerp(salute, signal).lerp(send, order)
+          wrist.slerp(euler(-0.76, -1.77, 0.14), signal).slerp(euler(0.084, -0.51, -0.08), order)
+        }
         ik('armL', 'forearmL', 'handL', target, V(0.78, -1, -0.29), wrist, true, 1)
-        put('gripL', euler(0, 0, -0.86))
-        put('tipL', euler(0, 0, -1.13))
+        put('gripL', euler(0, 0, -0.86 + 0.79 * order))
+        put('tipL', euler(0, 0, -1.13 + 1.04 * order))
         continue
       }
       const dst = s === -1 ? V(-0.052, -0.022, -0.069) : support

@@ -15,8 +15,10 @@ export function makeArena() {
     depth = (Z + south) * 2 + 1,
     area = width * depth
   const lab = boxes.filter((b) => b.lab && b.bridge)
-  const startRow = floor((Z + min(...lab.map((b) => b.z - b.d / 2))) * 2)
-  const endRow = ceil((Z + max(...lab.map((b) => b.z + b.d / 2))) * 2) + 1
+  // The editor can remove the station or place another lab near a map edge.
+  const row = (n) => max(0, min(depth, n))
+  const startRow = lab.length ? row(floor((Z + min(...lab.map((b) => b.z - b.d / 2))) * 2)) : 0
+  const endRow = lab.length ? row(ceil((Z + max(...lab.map((b) => b.z + b.d / 2))) * 2) + 1) : 0
   const size = 2 * area + (endRow - startRow) * width,
     offset = 2 * area - startRow * width
   const column = (i) => (i >= 2 * area ? i - offset : i % area)
@@ -86,31 +88,47 @@ export function makeArena() {
         stairRim = false
       for (const b of bins[c] || empty) {
         if (!near(x, z, b)) continue
+        // Clearance at stair sides, deck lips and the lab return is measured
+        // in the original local axes, even after a quarter turn in the editor.
+        const turn = b.turn || 0,
+          dx = x - b.x,
+          dz = z - b.z
+        const u = turn === 1 ? -dz : turn === 2 ? -dx : turn === 3 ? dz : dx
+        const v = turn === 1 ? dx : turn === 2 ? -dz : turn === 3 ? -dx : dz
+        const w = turn % 2 ? b.d : b.w,
+          d = turn % 2 ? b.w : b.d
         if (b.lab) {
           if (b.step) {
             deck = max(deck, b.h)
             stair = true
-            stairRim = abs(x - b.x) > b.w * 0.5 - 0.45
+            stairRim = abs(u) > w * 0.5 - 0.45
           } else if (b.bridge) {
             // The landing and roof share an open east-west seam.
-            const edge = b.landing ? x < b.x - b.w * 0.5 + 0.49 : x > b.x + b.w * 0.5 - 0.49
-            if (!edge && z >= b.z - b.d * 0.5 + 0.49) upper = b.h
+            const edge = b.landing ? u < -w * 0.5 + 0.49 : u > w * 0.5 - 0.49
+            if (!edge && v >= -d * 0.5 + 0.49) upper = b.h
           }
           continue
         }
         if (b.bridge) {
           // Raised galleries have a stair approach on their south end.
           // Across the ditch, both the east and west ends are open.
-          const corridor = b.hall
-            ? abs(x - b.x) < b.w / 2 - 0.49 && z - b.z >= -b.d / 2 + 0.49
-            : abs(z - b.z) <= b.d / 2 - 0.54
-          if (corridor && (!b.broken || abs(x - b.x) < b.w / 2 - 0.38)) deck = max(deck, b.h)
+          const corridor =
+            b.floorPanel ||
+            (b.hall ? abs(u) < w / 2 - 0.49 && v >= -d / 2 + 0.49 : abs(v) <= d / 2 - 0.54)
+          if (corridor && (!b.broken || abs(u) < w / 2 - 0.38)) deck = max(deck, b.h)
         }
         if (b.step && b.h > h) {
           h = b.h
           step[c] = 1
           // Keep a boot width of clearance on the exposed stair sides.
-          if ((b.hall || (b.dock && b.d < 1)) && abs(x - b.x) > b.w * 0.5 - 0.45) rim = true
+          // Avoid steering across the first riser's exposed corner beneath
+          // the east arcade. A rounded cell can otherwise miss the tread.
+          if (b.approach && abs(v) > d * 0.5 - 0.45) rim = true
+          if (
+            (b.hall && abs(u) > w * 0.5 - 0.45) ||
+            (b.dock && b.d < 1 && abs(x - b.x) > b.w * 0.5 - 0.45)
+          )
+            rim = true
           if (b.dock && b.w < 1 && abs(z - b.z) > b.d * 0.5 - 0.45) rim = true
           // Allow entry at the beach end and at the two sets of stairs.
           // Keep the AI clear of drops along the sides of the quay.
@@ -249,14 +267,29 @@ export function makeArena() {
   // separate from the walkable links: no strafe, roll or path smoothing
   // may treat the missing three metres as solid ground.
   const jumps = new Map()
-  const halves = boxes.filter((b) => b.bridge && b.broken).sort((a, b) => a.x - b.x)
-  if (halves.length === 2) {
-    const [west, east] = halves
-    const from = west.x + west.w * 0.5 - 0.55,
-      to = east.x - east.w * 0.5 + 0.55
+  const gaps = new Map()
+  for (const b of boxes)
+    if (b.bridge && b.broken) {
+      if (!gaps.has(b.instance)) gaps.set(b.instance, [])
+      gaps.get(b.instance).push(b)
+    }
+  for (const pair of gaps.values()) {
+    if (pair.length !== 2) continue
+    const alongZ = pair[0].turn % 2 === 1,
+      axis = alongZ ? 'z' : 'x',
+      length = alongZ ? 'd' : 'w'
+    const [west, east] = pair.sort((a, b) => a[axis] - b[axis])
+    const from = west[axis] + west[length] * 0.5 - 0.55,
+      to = east[axis] - east[length] * 0.5 + 0.55
     for (let lane = -1; lane <= 1; lane += 0.5) {
-      const a = cell(from, west.z + lane) + area,
-        b = cell(to, east.z + lane) + area
+      const across = west[alongZ ? 'x' : 'z'] + lane
+      const fromX = alongZ ? across : from,
+        fromZ = alongZ ? from : across
+      const toX = alongZ ? across : to,
+        toZ = alongZ ? to : across
+      if (!inBounds(fromX, fromZ) || !inBounds(toX, toZ)) continue
+      const a = cell(fromX, fromZ) + area,
+        b = cell(toX, toZ) + area
       if (!block[a] || !block[b] || abs(y[a] - y[b]) > 0.01) continue
       jumps.set(a, b)
       jumps.set(b, a)

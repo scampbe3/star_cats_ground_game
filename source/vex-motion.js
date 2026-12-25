@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bladeCatch } from './vex-weapons.js'
 import { volleyBeats, volleyTime, rapidStart, rapidInterval, rapidCount, rapidTime } from './vex-ranged.js'
 
 const { PI, sin, cos, max, min, hypot } = Math,
@@ -732,16 +733,30 @@ export function vexMotion(
     }
     // Work in the unrolled pose. The orbit below rotates the entire
     // skeleton, so undo that rotation on the shot direction first.
-    const parry = vex?.headGuard?.hand === index ? vex.headGuard : null
+    const parry = bladeCatch(vex, index)
     let intercept
     if (parry) {
       const inbound = parry.toward
         .clone()
         .applyQuaternion(model.getWorldQuaternion(new T.Quaternion()).invert())
       if (orbit) inbound.applyQuaternion(orbit.clone().invert())
-      const top = V(0, 1, 0).applyQuaternion(D.head)
-      const lift = V(s * 0.155, -0.04, 0.018).addScaledVector(inbound, 0.3)
-      intercept = P.head.clone().addScaledVector(top, 0.091).addScaledVector(inbound, 0.32)
+      let lift
+      if (parry.offset) {
+        // Keep the impact anchored to the turning torso. Draw the hilt
+        // out to the side and angle the edge down across the incoming ray.
+        intercept = parry.offset.clone().applyQuaternion(D.chest).add(P.chest).addScaledVector(inbound, 0.1)
+        lift = V(s * 0.235, 0.095, 0.04).addScaledVector(inbound, 0.32)
+        // A low strike needs the wrist lower to keep it within blade reach.
+        const reach = intercept
+          .clone()
+          .sub(P['arm' + j])
+          .sub(lift)
+        if (reach.length() > 1.01) lift.addScaledVector(reach, 1 - 1.01 / reach.length())
+      } else {
+        const top = V(0, 1, 0).applyQuaternion(D.head)
+        lift = V(s * 0.155, -0.04, 0.018).addScaledVector(inbound, 0.3)
+        intercept = P.head.clone().addScaledVector(top, 0.091).addScaledVector(inbound, 0.32)
+      }
       const edge = intercept
         .clone()
         .sub(P['arm' + j])

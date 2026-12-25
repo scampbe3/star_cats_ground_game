@@ -97,27 +97,36 @@ export function hitZones(e) {
   return zones
 }
 
-// A marker can outlive line of sight. Only a live silhouette under
-// the centre dot counts for the weapon stance. Cull before sampling bones.
+// The HUD and the ready stance share one centre ray. A lock can survive
+// cover, but the target bar must follow the first visible hit volume.
 export function onTarget(cam, foes, range, eq) {
-  if (!foes.length) return false
+  if (!foes.length && !eq.turret) return null
   const origin = cam.position,
     dir = cam.getWorldDirection(V()),
     ray = new T.Ray(origin, dir),
     p = V()
-  let nearest = Infinity
+  let nearest = 120,
+    target = null
   for (const e of foes) {
     if (e.life <= 0 || !e.root.visible) continue
     p.copy(e.root.position)
     p.y += 1
     if (ray.distanceSqToPoint(p) > 2.56) continue
     for (const zone of hitZones(e)) {
-      if (ray.intersectSphere(zone, p)) nearest = Math.min(nearest, p.distanceTo(origin))
+      if (!ray.intersectSphere(zone, p)) continue
+      const distance = p.distanceTo(origin)
+      if (distance < nearest) {
+        nearest = distance
+        target = e
+      }
     }
   }
-  return (
-    nearest <= 120 && range(origin, dir, nearest) >= nearest && eq.turretHit(origin, dir, nearest) >= nearest
-  )
+  const turret = eq.turretHit(origin, dir, nearest)
+  if (turret < nearest) {
+    nearest = turret
+    target = eq.turret
+  }
+  return target && range(origin, dir, nearest) >= nearest ? target : null
 }
 
 // Cast from the reticle, then verify the path from the physical barrel.

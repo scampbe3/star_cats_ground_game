@@ -1,3 +1,4 @@
+import { markProp, tag, linkBatch } from './placements.js'
 import * as T from 'three'
 
 // One sheet shared by every cargo shell. The artwork is in panel space so that
@@ -365,6 +366,7 @@ export function addCover(scene, boxes) {
       cap = bevel ? rect(bevel) : base,
       n = base.length
     const vertex = ([a, d], e, shade, uv1 = 0.64, uv2 = 0.025) => {
+      tag(b, b.position.length / 3)
       b.position.push(
         X + right[0] * a + up[0] * d + out[0] * e,
         level + up[1] * d + out[1] * e,
@@ -589,6 +591,7 @@ export function addCover(scene, boxes) {
     }
   }
   for (const box of boxes) {
+    markProp(box)
     X = box.x
     level = box.base || 0
     Z = box.z
@@ -603,6 +606,7 @@ export function addCover(scene, boxes) {
     else if (W > 2) barricade()
     else crate()
   }
+  markProp()
   function flush(b, material, name) {
     if (!b.index.length) return
     const g = new T.BufferGeometry()
@@ -611,6 +615,7 @@ export function addCover(scene, boxes) {
     g.setAttribute('color', new T.Float32BufferAttribute(b.color, 3))
     g.setIndex(b.index)
     g.computeVertexNormals()
+    linkBatch(b, g)
     const mesh = new T.Mesh(g, material)
     mesh.name = name
     mesh.castShadow = mesh.receiveShadow = true

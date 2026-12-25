@@ -1,3 +1,4 @@
+import { tag, linkBatch } from './placements.js'
 import * as T from 'three'
 import { alloy } from './alloy.js'
 import { serviceSheet, panelMark } from './service-marks.js'
@@ -264,6 +265,7 @@ export function atelier(scene, seed = 716, ruin = false) {
     const n = normal(...points),
       off = batch.pos.length / 3,
       c = color(col)
+    tag(batch, off, points.length)
     if (expected && n.dot(expected) < 0) {
       n.negate()
     }
@@ -418,6 +420,7 @@ export function atelier(scene, seed = 716, ruin = false) {
         g.setAttribute('mark', new T.Float32BufferAttribute(b.marks, 3))
       }
       g.setIndex(b.idx)
+      linkBatch(b, g)
       const mesh = new T.Mesh(g, material(k, ruin))
       mesh.name = name
       mesh.receiveShadow = receive && k < 2

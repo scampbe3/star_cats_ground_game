@@ -105,8 +105,20 @@ require('./test.cjs')(
       reverse('Ditch', [23, -26.5], [23, 27], qa.ground)
       reverse('Arena to hull breach', [-1.55, 0], [-1.55, 47.7], qa.ground)
       reverse('East and west portals', [-11.5, 0], [11.5, 0], qa.ground)
+      const halls = qa.boxes.filter((b) => b.hall && b.bridge && b.x < 0)
+      assert(
+        halls.length === 1 && halls[0].x === -52 && halls[0].z === -11,
+        'West Hall missing at the pool',
+      )
+      const hall = halls[0],
+        floor = hall.h - 3.92
+      for (let u = -5; u <= 5; u++)
+        for (let v = -4; v <= 4; v++)
+          assert(Math.abs(qa.ground(hall.x + u, hall.z + v) - floor) < 0.001, 'Uneven foundation')
+      assert(qa.ground(hall.x - 6, hall.z) < qa.waterAt(hall.x - 6, hall.z), 'Shoreline lost')
+      reverse('Old West Hall site', [-41, -28], [-41, -12], qa.ground)
       for (const [name, x, z, y, edge] of [
-        ['West gallery', -41, -24, 4, -11.32],
+        ['West gallery', hall.x, hall.z, floor, hall.z + 12.68],
         ['Station lab', 68.5, -30.2, 12.2, -20.04],
       ]) {
         const steps = (x, z) =>

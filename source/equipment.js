@@ -2,7 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { parts } from './model.js'
 import { ground, groundRange, slope, waterAt, south, westLimit } from './ground.js'
-import { boxes, X, Z, nearby } from './world.js'
+import { collisionShapes, X, Z, nearby } from './world.js'
 import { gravity } from './jets.js'
 import { floorAt } from './travel.js'
 const V = (...a) => new T.Vector3(...a)
@@ -24,6 +24,7 @@ const warning = 0xff304d,
   blastRadius = 4.3,
   rocketSpeed = 18
 const firesRocket = (e) => !!e.brute || e.loadout?.secondary.kind === 'rocket'
+export const secondaryCooldowns = [3, 10] // grenade, turret deployment (seconds)
 export const grenadeOffset = V(0.076, 0.009, 0.063)
 export function grenadeVelocity(yaw = 0, pitch = 0) {
   const a = 0.3 + pitch
@@ -176,7 +177,7 @@ export function placeSentry({ root, fold, fork, offset }, seconds, hand) {
   fork.position.y = 0.3 + 0.205 * smoothstep(seconds, touchdown + 0.02, dropTime)
 }
 
-const padded = boxes.map((b) =>
+const padded = collisionShapes.map((b) =>
   new T.Box3(V(b.x - b.w / 2, b.base, b.z - b.d / 2), V(b.x + b.w / 2, b.h, b.z + b.d / 2)).expandByScalar(
     radius,
   ),
@@ -818,6 +819,7 @@ export function createEquipment({
       ttl: life,
       target: null,
       cooldown: 0.6,
+      lastShot: -Infinity,
       round: 0,
       kick: 0,
       flash: 0,
@@ -864,22 +866,33 @@ export function createEquipment({
     }
     placeSentry(machine, elapsed, !interrupted && t.age < dropRelease - 1e-8 ? hand : null)
     if (t.age < touchdown - 1e-8 && elapsed >= touchdown - 1e-8) {
+      t.planted = true
       wave(t.root.position.clone().add(V(0, 0.025, 0)), cyan, 0.86, 0.4)
       audio.play('deploy')
     }
     if (elapsed >= dropTime - 1e-8) t.dropping = false
   }
-  function destroy() {
+  function destroy(shorted = false) {
     const p = turret.root.position.clone().add(V(0, 0.36, 0))
     turret.root.removeFromParent()
     turret = null
+    // Vex burns out the electronics. The normal 120-damage blast
+    // would kill a stationary Rose just for placing the device.
+    if (shorted) {
+      audio.play('hit')
+      flash(p, cyan, 2.8, 0.18)
+      burst(p, cyan, 20, 1.15)
+      burst(p, gold, 10, 0.67)
+      wave(p, cyan, 0.82, 0.21)
+      return
+    }
     explode(p, 3.6, 120, 'turret')
   }
-  function hitTurret(damage) {
+  function hitTurret(damage, shorted = false) {
     if (!turret || damage <= 0) return
     turret.hp = max(0, turret.hp - damage)
     turret.flash = 0.115
-    if (turret.hp <= 0) destroy()
+    if (turret.hp <= 0) destroy(shorted)
     else burst(turret.root.position.clone().add(V(0, 0.54, 0)), gold, 6, 0.63)
   }
   // Pellets, bolts and blade sweeps all see the same base and gun housing.
@@ -956,10 +969,11 @@ export function createEquipment({
     flash(from, cyan, 0.58, 0.146)
     burst(point, cyan, 4, 0.42)
     audio.play('turret')
+    t.lastShot = getState().time
     t.kick = 1
     t.round = (t.round + 1) % 3
     t.cooldown = t.round === 0 ? 3 : 0.15
-    damageEnemy(foe, 30, point, false, 'turret')
+    damageEnemy(foe, 30, point, false, 'turret', null, null, direction)
   }
   function clear() {
     cancelThrow()

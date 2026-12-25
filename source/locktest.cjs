@@ -75,14 +75,16 @@ test(
         qa.wave()
         verify(!g.lock, 'wave reused marker')
         const jets = qa.state.scene.children.filter((o) => o.name.startsWith('Crimson boot'))
-        verify(
-          jets.length === 2 && qa.state.foes.every((f) => !f.jets && !f.boots && !f.jetAvailable),
-          'unexpected enemy jets',
-        )
-        verify(
-          g.dash === 0 && qa.state.foes.every((f) => !('dash' in f)),
-          'dash should be player-only',
-        )
+        verify(jets.length === 2, 'Rose needs exactly two boot jets')
+        for (const f of qa.state.foes) {
+          const vandal = f.reserve === 'Vandal'
+          verify(!f.jets && !!f.boots === vandal && !f.jetAvailable, 'incorrect enemy boost at spawn')
+          for (const side of ['L', 'R']) {
+            const nozzle = f.root.getObjectByName('Vandal sole boost ' + side)
+            verify(vandal ? nozzle && !nozzle.visible : !nozzle, 'incorrect boot effect at spawn')
+          }
+        }
+        verify(g.dash === 0 && qa.state.foes.every((f) => !('dash' in f)), 'dash should be player-only')
         qa.start(true)
         const d = qa.state.g,
           home = player.root.position.clone()
@@ -91,10 +93,7 @@ test(
         verify(d.dash > 0 && d.stamina === 70, 'F did not activate dash')
         tick(Math.ceil(hz * 0.4), hz)
         const distance = home.distanceTo(player.root.position)
-        verify(
-          !d.dash && Math.abs(distance - 3.8475) < 0.025,
-          'dash travel ' + distance + ' at ' + hz,
-        )
+        verify(!d.dash && Math.abs(distance - 3.8475) < 0.025, 'dash travel ' + distance + ' at ' + hz)
         const before = d.stamina
         tap('KeyF')
         tick(1, hz)
@@ -116,10 +115,7 @@ test(
             descent++
           }
         }
-        verify(
-          descent > hz * 0.32 && !lit() && a.grounded && !a.jetTrail,
-          'landing did not extinguish jets',
-        )
+        verify(descent > hz * 0.32 && !lit() && a.grounded && !a.jetTrail, 'landing did not extinguish jets')
         samples.push({ hz, distance, occlusion: 3, litDescent: descent / hz })
       }
       return samples

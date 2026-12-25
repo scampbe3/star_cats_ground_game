@@ -1,0 +1,300 @@
+{
+  "chrome": "159.0.8154.113",
+  "adapter": "ANGLE (AMD, AMD Radeon(TM) 780M (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "blankHz": 60,
+  "viewport": [
+    1920,
+    1080
+  ],
+  "method": "100 frames per scene at 1/60 s simulation steps, measured in blocks of 10 with a synchronous GPU readback per block. Excludes presentation and display scheduling.",
+  "results": [
+    {
+      "name": "Spillway",
+      "meanMs": 8.64,
+      "batchMeansMs": [
+        8.58,
+        10.98,
+        9.62,
+        7.99,
+        8.07,
+        8.27,
+        8.26,
+        8.04,
+        8.26,
+        8.3
+      ],
+      "averageDraws": 59,
+      "averageTriangles": 786953
+    },
+    {
+      "name": "Dam crest",
+      "meanMs": 7.4,
+      "batchMeansMs": [
+        7.76,
+        7.74,
+        7.68,
+        8.05,
+        7.7,
+        7.47,
+        6.83,
+        6.36,
+        6.93,
+        7.45
+      ],
+      "averageDraws": 43,
+      "averageTriangles": 660142
+    },
+    {
+      "name": "Fern Trail",
+      "meanMs": 7.11,
+      "batchMeansMs": [
+        7.14,
+        7.52,
+        7.72,
+        7.65,
+        7.1,
+        6.94,
+        6.79,
+        6.56,
+        6.44,
+        7.26
+      ],
+      "averageDraws": 38,
+      "averageTriangles": 667976
+    },
+    {
+      "name": "Boulder climb",
+      "meanMs": 5.2,
+      "batchMeansMs": [
+        5.7,
+        6.3,
+        5.98,
+        5.75,
+        5.35,
+        4.68,
+        4.59,
+        4.56,
+        4.45,
+        4.61
+      ],
+      "averageDraws": 27,
+      "averageTriangles": 437841
+    },
+    {
+      "name": "Mountain grotto",
+      "meanMs": 6.82,
+      "batchMeansMs": [
+        6.55,
+        10.46,
+        6.22,
+        6.44,
+        6.72,
+        6.44,
+        6.25,
+        6.36,
+        6.43,
+        6.28
+      ],
+      "averageDraws": 43,
+      "averageTriangles": 499971
+    },
+    {
+      "name": "Stream crossing",
+      "meanMs": 4.44,
+      "batchMeansMs": [
+        6.42,
+        5.34,
+        4.37,
+        4.17,
+        4.08,
+        4,
+        3.93,
+        3.98,
+        3.93,
+        4.14
+      ],
+      "averageDraws": 47,
+      "averageTriangles": 733820
+    },
+    {
+      "name": "Turbine room",
+      "meanMs": 4.26,
+      "batchMeansMs": [
+        4.32,
+        4.77,
+        4.63,
+        4.63,
+        4.39,
+        4.1,
+        3.95,
+        3.75,
+        4.02,
+        4.08
+      ],
+      "averageDraws": 77,
+      "averageTriangles": 840127
+    },
+    {
+      "name": "Arch",
+      "meanMs": 3.97,
+      "batchMeansMs": [
+        3.97,
+        4.24,
+        4.5,
+        4.18,
+        4.03,
+        3.71,
+        3.75,
+        3.82,
+        3.8,
+        3.72
+      ],
+      "averageDraws": 25,
+      "averageTriangles": 327586
+    },
+    {
+      "name": "Seaward view",
+      "meanMs": 3.17,
+      "batchMeansMs": [
+        2.44,
+        2.66,
+        3.17,
+        3.09,
+        3.43,
+        3.42,
+        3.27,
+        3.31,
+        3.54,
+        3.36
+      ],
+      "averageDraws": 17,
+      "averageTriangles": 279823
+    },
+    {
+      "name": "Cloudbank parapet",
+      "meanMs": 4.18,
+      "batchMeansMs": [
+        4.38,
+        4.56,
+        4.43,
+        4.41,
+        4.25,
+        4.08,
+        3.82,
+        3.84,
+        4.03,
+        3.96
+      ],
+      "averageDraws": 102,
+      "averageTriangles": 748844
+    },
+    {
+      "name": "Cracked Cove pumps",
+      "meanMs": 4.57,
+      "batchMeansMs": [
+        4.35,
+        4.17,
+        3.94,
+        3.88,
+        4.39,
+        4.36,
+        5.41,
+        5.46,
+        4.7,
+        5.07
+      ],
+      "averageDraws": 70,
+      "averageTriangles": 754063
+    },
+    {
+      "name": "Viaduct",
+      "meanMs": 7.16,
+      "batchMeansMs": [
+        5.58,
+        5.52,
+        6.92,
+        7.96,
+        7.75,
+        7.4,
+        7.56,
+        7.5,
+        7.57,
+        7.83
+      ],
+      "averageDraws": 77,
+      "averageTriangles": 816044
+    },
+    {
+      "name": "Island paths",
+      "meanMs": 5.08,
+      "batchMeansMs": [
+        4.43,
+        4.42,
+        4.45,
+        4.46,
+        4.82,
+        5.59,
+        5.54,
+        5.09,
+        5.67,
+        6.31
+      ],
+      "averageDraws": 53,
+      "averageTriangles": 715552
+    },
+    {
+      "name": "Archive crate",
+      "meanMs": 5.27,
+      "batchMeansMs": [
+        4.87,
+        4.99,
+        5.35,
+        5.2,
+        4.89,
+        4.54,
+        4.98,
+        5.56,
+        6.33,
+        6.01
+      ],
+      "averageDraws": 144,
+      "averageTriangles": 888219
+    },
+    {
+      "name": "Nursery",
+      "meanMs": 8.48,
+      "batchMeansMs": [
+        8.87,
+        8.69,
+        8.27,
+        8.68,
+        8.19,
+        8.56,
+        8.66,
+        8.34,
+        8.54,
+        8.02
+      ],
+      "averageDraws": 57,
+      "averageTriangles": 752641
+    },
+    {
+      "name": "Gate overlook",
+      "meanMs": 5.04,
+      "batchMeansMs": [
+        5.38,
+        5.63,
+        5.59,
+        5.66,
+        5.01,
+        4.85,
+        4.57,
+        4.45,
+        4.63,
+        4.66
+      ],
+      "averageDraws": 61,
+      "averageTriangles": 519049
+    }
+  ]
+}

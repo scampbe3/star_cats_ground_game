@@ -1,3 +1,5 @@
+// Replay the original charge sequence independently of level geometry.
+const encounterSeed = 1063959493
 // Judge each shell against the stance visible BEFORE the input is processed.
 // The player's shotgun resolves before Vex advances her pose for that frame.
 require('./test.cjs')(
@@ -77,8 +79,16 @@ require('./test.cjs')(
           'Guard expired during pump',
         )
         const late = lane(23, 1)
-        const strike = (damage, source) =>
-          qa.damageEnemy(late.e, damage, late.b.clone(), false, source)
+        // Exercise the crossed guard after three unblocked turret hits.
+        const strike = (damage, source) => {
+          const random = Math.random
+          Math.random = () => 0.5
+          try {
+            qa.damageEnemy(late.e, damage, late.b.clone(), false, source)
+          } finally {
+            Math.random = random
+          }
+        }
         for (let i = 0; i < 3; i++) strike(1, 'turret')
         check(late.s.mode === 'guard', 'Did not raise blades')
         while (late.s.u < 0.865 && late.s.mode === 'guard') late.tick()
@@ -116,4 +126,5 @@ require('./test.cjs')(
   'index',
   {},
   144,
+  encounterSeed,
 )

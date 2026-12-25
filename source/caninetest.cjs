@@ -19,14 +19,18 @@ require('./test.cjs')(
           if (wave > 1) qa.wave()
           const { foes, g, shots, player } = qa.state,
             brutes = foes.filter((e) => e.brute)
-          const ordinary = foes.find((e) => !e.brute && !e.pistol && !e.drone)
+          if (raid && g.duel) {
+            check(wave === g.waveCount && foes.length === 1 && foes[0].vex, 'Expected Vex alone')
+            continue
+          }
+          const ordinary = foes.find((e) => !e.loadout && !e.brute && !e.pistol && !e.drone)
           check(ordinary.life === 90 && ordinary.skin.name === 'Jackal', 'Jackal was not the standard unit')
-          check(brutes.length === (wave === 1 || wave === 4 ? 0 : 1), 'Brute count')
-          if (raid) check(!foes.some((e) => e.reserve), 'Survival unit in raid')
+          check(brutes.length === +(raid ? [3, 5].includes(wave) : ![1, 4].includes(wave)), 'Brute count')
           check(
             foes.every(
               (e) =>
                 e.drone ||
+                e.loadout ||
                 (e.skin.material.emissiveMap &&
                   e.skin.material.onBeforeCompile.toString().includes('eyeMap')),
             ),

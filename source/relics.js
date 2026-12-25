@@ -1,3 +1,4 @@
+import { registerProp, markProp } from './placements.js'
 export const arcades = [
   [-35, 4, -30, 6, 7, 4.85, 0],
   [-28, 4, 14, 5, 7, 4.2, Math.PI / 2],
@@ -6,7 +7,9 @@ export const arcades = [
   [-36, -3.05, 35.5, 3, 6, 4.15, Math.PI / 2],
 ]
 export const arcadeBoxes = []
+const groups = []
 for (const [x, y, z, n, L, h, a] of arcades) {
+  const start = arcadeBoxes.length
   const add = (u, w, d, base, cap) =>
     arcadeBoxes.push({
       x: x + (a ? 0 : u),
@@ -25,8 +28,22 @@ for (const [x, y, z, n, L, h, a] of arcades) {
         add((i + 0.5 + k * 0.32) * L, L * 0.108, L * 0.34, y + h + L * 0.15, y + h + L * 0.38)
     }
   }
+  groups.push(arcadeBoxes.slice(start))
 }
 arcadeBoxes.push({ x: -21, z: -30, w: 31, d: 2, base: 12.97, h: 20.1, noClimb: true })
+groups[0].push(arcadeBoxes.at(-1))
+for (const [i, parts] of groups.entries()) {
+  const [x, y, z, n, L, , a] = arcades[i]
+  registerProp(
+    'arcade-' + i,
+    ['High aqueduct', 'Cascade arcade', 'Beach arcade'][i],
+    'Ruins',
+    x + (a ? 0 : (n * L) / 2),
+    y,
+    z - (a ? (n * L) / 2 : 0),
+    parts,
+  )
+}
 import { atelier, v, ivy } from './masonry.js'
 import { alloy, iron, hull, ceramic, frame, copper, teal, deadLens, looseWire, socket } from './alloy.js'
 const { cos, sin, PI, max, min } = Math
@@ -322,6 +339,7 @@ export function monuments(scene, plants) {
     }
   }
   // Two surviving tiers of an aqueduct, ending abruptly at a broken buttress.
+  markProp('arcade-0')
   archway(...arcades[0], [0.84, 0.68, 0.52, 0.76, 0.96, 0.57], true)
   archway(-35, 12.95, -30, 5, 5.6, 2.48, 0, [0.79, 0.96, 0.89, 0.63, 0.83], true)
   finish(0.98)
@@ -333,10 +351,13 @@ export function monuments(scene, plants) {
   ivy(raw, plants, (u, h, d) => v(-10 + u, 18.823 + h, -28.91 + d), 3.76, 5.12, 1009)
   ivy(raw, plants, (u, h, d) => v(-28.57 + u, 12.95 + h, -28.67 + d), 4.1, 4.24, 939)
   flush('High aqueduct', true)
+  markProp('arcade-1')
   archway(...arcades[1], [0.48, 0.62, 0.88, 0.97, 0.74], true)
   ivy(raw, plants, (u, h, d) => v(-26.65 + d, 12.301 + h, 6.38 + u), 4.54, 5.5, 3986)
   ivy(raw, plants, (u, h, d) => v(-29.32 - d, 12.301 + h, -7.39 + u), 4.43, 5.23, 5188)
   flush('Cascade arcade', true)
+  markProp('arcade-2')
   archway(...arcades[2], [0.73, 0.9, 0.98])
   flush('Drowned arcade', true)
+  markProp()
 }

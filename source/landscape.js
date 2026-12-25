@@ -1,3 +1,4 @@
+import { markProp } from './placements.js'
 import { ground } from './ground.js'
 import { blocks, extras, stairs } from './districts.js'
 import { atelier, v, tau, ivy } from './masonry.js'
@@ -32,6 +33,7 @@ export function landscape(scene, plants) {
   // corner of its own patch of ground, then span the entire vertical
   // distance between that plinth and the underside of the roof.
   for (const b of extras) {
+    markProp(b)
     const { x, z, h, d } = b
     if (b.column || b.lintel) raw.finish(b.lintel ? 0.91 : 0.71 + 0.22 * sin(x + z))
     if (b.column) {
@@ -162,8 +164,10 @@ export function landscape(scene, plants) {
         ivy(raw, plants, (u, k, d) => v(x + u + 2.5, h + k, z + 3.03 + d), 2.94, 4.23, 781)
     }
   }
+  markProp()
   flush('Halls of the watch', true)
   for (const b of [...blocks, ...extras.filter((b) => b.parapet && !b.lab)]) {
+    markProp(b)
     const { x, z, h, w, d, base } = b
     raw.finish(wallFinish(x, z))
     const depth = b.parapet
@@ -214,9 +218,11 @@ export function landscape(scene, plants) {
     if (alloy) wallPlates(raw, x, z, w, d, base, h)
     if (r() < 0.42) plants.vine(x, h, z + d / 2 + 0.027, 0.49 + r() * 0.43)
   }
+  markProp()
   flush('Broken retaining walls', true)
   for (const b of [...extras, ...stairs]) {
     if (!b.hall && !b.lab) continue
+    markProp(b)
     const { x, z, w, d, h, base, lab } = b,
       k = lab ? 1 : 0
     if (lab) raw.finish()
@@ -342,6 +348,7 @@ export function landscape(scene, plants) {
       for (let y of [base + 0.12, h - 0.12]) block(x, y, z, 1.66, 0.24, 1.7, light, 0, 0.062, 0.031)
     }
   }
+  markProp()
   flush('Stair galleries', true)
 }
 
@@ -566,6 +573,7 @@ function researchBay(raw, x, y, z) {
   disk(x, y + 3.471, z, 1.249, 0.076, cyan, 2, 24)
   disk(x, y + 3.463, z, 1.08, 0.088, slate, 1, 24)
   // The backs of the upper steps now face into the west opening.
+  markProp('outpost-lab-stairs')
   const vent = (u, h, t, w, k, d, c, ...rest) =>
     box(-4.5 + 3.99 - t, 0.87 * h, u - 0.4, d, 0.87 * k, w, c, ...rest)
   vent(0, 1.654, 3.973, 2.94, 3.131, 0.077, slate, 1, 0.042)
@@ -579,6 +587,7 @@ function researchBay(raw, x, y, z) {
     vent(side * 1.287, 1.607, 3.917, 0.099, 2.815, 0.077, pearl)
   }
   // One different telemetry trace per pier, on the inward-facing side.
+  markProp('outpost-lab')
   for (let i of [-1, 1])
     for (let j of [-1, 1]) {
       const t = 3.12 * j,

@@ -113,16 +113,19 @@ function beach(x, z, h) {
   else y = mix(seaLevel, -4.5, (z - lapping) / (38 - lapping))
   return mix(h, mix(y, -3.3, apron), smooth((x + 65) / 11))
 }
-// The hall and its stair sit on a common bed. Ease back into the existing
-// meadow outside the floor and the toe of the last tread.
-export const westHall = { x: -41, z: -24, y: 4 }
-function hallGrade(x, z, y) {
-  if (x > -37 || x < -50 || z < -33 || z > -6) return y
-  const u = Math.abs(x - westHall.x),
+// The west colonnade faces the lower pool. Leave a dry landing beyond
+// the last stair and blend its sides back into the waterfall headland.
+export const westHall = { x: -52, z: -11, y: 3.45 }
+export function hallDistance(x, z) {
+  const u = abs(x - westHall.x),
     v = z - westHall.z
-  const pad = Math.max(u - 5, Math.abs(v) - 4)
-  const stair = Math.max(u - 2, Math.abs(v - 9) - 5)
-  return mix(westHall.y, y, smooth(Math.min(pad, stair) / 3))
+  return min(max(u - 5, abs(v) - 4), max(u - 2, abs(v - 9) - 5))
+}
+function hallGrade(x, z, y) {
+  if (abs(x - westHall.x) > 11 || abs(z - westHall.z - 5) > 15) return y
+  // Stop at the first wet row on the west side of the footprint.
+  const reach = 5.5 - 4.5 * smooth((westHall.x - x - 2) / 3)
+  return mix(westHall.y, y, smooth(hallDistance(x, z) / reach))
 }
 const W = X + westExtent + 1,
   H = Z * 2 + 1,
@@ -137,11 +140,8 @@ for (let i = 0; i < levels.length; i++) {
   // Continue the level shelf west from the yard, carrying the cliff edge with it.
   const shelfX = x < -104 ? max(-X, min(-104, x + ridgeExtension(z))) : x
   const land = x < -86 && z > -62 ? sample(shelfX, z) : native[i]
-  levels[i] = westMountain(
-    x,
-    z,
-    beach(x, z, riverBed(x, z, highlandGrade(x, z, approachHeight(x, z, hallGrade(x, z, land))))),
-  )
+  const bank = riverBed(x, z, highlandGrade(x, z, approachHeight(x, z, land)))
+  levels[i] = westMountain(x, z, beach(x, z, hallGrade(x, z, bank)))
   flow[i] = waterLevel(x, z)
 }
 // On the inside of these two tight turns the nearest trail segment

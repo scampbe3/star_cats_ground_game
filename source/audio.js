@@ -440,6 +440,18 @@ export class AudioFX {
         tone(0.026, 676 * p, 108, 0.29, 0.21, 'triangle')
         tone(0.095, 185, 39, 0.27, 0.34)
         break
+      case 'command':
+        tone(0, 320, 525, 0.245, 0.18, 'triangle')
+        tone(0.125, 525, 790, 0.38, 0.145)
+        tone(0.15, 263, 395, 0.46, 0.105)
+        air(0.06, 360, 1460, 0.48, 0.19)
+        break
+      case 'officerShot':
+        tone(0, 1880 * p, 310, 0.179, 0.24, 'triangle')
+        tone(0.004, 482, 66, 0.235, 0.36)
+        air(0, 5250, 710, 0.14, 0.46)
+        air(0.037, 1720, 260, 0.23, 0.31)
+        break
       case 'pistol':
         tone(0, 1585 * p, 236, 0.156, 0.21, 'triangle')
         tone(0.002, 279, 79, 0.168, 0.3)

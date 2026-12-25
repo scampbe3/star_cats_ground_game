@@ -14,11 +14,13 @@ import {
 } from './alloy.js'
 import { ground } from './ground.js'
 import { canalX, bridges, bridgeParts, vaults, archNodes, highSpan } from './span.js'
+import { markProp } from './placements.js'
 export function crossings(scene, plants) {
   const { block, flush, color, finish, random: r } = atelier(scene, 789, true)
   const stone = alloy ? frame : 0x9f8366,
     cap = alloy ? teal : 0xd1b589
   for (const i of [-1, 1]) {
+    markProp(i < 0 ? 'canal-bank-west' : 'canal-bank-east')
     const x = canalX + i * 4.52
     finish(0.69)
     block(x, -0.074, 0, 0.88, 4.92, 32, alloy ? iron : 0x625f49)
@@ -75,6 +77,7 @@ export function crossings(scene, plants) {
         )
       }
   }
+  markProp()
   flush('Canal masonry', true)
   stoneCrossings(scene, plants)
   highCrossing(scene)
@@ -106,6 +109,7 @@ function stoneCrossings(scene, plants) {
   }
   for (const b of bridges) {
     if (b.highland) continue
+    markProp(b)
     const { x, z, w, h, broken } = b
     raw.finish(broken ? 0.93 : 0.57)
     const s = Math.sign(x - canalX),
@@ -237,7 +241,8 @@ function stoneCrossings(scene, plants) {
   }
   // Side-by-side wedge stones join at a shared soffit. End faces close
   // the cut vaults so the fracture is also visible from the canal floor.
-  for (const { z, s, lo, hi, top, bottom } of vaults) {
+  for (const { deck, z, s, lo, hi, top, bottom } of vaults) {
+    markProp(deck)
     raw.finish(0.77 + 0.18 * Math.cos(z))
     const c = shade(cap),
       bias = 0.03 * r()
@@ -298,7 +303,9 @@ function stoneCrossings(scene, plants) {
       )
     }
   }
-  for (const { x, z, w, d, h, base: y, spanPart } of bridgeParts) {
+  for (const part of bridgeParts) {
+    const { x, z, w, d, h, base: y, spanPart } = part
+    markProp(part)
     raw.finish(wallFinish(x, z))
     if (spanPart === 'coping') {
       for (let j = 0; j < 3; j++) {
@@ -337,14 +344,17 @@ function stoneCrossings(scene, plants) {
       }
     }
   }
+  markProp('east-bridge')
   ivy(raw, plants, (u, y, d) => v(canalX - 2.68 + u, 2.37 + y, 11.536 + d), 1.99, 1.58, 5917)
   ivy(raw, plants, (u, y, d) => v(canalX + 2.79 + u, 2.37 + y, 6.464 - d), 1.37, 1.57, 1751)
+  markProp()
   flush('Old crossings', true)
 }
 
 // A tied arch over the fault. The deck carries tension between the two
 // orange shoes. Short hangers and transverse frames tie the ribs together.
 function highCrossing(scene) {
+  markProp(highSpan)
   const { block, pipe, beam, face, flush, random: r, color } = atelier(scene, 1743)
   const { x, z, w, h, base } = highSpan
   const ink = 0x233542,
@@ -524,5 +534,6 @@ function highCrossing(scene) {
       }
     }
   }
+  markProp()
   flush('Highland tied arch', true)
 }

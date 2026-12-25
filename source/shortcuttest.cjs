@@ -7,7 +7,7 @@ function load() {
     stdin: {
       resolveDir: __dirname,
       contents: `
-     export {nearby} from './world.js'
+     export {nearby,setRockslide} from './world.js'
      export {ground,slope} from './ground.js'
      export {doubleRise,gravity,jumpRise,boostSpeed} from './jets.js'
      export {traverse} from './pass.js'`,
@@ -21,12 +21,23 @@ function load() {
   new Function('require', 'module', outputFiles[0].text)(require, compiled)
   return compiled.exports
 }
-const { nearby, ground, slope, doubleRise, gravity, jumpRise, boostSpeed, traverse } = load()
+const { nearby, setRockslide, ground, slope, doubleRise, gravity, jumpRise, boostSpeed, traverse } = load()
 const { abs, max, min, hypot, sqrt } = Math
 const normal = new (require('three').Vector3)()
 // Sample both triangles just inside the landward corners and closer to
 // the diagonal. A single sample can miss a narrow outcrop at an edge.
-function audit(inset) {
+function audit(inset, closed) {
+  setRockslide(closed)
+  // While the pass is closed, count every shelf on the boulders as a
+  // launch point but reject jumps that cut through their solid faces.
+  function surface(x, z) {
+    let h = ground(x, z)
+    if (closed)
+      for (const b of nearby({ x, z })) {
+        if (b.rockslide && abs(x - b.x) <= b.w / 2 && abs(z - b.z) <= b.d / 2) h = max(h, b.h)
+      }
+    return h
+  }
   const width = 224,
     rows = 140,
     count = 2 * width * rows,
@@ -113,17 +124,14 @@ function audit(inset) {
         if (abs(q.x - p.x) > radius || dh > doubleRise + extra || d > reach(dh - extra)) continue
         // Intersect the jump segment with a 12 m cut along the ridge axis.
         // Excluding just the endpoints would let jumps cross the closed turn.
-        if (!gate.west) {
+        if (!gate.west && !closed) {
           const u = p.z - gate.z + gate.rake * (p.x - gate.x),
             v = q.z - gate.z + gate.rake * (q.x - gate.x)
           if (u < 0 !== v < 0 && abs(p.x + ((q.x - p.x) * u) / (u - v) - gate.x) < 6) continue
         }
         let ok = true
         for (let k = 0.33; k < d; k += 0.33) {
-          if (
-            ground(p.x + ((q.x - p.x) * k) / d, p.z + ((q.z - p.z) * k) / d) >
-            p.y + doubleRise + extra
-          ) {
+          if (surface(p.x + ((q.x - p.x) * k) / d, p.z + ((q.z - p.z) * k) / d) > p.y + doubleRise + extra) {
             ok = false
             break
           }
@@ -138,6 +146,7 @@ function audit(inset) {
     console.log(gate.name + ' sealed, ' + queue.length + ' launch surfaces reached')
     return true
   }
+  if (closed) return visit({ name: 'Raid rockslide', west: false, at: 3 })
   const checks = [
     { name: 'Western plateau', west: true, at: 24 },
     { name: 'Lower hairpin', west: false, x: 96, z: -59.2, rake: -0.14, at: 7 },
@@ -146,5 +155,7 @@ function audit(inset) {
   ]
   return checks.map(visit).every(Boolean)
 }
-if (![0.12, 0.37].map(audit).every(Boolean))
-  throw Error('Possible uphill shortcut, inspect the reported approach')
+for (const closed of [false, true])
+  for (const inset of [0.12, 0.37]) {
+    if (!audit(inset, closed)) throw Error('Possible uphill shortcut, inspect the reported approach')
+  }

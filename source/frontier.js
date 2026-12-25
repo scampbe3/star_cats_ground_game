@@ -1,10 +1,11 @@
 import { pierVerge } from './strand.js'
 import { pool, channel } from './spring.js'
 import { accessLane } from './access.js'
-import { ground, naturalGround, seaLevel, waterAt } from './ground.js'
+import { ground, naturalGround, seaLevel, waterAt, westHall, hallDistance } from './ground.js'
 import { atelier, v, randomStream, tau } from './masonry.js'
 import { trailSample, coastRock, gorge, inlandEdge, hillClearing, hillTrack } from './pass.js'
 import { trail } from './terrain.js'
+import { registerProp, markProp } from './placements.js'
 const { abs, min, max, hypot, cos, sin, PI } = Math
 const r = randomStream(83091)
 export const wildBoxes = []
@@ -20,8 +21,7 @@ const reserve = (x, z) =>
   (x >= -13 && x <= 29 && abs(z + 95) < 4.7) ||
   z > 32 ||
   (x < -75 && coastRock(x, z, true) < 1.75)
-const near = (x, z, w) =>
-  wildBoxes.some((b) => abs(b.x - x) < w + b.w * 0.5 && abs(b.z - z) < w + b.d * 0.5)
+const near = (x, z, w) => wildBoxes.some((b) => abs(b.x - x) < w + b.w * 0.5 && abs(b.z - z) < w + b.d * 0.5)
 const bankAt = (x, z) => channel(Math.round(x), Math.round(z))?.edge ?? 99
 const spring = (x, z) =>
   bankAt(x, z) < 0.66 ||
@@ -67,8 +67,7 @@ for (let i = 0; i < 20; i++) {
       y = ground(x, z),
       random = r()
     if (z > 3 || (z < -25 && j > 1)) continue
-    const high =
-      j === 1 ? 12 + random * 2.55 : j === 2 ? 6.26 + random * 2.08 : y + 0.28 + random * 1.15
+    const high = j === 1 ? 12 + random * 2.55 : j === 2 ? 6.26 + random * 2.08 : y + 0.28 + random * 1.15
     if (high > y + 0.12) span(x, z, 2.08, 2.19, y - 2.32, high, 3, true)
   }
 }
@@ -105,7 +104,7 @@ for (let i = 0; i < 3240; i++) {
     reserve(x, z) ||
     y < -1.62 ||
     (z > -8 && abs(x - 74) < 2.53) ||
-    trail(x, z) < 2.53 ||
+    trail(x, z, true) < 2.53 ||
     near(x, z, 1.9)
   )
     continue
@@ -190,12 +189,28 @@ for (const [x, z, h, red] of [
 // from its mouth to the far end, even beyond the bridge's footprint.
 const kept = []
 for (const t of wood) {
+  // Keep the two small trees at the waterfall, beside the flight and
+  // clear of its foot. Move their collision trunks with their crowns.
+  if (abs(t.x - westHall.x) < 2 && t.z > westHall.z + 4 && t.z < westHall.z + 15) {
+    t.x = t.trunk.x = westHall.x + (t.z < 0 ? 4.55 : 5.9)
+  }
   // Move two trees from the pad lip after seeding. Keep the original
   // canopy sizes and move their trunks before grounding and indexing.
   if (t.z > 7 && t.z < 9 && t.x > 76 && t.x < 82) {
     const [u, v] = t.x < 79 ? [68.35, 21.15] : [92.35, 14.5]
     t.x = t.trunk.x = u
     t.z = t.trunk.z = v
+  }
+  // Clear the foreground of the two cottages. Settle the gold fir
+  // on the old maple's root before computing its collision height.
+  if (t.fir && t.red && hypot(t.x + 84.28, t.z + 33.48) < 0.1) {
+    t.x = t.trunk.x = -79
+    t.z = t.trunk.z = -34
+  } else if ((t.elite && t.x === -79 && t.z === -34) || (t.fir && hypot(t.x + 86.17, t.z + 29.39) < 0.1)) {
+    t.removed = true
+    wildBoxes.splice(wildBoxes.indexOf(t.trunk), 1)
+    kept.push(t)
+    continue
   }
   const { x, z, trunk } = t,
     y = ground(x, z)
@@ -302,14 +317,7 @@ for (let x = -61; x < -15; x += 1.9 + geology() * 1.25) {
   const high = ground(x, z - 2.28),
     low = ground(x, z + 2.28)
   if (high - low > 8 && trailSample(x, z).distance > 5)
-    crag(
-      x,
-      z + 0.31,
-      2.25 + geology(),
-      2.17 + geology(),
-      high - 0.31 - geology() * 1.85,
-      low - 0.83,
-    )
+    crag(x, z + 0.31, 2.25 + geology(), 2.17 + geology(), high - 0.31 - geology() * 1.85, low - 0.83)
 }
 for (const s of [-1, 1]) {
   for (let k = 0; k < 27; k++) {
@@ -358,12 +366,35 @@ for (const [x, z, w, d, rise] of [
   const y = ground(x, z)
   span(x, z, w, d, y - 1.18, y + rise)
 }
+// Key each surviving prop by its planted position, independent of seed order.
+// The jointed cliff faces (style 3) stay part of the terrain.
+const propId = (kind, x, z) => `wild-${kind}:${Math.round(x * 100)}:${Math.round(z * 100)}`
+const looseRock = (kind) => kind === 0 || kind === 4
+for (const { x, y, z, trunk, fir, red, elite, removed } of kept) {
+  if (removed) continue
+  const name = fir ? (red ? 'Golden fir' : 'Fir') : elite ? (red ? 'Red maple' : 'Maple') : 'Broadleaf tree'
+  registerProp(propId('tree', x, z), name, 'Trees', x, y, z, [trunk])
+}
+for (const [b, kind] of ribs) {
+  if (!looseRock(kind)) continue
+  const { x, z } = b
+  registerProp(
+    propId('rock', x, z),
+    kind === 4 ? 'Layered boulder' : 'Boulder',
+    'Rocks',
+    x,
+    ground(x, z),
+    z,
+    [b],
+  )
+}
 // Keep the switchback folds free of projecting ledges. Staggered caps
 // there would let the boots recharge between consecutive jumps.
 export function highlands(scene, plants) {
   const { face, color, block, random, flush, shell } = atelier(scene, 458)
   function meadow(x, z, size) {
     const y = ground(x, z)
+    if (hallDistance(x, z) < 0.1) return
     if (
       y < -3.64 ||
       (x < -101 && abs(z + 33) < 5) ||
@@ -375,10 +406,19 @@ export function highlands(scene, plants) {
     const { low, high } = relief(x, z, 0.165 * size)
     if (high - low < 0.284 * size) plants.tuft(x, min(y - 0.032, low + 0.025), z, size)
   }
-  for (const { x, y, z, h, fir, red, elite, sink } of kept) {
-    if (fir) plants.fir(x, y - sink, z, h, red)
-    else if (elite) plants.tree(x, y - sink, z, h, red, x * 0.07)
-    else plants.copse(x, y + 0.14, z, h)
+  for (const { x, y, z, h, fir, red, elite, sink, removed, trunk } of kept) {
+    // Keep the rest of the seeded forest, flowers and ground cover
+    // unchanged when omitting the spruce and the old maple.
+    if (removed) {
+      if (fir) plants.reserveDraws(22, 1, 0, 49)
+      else plants.reserveDraws(3785, 959, 1)
+    } else {
+      markProp(trunk)
+      if (fir) plants.fir(x, y - sink, z, h, red)
+      else if (elite) plants.tree(x, y - sink, z, h, red, x * 0.07)
+      else plants.copse(x, y + 0.14, z, h)
+      markProp()
+    }
     for (let i = 0; i < 4; i++) {
       const u = x + random() * 1.75 - 0.87,
         t = z + random() * 1.75 - 0.87
@@ -390,11 +430,9 @@ export function highlands(scene, plants) {
     meadow(x, z, size)
     if (random() < 0.37) meadow(x + 0.38, z, size * 0.86)
   }
-  for (const [{ x, z, w, d, h, base }, kind] of ribs) {
+  function stone({ x, z, w, d, h, base }, kind) {
     const c = color(
-      [0xb09473, 0x956c52, 0xa28360, 0x9b8770, 0x867967, 0x716e69, 0xaa7855][
-        Math.floor(random() * 7)
-      ],
+      [0xb09473, 0x956c52, 0xa28360, 0x9b8770, 0x867967, 0x716e69, 0xaa7855][Math.floor(random() * 7)],
       0.76 + random() * 0.46,
     )
     if (kind >= 3) {
@@ -455,12 +493,7 @@ export function highlands(scene, plants) {
         for (let k = 0; k < 5; k++) {
           const side = random() - 0.5
           if (z < -2.5)
-            plants.vine(
-              x + 0.456 * w,
-              h - 0.34 - random() * 0.28,
-              z + d * 0.52 * side,
-              1.85 + 3.4 * random(),
-            )
+            plants.vine(x + 0.456 * w, h - 0.34 - random() * 0.28, z + d * 0.52 * side, 1.85 + 3.4 * random())
           else plants.vine(x + w * 0.51 * side, h - 0.32, z + 0.462 * d, 1.26 + 2.85 * random())
         }
       }
@@ -476,7 +509,7 @@ export function highlands(scene, plants) {
           for (let i = 0; i < 3; i++)
             plants.vine(x + (random() - 0.5) * 0.72, h - 0.12, z + d * 0.39, 1.4 + random() * 3.7)
       }
-      continue
+      return
     }
     const length = h - base,
       layers = length > 6 ? 5 : length > 3 ? 3 : 2
@@ -550,12 +583,19 @@ export function highlands(scene, plants) {
       }
     }
   }
+  for (const [b, kind] of ribs) {
+    const movable = looseRock(kind)
+    if (movable) markProp(b)
+    stone(b, kind)
+    if (movable) markProp()
+  }
   // Pockets of reeds, flowers and pebbles along the irregular shoreline.
   const border = randomStream(4327)
   for (let i = 0; i < 10900; i++) {
     const upper = i >= 1440,
       x = upper ? -70 + border() * 90 : -74 + border() * 20.6
     const z = upper ? -116 + border() * 98 : -22 + border() * 21.85
+    if (!upper && hallDistance(x, z) < 0.05) continue
     if (upper && (bankAt(x, z) > 2.38 || bankAt(x, z) < -0.4)) continue
     const y = ground(x, z),
       water = upper ? waterAt(x, z) : pool.y,

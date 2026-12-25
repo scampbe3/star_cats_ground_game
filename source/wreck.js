@@ -1,3 +1,4 @@
+import { props, registerProp, markProp } from './placements.js'
 import * as T from 'three'
 import { docks, dockBoxes } from './docks.js'
 import { atelier, v, tau, mineral } from './masonry.js'
@@ -199,6 +200,15 @@ for (const { side, inner, tip, lip, edge } of blades) {
 const seaward = 5
 export const wreckBoxes = [...hullShapes.map((b) => ({ ...b, z: b.z + seaward })), ...dockBoxes]
 
+registerProp(
+  'wreck',
+  'Wreck 36 · Broken ship',
+  'Structures',
+  -3,
+  sand,
+  38.35 + seaward,
+  wreckBoxes.slice(0, hullShapes.length),
+)
 export function wreck(scene, plants) {
   const { sin, cos, PI } = Math
   const first = scene.children.length
@@ -1260,6 +1270,14 @@ export function wreck(scene, plants) {
     }
   }
   wash(scene, scene.children[first].geometry)
+  // The ship is drawn in its own frame. Keep the hull's original offset
+  // and the local wake texture together, separate from the dock batches.
+  const ship = props.get('wreck')
+  if (ship.split) {
+    ship.model = new T.Group()
+    ship.model.add(...scene.children.slice(first))
+  }
+  markProp('wreck')
   if (plants) {
     for (const [x, y, z, l] of [
       [-11.67, 3.93, 35.74, 1.95],
@@ -1271,6 +1289,7 @@ export function wreck(scene, plants) {
     ])
       plants.vine(x, y + sand, z + seaward, l)
   }
+  markProp()
   docks(scene, plants)
 }
 // Rasterize the actual intersection of the hull triangles with the water

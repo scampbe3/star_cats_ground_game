@@ -1,4 +1,5 @@
 import { atelier, v } from './masonry.js'
+import { registerProp, markProp, attachProp } from './placements.js'
 
 // The two low quays, their landings and the high transverse span all feed
 // the same collision and route data used by the actors. The main bays below
@@ -15,27 +16,28 @@ const add = (x, z, w, d, h, base = bed, kind = 'solid', noClimb = false) => {
 const crates = [],
   posts = [],
   edges = [],
-  pads = [],
-  ramps = [],
-  cranes = [],
-  sheds = []
+  ports = []
 function crate(x, z, w, d, rise, y = deck, tone = 0) {
   const b = add(x, z, w, d, y + rise, y, 'freight')
   b.tone = tone
   crates.push(b)
 }
-const pad = (x, z, w, d) => pads.push(add(x, z, w, d, deck, bed, 'step'))
+const pad = (x, z, w, d) => add(x, z, w, d, deck, bed, 'step')
 const curb = (x, z, w, d, y, h) => edges.push(add(x, z, w, d, y + h, y, 'parapet'))
 const quay = [-46, 43]
 for (const x of quay) {
   const s = Math.sign(x)
-  pad(x, 48, 8, 32)
+  const main = pad(x, 48, 8, 32),
+    waterSteps = [],
+    gantrySteps = []
   for (let i = 0; i < 4; i++)
-    ramps.push(add(x, 64.375 + i * 0.75, 5, 0.75, deck - 0.276 * (i + 1), bed, 'step'))
+    waterSteps.push(add(x, 64.375 + i * 0.75, 5, 0.75, deck - 0.276 * (i + 1), bed, 'step'))
   for (let i = 0; i < 12; i++)
-    ramps.push(add(x - s * (4.375 + i * 0.75), 59, 0.75, 5, deck + 0.28 * (i + 1), bed, 'step'))
+    gantrySteps.push(
+      add(x - s * (4.375 + i * 0.75), 59, 0.75, 5, deck + 0.28 * (i + 1), bed, 'step'),
+    )
   const z = s < 0 ? 44 : 49
-  pad(x + s * 7.5, z, 7, 12)
+  const officePad = pad(x + s * 7.5, z, 7, 12)
   const c = x + s * 8
   // Freight offices with missing walls, a clear central aisle and a roof
   // accessible from either tier of the surviving storage racks.
@@ -47,7 +49,7 @@ for (const x of quay) {
   const backs = []
   for (const dz of [-2.62, 2.62])
     backs.push(add(c + s * 2.51, z + dz, 0.75, 2.01, deck + 3.48, deck, 'column', true))
-  sheds.push({ roof, stanchions, backs })
+  const shed = { roof, stanchions, backs }
   crate(c - s * 0.96, z - 4.14, 2, 2.37, 1.88, deck, 1)
   crate(c - s * 1.01, z + 4.59, 1.88, 1.86, 1.71, deck, 2)
   // A step outside the canopy leaves overhead room for the mantle.
@@ -59,14 +61,15 @@ for (const x of quay) {
   curb(x - s * 3.79, 35.2, 0.49, 4.1, deck, 1.04)
   curb(x + s * 3.79, 57.9, 0.49, 5.1, deck, 0.94)
   const zc = s < 0 ? 51.6 : 45
-  pad(x - s * 8, zc, 8, 6.8)
+  const cranePad = pad(x - s * 8, zc, 8, 6.8)
   const crane = add(x - s * 9.42, zc, 4.05, 4.05, deck + 2.1, deck)
   const hub = add(crane.x, zc, 2.01, 2.11, deck + 4.03, crane.h)
   // The western spreader hangs clear of both the water and the freight.
   // Two metres of headroom remain below it, and the crate is a launch point.
   const load = s < 0 ? add(crane.x + 11.56, zc, 1.48, 2.84, 0.34, -0.09, 'bridge') : null
   if (load) load.spreader = true
-  cranes.push({ crane, hub, s, load })
+  const unit = { crane, hub, s, load }
+  ports.push({ main, waterSteps, gantrySteps, officePad, shed, cranePad, unit })
   crate(x - s * 5.72, zc + 1.94, 2.09, 2.19, 1.48)
   curb(x - s * 11.77, zc - 2.69, 0.49, 1.36, deck, 0.92)
 }
@@ -107,6 +110,82 @@ for (const [x, z, w, d, h, t] of [
 ])
   crate(x, z, w, d, h, bed, t)
 
+// Keep the IDs independent of the material batches and their draw order.
+// wreckBoxes forwards these dock colliders directly to the world.
+const propIds = new Map()
+function register(item, id, label, boxes = [item], origin = boxes[0]) {
+  const { x, base, z } = origin
+  propIds.set(item, id)
+  registerProp(
+    id,
+    label,
+    boxes[0].freight ? 'Cargo' : 'Docks',
+    x,
+    base,
+    z,
+    boxes,
+    !!item.roof || Array.isArray(item),
+  )
+}
+const attach = (parent, item) => attachProp(propIds.get(parent), propIds.get(item))
+for (const [i, b] of crates.entries()) {
+  const site =
+    b.base === bed ? 'Sunken' : b.base === span ? 'Gantry' : b.x < 0 ? 'West quay' : 'East quay'
+  register(b, `dock-crate-${i + 1}`, `${site} crate ${i + 1}`)
+}
+for (const [i, b] of edges.entries()) register(b, `dock-barrier-${i + 1}`, `Dock barrier ${i + 1}`)
+for (const [i, b] of moorings.entries())
+  register(b, `dock-mooring-${i + 1}`, `Broken mooring ${i + 1}`)
+register(bridge, 'dock-gantry', 'Gantry bridge')
+for (const [i, p] of posts.entries()) {
+  register(p, `dock-gantry-post-${i + 1}`, `Gantry pier ${i + 1}`)
+  attach(bridge, p)
+}
+for (const { main, waterSteps, gantrySteps, officePad, shed, cranePad, unit } of ports) {
+  const { crane, hub, s, load } = unit
+  const side = s < 0 ? 'West' : 'East',
+    suffix = side.toLowerCase()
+  register(main, `dock-quay-${suffix}`, `${side} quay`)
+  register(officePad, `dock-freight-pad-${suffix}`, `${side} freight platform`)
+  register(cranePad, `dock-crane-pad-${suffix}`, `${side} crane platform`)
+  register(unit, `dock-crane-${suffix}`, `${side} crane`, load ? [crane, hub, load] : [crane, hub])
+  attach(cranePad, unit)
+  const { roof, stanchions, backs } = shed
+  register(
+    shed,
+    `dock-office-${suffix}`,
+    `${side} freight shelter`,
+    [roof, ...stanchions, ...backs],
+    { x: roof.x, base: deck, z: roof.z },
+  )
+  attach(officePad, shed)
+  // Each stair flight rotates around its own centre, with the string of
+  // tread colliders kept intact. The high runs travel with the bridge.
+  for (const [steps, name, parent] of [
+    [waterSteps, 'water', main],
+    [gantrySteps, 'gantry', bridge],
+  ]) {
+    const a = steps[0],
+      b = steps.at(-1)
+    register(steps, `dock-${name}-stairs-${suffix}`, `${side} ${name} stairs`, steps, {
+      x: (a.x + b.x) / 2,
+      base: bed,
+      z: (a.z + b.z) / 2,
+    })
+    attach(parent, steps)
+  }
+}
+// Crates can straddle a seam. The deck beneath the centre owns each one.
+const pads = ports.flatMap(({ main, officePad, cranePad }) => [main, officePad, cranePad])
+for (const b of [...crates, ...edges]) {
+  if (b.base === bed) continue
+  const support =
+    b.base === span
+      ? bridge
+      : pads.find((p) => Math.abs(p.x - b.x) <= p.w / 2 && Math.abs(p.z - b.z) <= p.d / 2)
+  attach(support, b)
+}
+
 export function docks(scene, plants) {
   const first = scene.children.length
   const { beam, pipe, disk, block, flush, random: r, color } = atelier(scene, 2928)
@@ -121,7 +200,9 @@ export function docks(scene, plants) {
     brass = 0x9b723f
   const girder = (a, b, w, h, c) => beam(a, b, w, h, c, 0)
   const tube = (a, b, w, c, n = 9, r2 = w) => pipe(a, b, w, c, 0, n, r2)
-  function platform({ x, z, w, d, h, base }, raised = false) {
+  function platform(b, raised = false) {
+    markProp(propIds.get(b))
+    const { x, z, w, d, h, base } = b
     const tall = h - base
     block(x, (base + h - 0.15) * 0.5, z, w - 0.18, tall - 0.15, d - 0.18, tar, 0, 0.13, 0.04)
     const nx = Math.round(w / 3.8),
@@ -181,8 +262,11 @@ export function docks(scene, plants) {
         block(u, h - 0.47, a, 0.38, 0.13, 0.69, oxide)
       }
     }
+    markProp()
   }
-  function freight({ x, z, w, d, h, base, tone }) {
+  function freight(b) {
+    markProp(propIds.get(b))
+    const { x, z, w, d, h, base, tone } = b
     const y = (base + h) * 0.5,
       t = h - base,
       c = [sea, paint, pale][tone]
@@ -204,14 +288,20 @@ export function docks(scene, plants) {
     block(x, h - 0.071, z, w, 0.14, d, c, 0, 0.131)
     block(x, h + 0.012, z, w * 0.68, 0.033, d * 0.67, steel, 0, 0.11)
     for (const s of [-1, 1]) block(x + s * w * 0.42, h + 0.017, z, 0.15, 0.038, d * 0.93, tar)
+    markProp()
   }
-  function guard({ x, z, w, d, h, base }) {
+  function guard(b) {
+    markProp(propIds.get(b))
+    const { x, z, w, d, h, base } = b
     // A separate cap carries the top surface of each guardrail.
     block(x, (base + h - 0.23) / 2, z, w, h - base - 0.23, d, steel, 0, 0.054)
     block(x, h - 0.13, z, w + 0.043, 0.26, d + 0.043, pale, 0, 0.052)
     block(x, h - 0.36, z, w + 0.046, 0.113, d + 0.046, paint)
+    markProp()
   }
-  function derrick({ crane: b, hub, s, load }) {
+  function derrick(unit) {
+    markProp(propIds.get(unit))
+    const { crane: b, hub, s, load } = unit
     const { x, z, w, d, h } = b
     const broken = s > 0
     const p = (i, y, j) => v(x - i * s, y, z + j)
@@ -318,8 +408,11 @@ export function docks(scene, plants) {
       }
       for (let j = -5; j <= 5; j++) block(x, h - 0.004, z + j * 0.19, w * 0.59, 0.018, 0.097, tar)
     }
+    markProp()
   }
-  function office({ roof: b, stanchions, backs }) {
+  function office(shed) {
+    markProp(propIds.get(shed))
+    const { roof: b, stanchions, backs } = shed
     const { x, z, w, d, h, base } = b,
       s = Math.sign(x)
     block(x, base + 0.17, z, w, 0.34, d, tar, 0, 0.27, 0.08)
@@ -371,11 +464,11 @@ export function docks(scene, plants) {
       plants?.vine(a, h, t, 0.6 + 2.78 * r())
       plants?.tuft(a, h + 0.017, t - s * 0.42, 0.24 + r() * 0.38)
     }
+    markProp()
   }
-  for (const x of quay) {
-    const near = (b) => Math.abs(b.x - x) < 19 && Math.sign(b.x) === Math.sign(x)
-    pads.filter(near).forEach((b) => platform(b))
-    ramps.filter(near).forEach(({ x, z, w, d, h, base }) => {
+  function stairs(steps) {
+    markProp(propIds.get(steps))
+    for (const { x, z, w, d, h, base } of steps) {
       block(x, (base + h - 0.07) / 2, z, w, h - base - 0.07, d, steel)
       block(x, h - 0.064, z, w - 0.012, 0.128, d - 0.012, slate, 0, 0.031)
       const long = w > d
@@ -390,15 +483,26 @@ export function docks(scene, plants) {
           long ? d : 0.22,
           paint,
         )
-    })
-    cranes.filter(({ crane }) => near(crane)).forEach(derrick)
-    sheds.filter(({ roof }) => near(roof)).forEach(office)
+    }
+    markProp()
+  }
+  for (const { main, waterSteps, gantrySteps, officePad, shed, cranePad, unit } of ports) {
+    const x = main.x
+    const near = (b) => Math.abs(b.x - x) < 19 && Math.sign(b.x) === Math.sign(x)
+    platform(main)
+    platform(officePad)
+    platform(cranePad)
+    stairs(waterSteps)
+    stairs(gantrySteps)
+    derrick(unit)
+    office(shed)
     edges.filter((b) => near(b) && b.base === deck).forEach(guard)
     crates.filter((b) => b.base === deck && near(b)).forEach(freight)
     flush(x < 0 ? 'Dockyard • West winch' : 'Dockyard • East winch', true)
   }
   platform(bridge, true)
   for (const p of posts) {
+    markProp(propIds.get(p))
     const { x, z, w, d, h } = p
     block(x, (h + bed) / 2, z, w, h - bed, d, steel, 0, 0.15)
     block(x, bed + 0.81, z, w + 0.17, 1.62, d + 0.19, sea, 0, 0.17)
@@ -412,7 +516,9 @@ export function docks(scene, plants) {
     if (x % 3 !== 0)
       for (let i = 0; i < 4; i++)
         plants?.vine(x + (r() - 0.5) * 2.15, h + 0.53, a, r() * 2.4 + 0.76)
+    markProp()
   }
+  markProp(propIds.get(bridge))
   for (const s of [-1, 1]) {
     const z = 59 + s * 1.72
     for (let i = 0; i < 4; i++) {
@@ -428,13 +534,16 @@ export function docks(scene, plants) {
         )
     }
   }
+  markProp()
   edges.filter((b) => b.base === span).forEach(guard)
   crates.filter((b) => b.base === span).forEach(freight)
   flush('Dockyard • Gantry', true)
   crates.filter((b) => b.base === bed).forEach(freight)
   // Layers of severed reinforcement, tarry piles and partly buried
   // caps. A flat central patch remains on every broken piling.
-  for (const { x, z, w, d, h, base } of moorings) {
+  for (const b of moorings) {
+    markProp(propIds.get(b))
+    const { x, z, w, d, h, base } = b
     const h0 = h - base
     block(x, bed + h0 * 0.39, z, w, h0 * 0.81, d, steel, 0, 0.18, 0.06, 0, 0.078)
     block(x, h - h0 * 0.21, z, w + 0.06, 0.13, d + 0.09, oxide, 0.025, 0.09)
@@ -475,6 +584,7 @@ export function docks(scene, plants) {
         r() * 1.71,
       )
     }
+    markProp()
   }
   flush('Dockyard • Jettisoned freight', true)
   // One shared weathering pass. Changes in plate direction drive long

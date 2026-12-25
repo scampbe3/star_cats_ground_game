@@ -2,6 +2,7 @@ import { Line3, Vector3, MathUtils } from 'three'
 import { travel, floorAt } from './travel.js'
 import { highGround, vaultVelocity } from './vex-vault.js'
 import { guardWeight, dashGuardWeight } from './vex-motion.js'
+import { bladeCatch } from './vex-weapons.js'
 import { huntTracker, chaseSpeed, airVolleyTime, interceptTime } from './vex-hunt.js'
 import {
   chargeReader,
@@ -15,6 +16,7 @@ import {
 } from './vex-ranged.js'
 import { gravity } from './jets.js'
 import { inParryWindow } from './stamina.js'
+import { pulseSpeed } from './laser.js'
 
 const V = (...xyz) => new Vector3(...xyz)
 const up = (p, h) => p.clone().add(V(0, h, 0))
@@ -40,6 +42,21 @@ export const duration = {
 }
 export const cuts = [0.59, 0.47, 0.47, 0.72]
 const damage = [10, 11, 13, 19]
+// Only committed moves get an improvised defense. Leave a broken guard,
+// parry stun and the recovery after a missed attack open to punishment.
+const reactionMoves = new Set([
+  'combo',
+  'dash',
+  'plunge',
+  'leap',
+  'vault',
+  'roll',
+  'dodge',
+  'airVolley',
+  'shoot',
+  'rapid',
+])
+const bodyBlockChance = 0.25
 
 // The duel uses the same travel, collision, projectile and damage paths as
 // the regular squad. One clock drives the animation and each action's hit.
@@ -94,6 +111,8 @@ export function createVex({
     guardOnLanding = false
   let vault = null
   const now = () => g.time
+  // Hold the cave silhouette briefly. An incoming attack can still provoke a response.
+  const revealUntil = g.raid ? now() + 0.7 : 0
   let ready = now() + 0.82,
     defendAt = now() + 0.28,
     staggerAt = 0,
@@ -101,8 +120,9 @@ export function createVex({
     rapidHits = 0
   let nextPath = 0,
     route = [],
-    rangedUntil = 0,
-    retaliateUntil = 0
+    rangedUntil = 0
+  let noticed = null,
+    retryAt = 0
   let nextDive = false,
     escapeIndex = 0,
     actions = 0,
@@ -163,6 +183,7 @@ export function createVex({
     s.mode = mode
     s.step = step
     s.u = 0
+    e.attackTurret = false
     s.bracing = false
     s.huntAttack = (s.hunting && (mode === 'dash' || mode === 'plunge')) || mode === 'airVolley'
     s.duration = mode === 'combo' ? cuts[step] : duration[mode]
@@ -266,12 +287,17 @@ export function createVex({
       defendAt = now() + 1.7
     } else if (rapidHits >= 3 && now() >= staggerAt && e.grounded) stagger()
   }
-  function guard(actor, amount, point, source, blast, helmet) {
+  function helmetHand() {
+    if (s.headGuard) return s.headGuard.hand
+    if (s.bodyGuard) return 1 - s.bodyGuard.hand
+    return s.mode === 'combo' && s.step === 1 ? 0 : 1
+  }
+  function guard(actor, amount, point, source, blast, helmet, incoming) {
     if (actor !== e || blast) return false
     // Intercept with the free hand without restarting the current action.
     // Body pellets still test the normal directional guard.
     if (helmet) {
-      const hand = s.mode === 'combo' && s.step === 1 ? 0 : 1
+      const hand = helmetHand()
       const toward = player.muzzle.getWorldPosition(V()).sub(helmet).normalize()
       s.headGuard = { hand, toward, at: now(), weight: 1 }
       trail[hand] = null
@@ -283,14 +309,40 @@ export function createVex({
       }
     }
     if (e.roll > 0.1 && e.roll < 0.59) return true
-    if (!e.guarding) return false
     const origin = source === 'turret' && eq.turret ? eq.turret.root.position : pp
     if (towards(p, origin).dot(V(sin(e.heading), 0, cos(e.heading))) < 0.36) return false
+    if (!e.guarding) {
+      // The shotgun pools body pellets before this call, so a shell gets
+      // just one roll even when the other sword is protecting the helmet.
+      // Once locked on, she can catch the turret's predictable follow-up
+      // pulses with one blade while her opposite pistol keeps firing.
+      const tracking = source === 'turret' && e.attackTurret && s.volley.sentry === eq.turret
+      if (
+        !reactionMoves.has(s.mode) ||
+        !(source === 'primary' || source === 'turret' || source === 'reflect') ||
+        amount <= 0 ||
+        (!tracking && Math.random() >= bodyBlockChance)
+      )
+        return false
+      const hand = 1 - helmetHand()
+      const toward = incoming
+        ? incoming.clone().negate()
+        : source === 'turret'
+          ? up(origin, 0.505).sub(point)
+          : player.muzzle.getWorldPosition(V()).sub(point)
+      toward.normalize()
+      const chest = e.skin.skeleton.getBoneByName('chest')
+      s.bodyGuard = { hand, toward, offset: chest.worldToLocal(point.clone()), at: now(), weight: 1 }
+      trail[hand] = null
+      s.blockedUntil = now() + 0.38
+      burst(point.clone().addScaledVector(toward, 0.1), 0xffbd8a, 9, 0.77)
+      if (!helmet) cue('deflect')
+      return true
+    }
     if (source === 'primary') {
       s.blockedUntil = now() + 0.38
       coverUntil = 0
     }
-    if (source === 'turret') retaliateUntil = now() + 2
     const contact = up(p, 1.25).addScaledVector(towards(p, origin), 0.59)
     if (!helmet) {
       burst(contact, 0xffbd8a, 9, 0.77)
@@ -377,6 +429,45 @@ export function createVex({
       return true
     }
     return false
+  }
+  function counterTurret() {
+    const t = eq.turret
+    if (e.attackTurret) {
+      if (t === s.volley.sentry && !player.death) return true
+      // Do not redirect unspent shots at Rose or at a replacement unit.
+      recover(0.14)
+    }
+    if (t !== noticed) {
+      noticed = null
+      retryAt = 0
+    }
+    if (!t?.planted || player.death || now() < retryAt) return false
+    const target = up(t.root.position, 0.46),
+      distance = target.distanceTo(p)
+    if (distance > 32) return false
+    // A burst gives away the location even behind her, including a
+    // first shot that was blocked or missed during a roll.
+    if (t.lastShot >= 0) noticed = t
+    if (!noticed) {
+      const dir = towards(p, target)
+      if (dir.x * sin(e.heading) + dir.z * cos(e.heading) <= 0) return false
+    }
+    if (!clearLine(up(p, 1.37), target)) return false
+    noticed = t
+    if (
+      !e.grounded ||
+      now() < openingUntil ||
+      ['roll', 'dodge', 'vault', 'leap', 'airVolley', 'plunge', 'parried', 'stagger'].includes(s.mode)
+    )
+      return false
+    begin('shoot')
+    e.attackTurret = true
+    s.volley.sentry = t
+    afterAttack = false
+    // Let bolts arrive before retrying a partial burst (e.g. Rose
+    // intercepted one, or a headshot occupied the firing hand).
+    retryAt = now() + volleyTime + distance / pulseSpeed(3) + 0.1
+    return true
   }
   function readShotgun(dt, d, to, sight) {
     const visible = sight && d < 35 && to.x * sin(e.heading) + to.z * cos(e.heading) > 0.18
@@ -540,6 +631,10 @@ export function createVex({
       if (!s.hunting) afterAttack = true
       recover(s.hunting ? 0.08 : 0.34)
     } else if (mode === 'shoot') {
+      if (e.attackTurret) {
+        recover(0.14)
+        return
+      }
       if (s.hunting) {
         recover(0.06)
         return
@@ -569,7 +664,7 @@ export function createVex({
   // Sample the moving blade segment against the player's vertical capsule.
   // Inside the elbow, the committed cut can still connect at close range.
   function bladeTouches(hand, base, top) {
-    if (s.headGuard?.hand === hand) return false
+    if (bladeCatch(s, hand)) return false
     const tip = (hand ? e.offMuzzle : e.muzzle).getWorldPosition(V())
     const grip = (hand ? e.offhand : e.gun).getWorldPosition(V())
     const old = trail[hand] || { grip, tip }
@@ -594,6 +689,8 @@ export function createVex({
       dash = mode === 'dash'
     if (plunge ? !landed || u > 0.77 : dash ? u < 0.4 || u > 0.79 : mode !== 'combo' || u < 0.3 || u > 0.76)
       return
+    // The close-range approximation must not hit with a defending sword.
+    if (bladeCatch(s, step % 2) && (!(dash || plunge || step === 3) || bladeCatch(s, 1 - (step % 2)))) return
     const origin = up(p, 1.05),
       target = chest(),
       facing = to.dot(V(sin(e.heading), 0, cos(e.heading)))
@@ -654,7 +751,7 @@ export function createVex({
       )
         recover(0.16)
     }
-    if (!readShotgun(dt, d, to, sight) && s.mode === 'idle') choose(d, to, sight)
+    if (!counterTurret() && !readShotgun(dt, d, to, sight) && s.mode === 'idle') choose(d, to, sight)
     const { mode, step, side } = s,
       prev = s.u
     // A late windup can catch the swords as they start opening. Ease
@@ -682,7 +779,6 @@ export function createVex({
       mode === 'guard' ? guardWeight(u) >= 0.7 : mode === 'dash' && s.huntAttack && dashGuardWeight(u) >= 0.7
     e.roll = mode === 'roll' ? u : 0
     e.rollWeight = smoothstep(e.roll, 0, 0.22) * (1 - smoothstep(e.roll, 0.76, 1))
-    e.attackTurret = false
     e.charge = false
     s.target.copy(chest())
     if (mode === 'idle' || mode === 'guard') {
@@ -705,7 +801,8 @@ export function createVex({
         velocity.copy(to).multiplyScalar(clamp((d - distance) * 2, -2.1, mode === 'guard' ? 3.55 : 5.9))
         velocity.addScaledVector(sideways, side * (mode === 'guard' ? 1.35 : 2.23))
       }
-      if (mode === 'idle' && now() < openingUntil) velocity.setScalar(0)
+      if (mode === 'idle' && (now() < openingUntil || (now() < revealUntil && e.life === e.max)))
+        velocity.setScalar(0)
     } else if (mode === 'vault') {
       jump(vault.speed)
       vaultVelocity(vault, prev, u, dt, velocity)
@@ -769,21 +866,17 @@ export function createVex({
         .addScaledVector(sideways, side * 1.9 * cos(PI * u))
       e.charge = u * rapidTime > 0.09 && u * rapidTime < rapidStart
     } else if (mode === 'shoot') {
-      const turret = eq.turret
-      e.attackTurret = !!(
-        turret &&
-        now() < retaliateUntil &&
-        clearLine(up(p, 1.45), up(turret.root.position, 0.4))
-      )
-      if (e.attackTurret) s.target.copy(up(turret.root.position, 0.4))
+      if (e.attackTurret) s.target.copy(up(s.volley.sentry.root.position, 0.46))
       else if (d > 8) pistolTarget(s.target, hunt.course, d, dt)
       else s.target.addScaledVector(g.velocity, min(0.16, d * 0.009))
       aim.copy(towards(p, s.target))
-      const range = pp.y - p.y > 2.1 ? 15 : s.hunting ? 3 : 9
-      velocity
-        .copy(to)
-        .multiplyScalar(clamp((d - range) * 0.85, -3.6, s.hunting ? chaseSpeed * 0.88 : 3.75))
-        .addScaledVector(sideways, side * 2.52)
+      if (!e.attackTurret) {
+        const range = pp.y - p.y > 2.1 ? 15 : s.hunting ? 3 : 9
+        velocity
+          .copy(to)
+          .multiplyScalar(clamp((d - range) * 0.85, -3.6, s.hunting ? chaseSpeed * 0.88 : 3.75))
+          .addScaledVector(sideways, side * 2.52)
+      }
       e.charge = !volleyFire && nextBolt < (round === 0 ? 0.079 : 0.04)
     }
     if (player.death) velocity.setScalar(0)
@@ -822,13 +915,15 @@ export function createVex({
     )
     e.flash = max(0, e.flash - dt)
     e.skin.material.emissive.setHex(e.flash > 0.05 ? 0xff7245 : 0x101419)
-    const pitch = clamp(atan2(s.target.y - p.y - 1.47, max(0.8, d)), -0.94, 0.94)
-    if (s.headGuard) {
-      const age = now() - s.headGuard.at
-      s.headGuard.weight = 1 - smoothstep(age, 0.1, 0.245)
-      if (age >= 0.245) s.headGuard = null
+    const aimRange = e.attackTurret ? hypot(s.target.x - p.x, s.target.z - p.z) : d
+    const pitch = clamp(atan2(s.target.y - p.y - 1.47, max(0.8, aimRange)), -0.94, 0.94)
+    for (const key of ['headGuard', 'bodyGuard']) {
+      const reaction = s[key]
+      if (!reaction) continue
+      const age = now() - reaction.at
+      reaction.weight = 1 - smoothstep(age, 0.1, 0.245)
+      if (age >= 0.245) s[key] = null
     }
-    const defending = s.headGuard?.hand
     e.pose({
       t: g.time,
       pitch,
@@ -850,7 +945,7 @@ export function createVex({
     })
     updateShadow(e)
     e.clear = clearLine(e.skin.skeleton.getBoneByName('head').getWorldPosition(V()), cam.position)
-    e.light.visible = e.charge && defending !== 0
+    e.light.visible = e.charge && !bladeCatch(s, 0)
     // Allocate the second cue only for a dual shot. Creating scene objects
     // at boot would also perturb the seeded spawns of unrelated encounters.
     const paired = e.charge && (mode === 'rapid' || mode === 'airVolley')
@@ -859,7 +954,7 @@ export function createVex({
       e.offLight.position.setScalar(0)
       e.offMuzzle.add(e.offLight)
     }
-    if (e.offLight) e.offLight.visible = paired && defending !== 1
+    if (e.offLight) e.offLight.visible = paired && !bladeCatch(s, 1)
     if (mode === 'rapid') {
       e.muzzle.getWorldPosition(e.light.position)
       const glow = 0.2 + 0.39 * min(1, (u * rapidTime) / rapidStart)
@@ -870,7 +965,7 @@ export function createVex({
       while (round < rapidCount && u * rapidTime + 1e-8 >= rapidStart + round * rapidInterval) {
         const off = round++ % 2 === 1
         const from = (off ? e.offMuzzle : e.muzzle).getWorldPosition(V())
-        if (defending !== +off && sight && clearLine(up(p, 1.29), from)) bolt(e, s.target, off)
+        if (!bladeCatch(s, +off) && sight && clearLine(up(p, 1.29), from)) bolt(e, s.target, off)
       }
     } else if (mode === 'airVolley') {
       e.muzzle.getWorldPosition(e.light.position)
@@ -881,18 +976,18 @@ export function createVex({
           const from = (off ? e.offMuzzle : e.muzzle).getWorldPosition(V())
           // Commit both barrels, even if one round will strike cover.
           // Skip a muzzle that has actually clipped through a wall.
-          if (defending !== +off && clearLine(up(p, 1.29), from)) bolt(e, s.target, off)
+          if (!bladeCatch(s, +off) && clearLine(up(p, 1.29), from)) bolt(e, s.target, off)
         }
       }
     } else if (mode === 'shoot') {
       const off = round % 2 === 1
-      e.light.visible = e.charge && defending !== +off
+      e.light.visible = e.charge && !bladeCatch(s, +off)
       const from = (off ? e.offMuzzle : e.muzzle).getWorldPosition(e.light.position)
       if (e.charge) e.light.scale.setScalar(0.53 - 3 * nextBolt)
       // The shortest gap is 96 ms, longer than the 51 ms simulation cap.
       if (volleyFire) {
         round++
-        if (defending !== +off && clearLine(up(p, 1.29), from) && clearLine(from, s.target))
+        if (!bladeCatch(s, +off) && clearLine(up(p, 1.29), from) && clearLine(from, s.target))
           bolt(e, s.target, off, s.volley)
       }
     } else strike(towards(p, pp), hypot(pp.x - p.x, pp.z - p.z))

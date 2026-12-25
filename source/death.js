@@ -12,6 +12,14 @@ const UP = V(0, 1, 0)
 // running momentum and distance from a blast all affect the trajectory.
 export function beginFall(actor, movement, dir, blast = null, variant = 1) {
   const { skin, root, gun } = actor
+  // The combat loadout can be two pistols or a pistol and a guard blade.
+  // Restore both sword sockets without resetting the pose at impact.
+  // Lab clips and GLB exports always keep their selected weapon meshes.
+  if (actor.vex && !movement.preview) {
+    actor.setPrimary(0)
+    actor.pistol = false
+    actor.offhand.visible = true
+  }
   root.visible = true
   gun.visible = true
   root.updateMatrixWorld(true)
@@ -59,7 +67,7 @@ export function beginFall(actor, movement, dir, blast = null, variant = 1) {
     probes: [],
     gun0: gun.quaternion.clone(),
     grip0: gun.position.clone(),
-    blade: actor.cat && actor.primary === 1,
+    blade: actor.vex ? actor.primary === 0 : actor.cat && actor.primary === 1,
     time: 0,
     contact: null,
     quiet: 0,
@@ -71,15 +79,20 @@ export function beginFall(actor, movement, dir, blast = null, variant = 1) {
   return f
 }
 
-// Let the blade leave Rose's right hand at impact. Sample several resting
-// directions to avoid dropping it through a wall or over a deck edge.
-function dropBlade(a, f, arena) {
-  const { gun, root } = a
+// Each sword leaves its own hand at impact. Sample resting directions
+// independently on each side of the body, avoiding walls and deck edges.
+function dropBlade(a, f, arena, left = false) {
+  const { root } = a,
+    gun = left ? a.offhand : a.gun
   const t = f.time - f.contact
   const group = gun.parent
-  if (!f.drop) {
-    const right = V(-1, 0, 0).applyAxisAngle(UP, root.rotation.y + f.yaw)
-    const origin = f.pos.clone().addScaledVector(right, 0.86)
+  let drop = left ? f.offDrop : f.drop
+  if (!drop) {
+    const outward = V(left ? 1 : -1, 0, 0).applyAxisAngle(UP, root.rotation.y + f.yaw)
+    const origin = f.pos.clone().addScaledVector(outward, 0.86)
+    const offsets = a.vex
+      ? [-0.2, 0, 0.2, 0.42, 0.66, 0.9, 1.12]
+      : [-0.27, 0, 0.23, 0.51, 0.8, 1.06, 1.29]
     const near =
       arena?.boxes.filter(
         (b) => abs(b.x - origin.x) < b.w / 2 + 2 && abs(b.z - origin.z) < b.d / 2 + 2,
@@ -100,14 +113,18 @@ function dropBlade(a, f, arena) {
     let best = Infinity
     for (const r of [0.97, 0.7, 1.2, 0.47])
       for (const angle of [1.22, -1.26, 0.82, -0.8, 1.62, -1.63, 0.17]) {
-        const grip = f.pos.clone().addScaledVector(right, r)
-        const line = right.clone().applyAxisAngle(UP, angle)
+        const grip = f.pos.clone().addScaledVector(outward, r)
+        const line = outward.clone().applyAxisAngle(UP, left ? -angle : angle)
         // +Y is the blade's length. Its broad face has local normal +X.
-        const samples = [-0.27, 0, 0.23, 0.51, 0.8, 1.06, 1.29].map((d) => {
+        const samples = offsets.map((d) => {
           const p = grip.clone().addScaledVector(line, d)
           return { d, y: height(p.x, p.z) }
         })
-        const grade = clamp((samples.at(-1).y - samples[0].y) / 1.56, -0.68, 0.68)
+        const grade = clamp(
+          (samples.at(-1).y - samples[0].y) / (offsets.at(-1) - offsets[0]),
+          -0.68,
+          0.68,
+        )
         const plane = samples.map(({ y, d }) => y - d * grade)
         const base = max(...plane)
         const score =
@@ -127,15 +144,17 @@ function dropBlade(a, f, arena) {
           .normalize()
         const normal = V().crossVectors(edge, side)
         const rotation = Q().setFromRotationMatrix(new T.Matrix4().makeBasis(normal, edge, side))
-        f.drop = { grip, rotation: root.quaternion.clone().invert().multiply(rotation) }
+        drop = { grip, rotation: root.quaternion.clone().invert().multiply(rotation) }
       }
+    if (left) f.offDrop = drop
+    else f.drop = drop
   }
-  const target = group.worldToLocal(f.drop.grip.clone())
+  const target = group.worldToLocal(drop.grip.clone())
   const settle = smooth(0, 0.29, t)
   gun.position.lerp(target, settle)
   gun.position.y +=
     0.068 * Math.sin(PI * smooth(0, 0.22, t)) + 0.024 * Math.sin(PI * smooth(0.25, 0.39, t))
-  gun.quaternion.slerp(f.drop.rotation, smooth(0, 0.24, t))
+  gun.quaternion.slerp(drop.rotation, smooth(0, 0.24, t))
 }
 
 // Collapse the knees, arch and recoil, then let the limbs lag the turning
@@ -478,7 +497,10 @@ export function advanceFall(a, dt, arena = null) {
       break
     }
   }
-  if (f.blade && f.contact !== null) dropBlade(a, f, arena)
+  if (f.blade && f.contact !== null) {
+    dropBlade(a, f, arena)
+    if (a.offhand) dropBlade(a, f, arena, true)
+  }
   a.root.updateMatrixWorld(true)
   const shadow = a.shadow
   if (shadow) {
@@ -499,7 +521,7 @@ export function previewFall(a, t, blast) {
     a.pose({ pitch: -0.25, pistol: a.primary })
     const fall = beginFall(
       a,
-      { grounded: true },
+      { grounded: true, preview: true },
       V(0, 0, -1),
       blast ? { origin: V(0, 0.11, 1.2), radius: 4.3 } : null,
       a.cat ? 1 : -1,

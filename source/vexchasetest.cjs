@@ -11,7 +11,7 @@ require('./test.cjs')(
         )
       const rows = []
       for (const hz of [30, 60, 120])
-        for (const run of ['cross', 'open', 'break', 'counter', 'reload']) {
+        for (const run of ['cross', 'open', 'catch', 'break', 'counter', 'reload']) {
           qa.start(false, 2)
           const { g, foes, player } = qa.state,
             e = foes[0],
@@ -50,11 +50,12 @@ require('./test.cjs')(
                 check(g.reload > 0, 'Reload failed to start')
               } else if (run !== 'break') mouse(true)
             }
+            const open = run === 'open' || run === 'catch'
             const release =
               turned &&
               !result &&
               run !== 'reload' &&
-              (run === 'counter' ? g.time - press >= 0.43 : s.u >= (run === 'open' ? 0.32 : 0.137))
+              (run === 'counter' ? g.time - press >= 0.43 : s.u >= (open ? 0.32 : 0.137))
             const life = e.life,
               hits = g.hits,
               protectedNow = e.guarding
@@ -62,12 +63,24 @@ require('./test.cjs')(
               if (run === 'break') qa.damageEnemy(e, 250, q.clone(), false, 'primary')
               else mouse(false)
             }
+            // Check both sides of the single-blade roll on the same dash frame.
+            const random = Math.random
+            if (release && open) Math.random = () => (run === 'catch' ? 0.249 : 0.25)
             qa.update(1 / hz)
+            Math.random = random
             if (release) {
               if (run !== 'break') check(g.hits === hits + 1, 'Shot missed')
               const damage = life - e.life
               if (run === 'open')
-                check(!protectedNow && damage > 0, 'Protection after the blades opened')
+                check(
+                  !protectedNow && damage > 0 && !s.bodyGuard,
+                  'Protection after the blades opened',
+                )
+              else if (run === 'catch')
+                check(
+                  !protectedNow && !damage && s.bodyGuard && s.blockedUntil > g.time,
+                  'Missed the fallback catch',
+                )
               else
                 check(
                   protectedNow && !damage && s.blockedUntil > g.time,

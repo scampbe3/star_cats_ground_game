@@ -1,0 +1,14 @@
+{
+  "name": "star-cats-listening-array",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.180.0",
+    "playwright-core": "1.66.1"
+  },
+  "scripts": {
+    "build": "node array/build.cjs",
+    "test": "node array/route.cjs && node array/west-test.cjs && node array/cloud-test.cjs && node array/district-test.cjs && node array/tide-test.cjs && node array/interaction-test.cjs && node array/crossing-test.cjs && node array/camera-test.cjs && node array/bluff-test.cjs && node array/campus-test.cjs && node array/receiver-test.cjs && node array/botanical-test.cjs && node array/resonator-test.cjs && node array/sluice-test.cjs && node array/river-test.cjs && node array/summit-test.cjs && node array/highland-test.cjs && node array/banks-test.cjs && node array/rail-test.cjs"
+  }
+}

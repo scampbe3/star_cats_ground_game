@@ -23,7 +23,8 @@ require('./test.cjs')(
         ['WD', 6.4, 'sprint'],
       ]
       let count = 0,
-        maxError = 0
+        maxError = 0,
+        diagonalSteps = 0
       for (const hz of [30, 60, 120])
         for (const [keys, target, mode = 'walk'] of cases)
           for (const zoom of mode === 'sprint' ? [false] : [false, true]) {
@@ -41,12 +42,29 @@ require('./test.cjs')(
             if (zoom)
               for (const type of ['mousedown', 'mouseup'])
                 game.dispatchEvent(new MouseEvent(type, { button: 1, bubbles: true }))
-            const start = p.clone()
-            for (let i = 0; i < hz / 2; i++) qa.movePlayer(1 / hz)
-            const delta = p.clone().sub(start).multiplyScalar(2)
             const x = Number(keys.includes('D')) - Number(keys.includes('A'))
             const z = Number(keys.includes('S')) - Number(keys.includes('W'))
             const expected = p.clone().set(x, 0, z).normalize().multiplyScalar(target)
+            const start = p.clone()
+            const boots = ['footL', 'footR'].map((n) => player.skin.skeleton.getBoneByName(n))
+            for (let i = 0; i < hz / 2; i++) {
+              qa.movePlayer(1 / hz)
+              if (x && z < 0) {
+                // During both support and swing the boot should point along the
+                // diagonal. The raised shotgun should still face the camera ray.
+                for (const boot of boots) {
+                  const toe = boot.getWorldDirection(p.clone()).setY(0)
+                  if (!(toe.angleTo(expected) < 0.12)) throw Error('Sidestep during ' + keys + ' ' + mode)
+                }
+                if (mode === 'walk') {
+                  const bore = player.muzzle.getWorldDirection(p.clone())
+                  if (bore.angleTo(qa.state.cam.getWorldDirection(p.clone())) > 0.08)
+                    throw Error('Diagonal aim drift')
+                }
+                diagonalSteps++
+              }
+            }
+            const delta = p.clone().sub(start).multiplyScalar(2)
             const error = Math.max(delta.distanceTo(expected), Math.abs(g.gaitSpeed - target))
             if (!(error < 0.001 && g.grounded && !!g.aim === zoom))
               throw Error(JSON.stringify({ hz, keys, mode, zoom, target, delta, gait: g.gaitSpeed }))
@@ -55,7 +73,7 @@ require('./test.cjs')(
             for (const k of keys) key('Key' + k, false)
             key('ShiftLeft', false)
           }
-      return { count, maxError }
+      return { count, maxError, diagonalSteps }
     })
     console.log('Movement speed and gait', result)
   },

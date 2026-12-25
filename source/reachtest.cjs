@@ -27,18 +27,20 @@ require('./test.cjs')(
       const check = (ok, msg) => {
         if (!ok) throw Error(msg)
       }
+      const { x: wx, z: wz, h: roof } = qa.boxes.find((b) => b.hall && b.bridge && b.x < 0)
+      const floor = roof - 3.92
       const tracks = [
         // name, position, yaw, expected flat-run destination height if applicable
         ['upper up', 68.5, -19.62, 12.2, 0, 16.12],
         ['upper down', 68.5, -29.23, 16.12, PI, 12.2],
-        ['west up', -41, -10.92, 4, 0, 7.92],
-        ['west down', -41, -20.6, 7.92, PI, 4],
+        ['west up', wx, wz + 13.08, floor, 0, roof],
+        ['west down', wx, wz + 3.4, roof, PI, floor],
         ['left wall', 71.28, -11.18, 8, -PI / 2],
         ['right wall', 76.72, -11.18, 8, PI / 2],
         ['shallow side', 71.02, -21.87, 12.2, PI / 2],
         ['diagonal', 70.98, -19.35, 12.2, PI / 4],
         ['tread takeoff', 68.5, -24.12, 14.16, 0],
-        ['top lip', -41, -18.52, 7.36, 0],
+        ['top lip', wx, wz + 5.48, roof - 0.56, 0],
         ['pier up', -42.43, 59, -3.12, -PI / 2, 0.24],
         ['pier down', 29.46, 59, 0.24, -PI / 2, -3.12],
         ['north buttress', -36.41, 55.39, -4.5, PI],
@@ -118,7 +120,8 @@ require('./test.cjs')(
               view = p.y + (g.stepView || 0)
               prev.copy(p)
               summary.frames++
-              // Stop on the short upper landing before running off its far edge.
+              // Stop on each short landing before the edge or the downhill slope.
+              if (plain && track === 'west down' && p.z > wz + 13.55) break
               if (
                 plain &&
                 track.startsWith('upper') &&

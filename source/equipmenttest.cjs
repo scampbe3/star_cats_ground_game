@@ -348,25 +348,42 @@ require('./test.cjs')(async (page) => {
     wheel(-120)
     use()
     const t = eq.turret
-    check(t && t.hp === 100 && owner.cooldowns[1] === 5, 'Turret was not deployed')
+    check(
+      t && t.hp === 100 && owner.cooldowns[1] === 10,
+      'Turret deployment did not start a ten-second cooldown',
+    )
     check(
       near(t.root.position.x, p.x) && near(t.root.position.z, p.z - 0.6096),
       'Turret deploy offset',
     )
     use()
     check(t === eq.turret, 'Cooldown allowed replacement')
-    step(301)
+    step(300)
     const shots = times('turret')
     check(
       shots.length === 6 && near(shots[1] - shots[0], 0.15) && near(shots[3] - shots[2], 3),
       'Burst interval changed',
     )
     check(target.life === 320, 'Wrong sentry damage')
+    check(near(t.lastShot, shots.at(-1)), 'Sentry firing time did not match the last shot')
     stats.bursts = shots
+    use()
+    check(
+      t === eq.turret && near(owner.cooldowns[1], 5),
+      'Turret replaced or cooldown restarted at five seconds',
+    )
+    step(299)
+    use()
+    check(t === eq.turret && near(owner.cooldowns[1], 1 / 60), 'Turret ready one frame too soon')
+    step()
     use()
     check(
       eq.turret && t !== eq.turret && owner.hp === 100 && times('blast').length === 0,
       'Unsafe replacement',
+    )
+    check(
+      owner.cooldowns[1] === 10 && eq.turret.lastShot === -Infinity,
+      'Replacement inherited firing or deployment timing',
     )
 
     // Fire into the deployed device with a real shotgun burst and AI bolt.
@@ -391,6 +408,32 @@ require('./test.cjs')(async (page) => {
       !eq.turret && !turret.root.parent && times('blast').length === 1,
       'Destroyed sentry left active',
     )
+    use()
+    check(
+      !eq.turret && owner.cooldowns[1] > 9,
+      'Destroying the turret bypassed its deployment cooldown',
+    )
+
+    // A destroyed unit still uses the original deployment clock.
+    for (const hz of [20, 30, 120]) {
+      const state = start()
+      for (const f of qa.state.foes) f.life = 0
+      wheel(-120)
+      use()
+      step(hz, hz)
+      p.z += 5 // Stay outside the blast, then reuse the original test mark.
+      eq.hitTurret(100)
+      p.z -= 5
+      step(9 * hz - 1, hz)
+      use()
+      check(!eq.turret && near(state.cooldowns[1], 1 / hz), 'Early redeployment at ' + hz + ' Hz')
+      step(1, hz)
+      use()
+      check(
+        eq.turret && state.cooldowns[1] === 10,
+        'Missed ten-second redeployment at ' + hz + ' Hz',
+      )
+    }
 
     // A crate should block targeting and support deployment on its roof.
     start()
@@ -406,6 +449,7 @@ require('./test.cjs')(async (page) => {
       eq.turret && hidden.life === 90 && !times('turret').length,
       'Sentry shot through solid cover',
     )
+    check(eq.turret.lastShot === -Infinity, 'Blocked targeting registered as gunfire')
     const ttl = start()
     for (const f of qa.state.foes) f.life = 0
     p.set(30, 4.85, -12.37)

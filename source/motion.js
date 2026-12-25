@@ -202,6 +202,7 @@ export function motion(model, cat, gun, back = null, offhand = null) {
     move = 0,
     side = 0,
     forward = 1,
+    diagonal = 1,
     speed = 4.4,
     pitch = 0,
     kick = 0,
@@ -306,11 +307,11 @@ export function motion(model, cat, gun, back = null, offhand = null) {
     const launch = rocket > 0 && rocket < 1 ? rocketPose(rocket) : null
     if (launch) sprint *= 1 - launch.weight
     const a = phase * TAU,
-      contact = stance(cat, speed, side, forward, crouch, sprint),
-      freq = cadence(cat, speed, side, forward, crouch, sprint)
-    // Solve diagonal sprints along the travel axis, then turn the
-    // upper body back toward the sight. Ordinary strafing stays independent.
-    const yawStep = sprintYaw(side, forward, sprint)
+      contact = stance(cat, speed, side, forward, crouch, sprint, diagonal),
+      freq = cadence(cat, speed, side, forward, crouch, sprint, diagonal)
+    // Turn the stride into the direction of travel before solving the legs.
+    // The upper body can still face the sight independently.
+    const yawStep = strideYaw(cat, speed, side, forward, crouch, sprint, diagonal)
     if (yawStep) {
       const cx = cos(yawStep),
         sx = sin(yawStep)
@@ -795,10 +796,11 @@ export function motion(model, cat, gun, back = null, offhand = null) {
       if (feet) {
         const dx = x - P.hips.x,
           dz = z - P.hips.z
+        const heading = orbit + yawStep
         y +=
           feet(
-            P.hips.x + dx * cos(orbit) + dz * sin(orbit),
-            P.hips.z + dz * cos(orbit) - dx * sin(orbit),
+            P.hips.x + dx * cos(heading) + dz * sin(heading),
+            P.hips.z + dz * cos(heading) - dx * sin(heading),
           ) *
           (1 - soft(-0.91, -0.65, y))
       }
@@ -1088,7 +1090,10 @@ export function motion(model, cat, gun, back = null, offhand = null) {
     else if (toss > 0) throwArm({ put, D }, toss, pitch)
     if (yawStep) {
       const turn = euler(0, yawStep, 0)
-      const follow = yawStep * (1 - max(aim, shooting)) * 0.62
+      // Let a lowered weapon follow Rose's shoulders. Keep a raised shotgun
+      // pointed down the sight even when she is walking without zoom.
+      const carry = cat ? max(sprint, relax, draw * (1 - block) * (1 - (blade?.strength || 0))) : 1
+      const follow = yawStep * (1 - max(aim, shooting)) * 0.62 * carry
       const upper = euler(0, follow, 0)
       const rel = D.hips
         .clone()
@@ -1143,11 +1148,16 @@ const soft = (l, h, x) => {
   let t = Math.max(0, Math.min(1, (x - l) / (h - l)))
   return t * t * (3 - 2 * t)
 }
-function sprintYaw(side, forward, sprint) {
-  return sprint * soft(0.34, 0.65, forward) * Math.atan2(side, forward)
+function strideYaw(cat, speed, side, forward, crouch, sprint, diagonal) {
+  // Use the same travel axis for foot placement, cadence and contact time.
+  // Ease out as Rose stops or rotates into a true side or backward step.
+  const walk = cat
+    ? diagonal * (1 - crouch) * soft(0.18, 2.25, speed) * soft(0.045, 0.69, forward)
+    : 0
+  return mix(walk, soft(0.34, 0.65, forward), sprint) * Math.atan2(side, forward)
 }
-export function cadence(cat, speed, side = 0, forward = 1, crouch = 0, sprint = 0) {
-  const ang = sprintYaw(side, forward, sprint)
+export function cadence(cat, speed, side = 0, forward = 1, crouch = 0, sprint = 0, diagonal = 1) {
+  const ang = strideYaw(cat, speed, side, forward, crouch, sprint, diagonal)
   if (ang)
     [side, forward] = [cos(ang) * side - sin(ang) * forward, cos(ang) * forward + sin(ang) * side]
   const cross = min(
@@ -1165,9 +1175,9 @@ export function cadence(cat, speed, side = 0, forward = 1, crouch = 0, sprint = 
     crouch,
   )
 }
-export function stance(cat, speed, side = 0, forward = 1, crouch = 0, sprint = 0) {
-  const freq = cadence(cat, speed, side, forward, crouch, sprint)
-  const ang = sprintYaw(side, forward, sprint)
+export function stance(cat, speed, side = 0, forward = 1, crouch = 0, sprint = 0, diagonal = 1) {
+  const freq = cadence(cat, speed, side, forward, crouch, sprint, diagonal)
+  const ang = strideYaw(cat, speed, side, forward, crouch, sprint, diagonal)
   if (ang)
     [side, forward] = [cos(ang) * side - sin(ang) * forward, cos(ang) * forward + sin(ang) * side]
   const lateral = Math.abs(side)

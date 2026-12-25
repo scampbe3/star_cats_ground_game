@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { ribbon } from './melee.js'
+import { bladeCatch } from './vex-weapons.js'
 
 // Keep separate short histories for the two emitters. Sample the real
 // wrists and tips after the pose and movement have both been resolved.
@@ -20,7 +21,7 @@ export function vexTrails(scene) {
         e.life <= 0 ||
         e.pistol ||
         !sweep ||
-        s.headGuard?.hand === i ||
+        bladeCatch(s, i) ||
         (combo && step !== 3 && step % 2 !== i)
       ) {
         pair[i](time)

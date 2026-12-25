@@ -97,8 +97,8 @@ input{accent-color:var(--amber);cursor:pointer;width:15vw}
 <div class="brand"><svg viewBox="0 0 72 60"><use href="#crest"/></svg>STAR CATS</div>
 <div class="over">Cascade Basin &nbsp; / &nbsp; Raid</div>
 <h1>RELAY <span>07</span></h1>
-<p>Fight through the arena, seize the crossing<br>and clear the wreck in the harbor.</p>
-<div class="actions"><button id="deploy" class="primary">Raid</button><button id="survive" title="Fight five waves anywhere in the basin">Survival</button><button id="explore" title="Walk the basin without enemies. Press H to hide or show Rose.">Explore</button><button class="inspect">Inspect rigs</button></div>
+<p>Defend the outpost, clear the harbor<br>and hunt down Vex beyond the high bridge.</p>
+<div class="actions"><button id="deploy" class="primary">Raid</button><button id="survive" title="Fight five waves anywhere in the basin">Survival</button><button id="explore" title="Walk the basin without enemies. Press H to hide or show Rose.">Explore</button><button class="inspect">Inspect rigs</button><button id="editLevel">Level editor</button></div>
 <div class="mono" id="pick"><label>Survival &amp; Explore start <select id="area" aria-label="Survival and Explore starting area"></select></label>
 <label>Ruins <select id="ruins" aria-label="Ruins style"><option value="alloy">Sci-fi</option><option value="stone">Stone</option></select></label></div>
 <div class="keys" id="keys">
@@ -112,7 +112,7 @@ input{accent-color:var(--amber);cursor:pointer;width:15vw}
 </div>
 </section>
 <section class="screen" id="pause" hidden><div class="over"><span id="runMode">Raid</span> / Relay 07</div><h2>PAUSED</h2><p id="exploreHint" hidden>Press H to hide or show Rose</p>
-<div class="actions"><button class="primary" id="resume">Resume</button><button class="inspect">Inspect rigs</button><button class="quit">End run</button></div>
+<div class="actions"><button class="primary" id="resume">Resume</button><button class="inspect">Inspect rigs</button><button class="quit">End run</button><button id="toEditor" hidden>Back to editor</button></div>
 <div class="mono" id="sensitivity"><label for="sens">Mouse sensitivity</label><span aria-hidden="true">0</span>
 <div class="scale"><input type="range" id="sens" min=".15" max="2" step=".05" value=".65"><output for="sens" id="sensValue"></output></div>
 <span aria-hidden="true">100</span></div></section>
@@ -127,4 +127,5 @@ input{accent-color:var(--amber);cursor:pointer;width:15vw}
 <div class="tiny" id="labhelp">Drag to orbit &nbsp; / &nbsp; Scroll to zoom<br>Right-drag to pan</div>
 </section>
 <div id="prefs" hidden><button id="sound">Audio on</button><button title="Fullscreen" aria-label="Fullscreen" id="full"><svg viewBox="0 0 20 20"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg></button></div>
+<script type="application/json" id="level-data"></script>
 <script src="bundle.js"></script></body></html>

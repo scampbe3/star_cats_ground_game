@@ -90,6 +90,11 @@ function simulate(kit, hz, seconds, range, options = {}) {
       pose: e.lastPose,
       task: e.task,
       charge: e.charge,
+      ground: e.grounded,
+      position: e.root.position.clone(),
+      vy: e.speedY,
+      jet: e.root.getObjectByName('Vandal sole boost L')?.visible,
+      sight: e.root.getObjectByName('Morrow sight')?.visible,
     })
   }
   return { all, shots }
@@ -120,8 +125,39 @@ try {
         shots.every((s) => (kit === vandal ? s.sprint && s.task === 'driveBy' : !s.sprint)),
         label + ' sprint fire',
       )
+      if (kit === vandal) {
+        const takeoff = all.findIndex((f) => !f.ground)
+        const boost = all.findIndex((f) => f.jet)
+        assert.ok(takeoff >= 0 && boost > takeoff, label + ' jumps once and boosts from the first arc')
+        assert.ok(all[boost - 1].vy < 1.2 && all[boost].vy > 5.7, label + ' renewed upward velocity')
+        assert.ok(Math.max(...all.map((f) => f.position.y)) > 2.31, label + ' boost height')
+        assert.ok(!all.at(-1).jet && all.at(-1).ground, label + ' touchdown')
+      }
     }
   }
+  // A close push used to silence Morrow forever. He should finish the
+  // warning and fire before retreating, even inside his preferred range.
+  const rushed = simulate(morrow, 60, 5, 9)
+  assert.ok(rushed.shots[0].time <= 1.54 && rushed.all.some((f) => f.task === 'withdraw'))
+  assert.ok(rushed.all.some((f) => f.sight && f.charge) && rushed.all.every((f) => !f.sight || f.charge))
+  const cover = simulate(morrow, 60, 5, 9, { clear: () => false })
+  assert.ok(!cover.shots.length && !cover.all.some((f) => f.sight))
+  const lowRoof = simulate(vandal, 60, 4, 8, { clear: (a, b) => b.y < 3.5 })
+  assert.ok(lowRoof.shots.length === 8 && lowRoof.all.every((f) => f.ground && !f.jet))
+  // Pin the visible opening when Rose ducks around a corner. A fixed
+  // stream may outlast the sighting but must not track a hidden player.
+  const pin = simulate(grudge, 60, 6, 14, {
+    before(e, g, p) {
+      if (g.time > 2) p.root.position.x = 5
+    },
+    clear: (a, b) => b.x < 2,
+  })
+  const late = pin.shots.filter((s) => s.time > 2)
+  assert.ok(late.length >= 24 && late.every((s) => s.time < 4.26 && s.target.x === 0))
+  assert.ok(pin.all.filter((f) => f.task === 'suppress').every((f) => f.speed < 0.01))
+  const push = simulate(grudge, 60, 6, 21)
+  assert.ok(push.all.some((f) => f.task === 'suppress' && f.speed > 0.7 && f.speed <= 0.86))
+  assert.ok(push.shots.length > 54 && push.all.at(-1).position.z > 3)
   const occluded = simulate(morrow, 60, 5, 32, { clear: (p) => p.y > 1 })
   assert.ok(occluded.shots.length && occluded.shots.every((s) => s.crouch < 0.01))
   const blocked = simulate(grudge, 60, 8, 14, { clear: (p) => p.z < 0.45 })
@@ -139,7 +175,7 @@ try {
   assert.ok(rocket.all.every((f) => f.pose.aim === 1 && !f.pose.toss && !f.pose.rocket))
   assert.equal(rocket.shots.length, 0)
   console.log(
-    'Live squad verified at 30, 60, 144 Hz. Sustained fire, 4-shot burst, crouched sniper intervals, blocked shots, sprint and launcher pose passed.',
+    'Live squad verified at 30, 60, 144 Hz. Suppression, controlled bursts, airborne boosts, close and distant rifle fire, occlusion, sprint and launcher poses passed.',
   )
 } finally {
   Math.random = saved

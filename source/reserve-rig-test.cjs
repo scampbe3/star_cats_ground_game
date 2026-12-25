@@ -1,7 +1,7 @@
 const fs = require('fs'),
   es = require('esbuild'),
   { chromium } = require('playwright-core')
-async function test(T, makeActor, assets, optimizeFoes, beginFall, advanceFall) {
+async function test(T, makeActor, assets, optimizeFoes, beginFall, advanceFall, commanderPose, kickAt) {
   await assets(true)
   const scene = new T.Scene(),
     r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
@@ -16,17 +16,17 @@ async function test(T, makeActor, assets, optimizeFoes, beginFall, advanceFall) 
     check = (ok, msg) => {
       if (!ok) throw Error(msg)
     }
-  const roster = ['Grudge', 'Morrow', 'Vandal']
+  const roster = ['Grudge', 'Morrow', 'Vandal', 'Gallows']
   const squad = roster.map((name, i) => {
     const a = makeActor(false, false, false, name)
     check(a.loadout.name === name && a.skin.name === name, 'wrong model')
-    check(a.muzzle.position.z === [0.803, 0.99, 0.338][i], 'muzzle')
-    check(i === 0 || a.grenadeGrip.parent.name === 'handL', 'grenade')
+    check(a.muzzle.position.z === [0.803, 0.99, 0.338, 0.419][i], 'muzzle')
+    check(i === 1 || i === 2 ? a.grenadeGrip.parent.name === 'handL' : !a.grenadeGrip, 'grenade')
     a.setPrimary(1)
     check(a.primary === 0, 'extra gun')
     check(a.skin.skeleton.bones.length === 28, 'missing joints')
     check(a.skin.material.onBeforeCompile.toString().includes('eyeMap'), 'missing eyes')
-    a.root.position.x = (i - 1) * 1.52
+    a.root.position.x = (i - 1.5) * 1.52
     a.root.rotation.y = 0.84
     scene.add(a.root)
     return a
@@ -39,8 +39,26 @@ async function test(T, makeActor, assets, optimizeFoes, beginFall, advanceFall) 
   ]) {
     check(!a.loadout, 'ordinary actor marked as specialist')
   }
-  const camera = new T.OrthographicCamera(-2.58, 2.58, 1.34, -1.34, 0.01, 30)
-  r.setSize(1152, 599)
+  const officer = squad[3],
+    { primary, secondary, profile } = officer.loadout
+  check(profile.hp === 150 && profile.baseSpeed === 2.6, 'officer stats')
+  check(primary.kind === 'chargedBolt' && secondary.kind === 'commander', 'officer loadout')
+  check(kickAt(primary, 0.8) === 0 && kickAt(primary, 0.842) > 0.999 && kickAt(primary, 1.06) === 0, 'recoil')
+  const hand = officer.rig.getObjectByName('handL')
+  function gesture(t) {
+    officer.pose({ loop: 0, ...commanderPose(t) })
+    officer.root.updateMatrixWorld(true)
+    return hand.getWorldPosition(new T.Vector3())
+  }
+  const rest = gesture(0),
+    box = new T.Box3().setFromObject(officer.skin, true)
+  check(Math.abs(box.max.y - box.min.y - 2.14) < 0.0001, 'Gallows ready height')
+  const salute = gesture(0.31),
+    point = gesture(0.54)
+  check(salute.y > rest.y + 0.3 && point.distanceTo(salute) > 0.25, 'missing commander signal')
+  check(gesture(secondary.animationDuration).distanceTo(rest) < 0.0001, 'signal did not settle')
+  const camera = new T.OrthographicCamera(-3.32, 3.32, 1.34, -1.34, 0.01, 30)
+  r.setSize(1484, 599)
   camera.position.set(0, 1.44, 6)
   camera.lookAt(0, 1.11, 0)
   const lodCam = new T.PerspectiveCamera(54, 1, 0.1, 100)
@@ -61,6 +79,7 @@ async function test(T, makeActor, assets, optimizeFoes, beginFall, advanceFall) 
       aim: { aim: 1 },
       run: { move: 1, phase: 0.21, speed: 3 },
       crouch: { aim: 1, crouch: 1 },
+      signal: commanderPose(0.54),
     })) {
       for (const a of squad) {
         a.pose(args)
@@ -97,7 +116,8 @@ async function test(T, makeActor, assets, optimizeFoes, beginFall, advanceFall) 
  import {makeActor,assets} from './model.js'
  import {optimizeFoes} from './detail.js'
  import {beginFall,advanceFall} from './death.js'
- window.run=()=> (${test})(T,makeActor,assets,optimizeFoes,beginFall,advanceFall)
+ import {commanderPose,kickAt} from './pack-arms/loadouts.js'
+ window.run=()=> (${test})(T,makeActor,assets,optimizeFoes,beginFall,advanceFall,commanderPose,kickAt)
  `,
       resolveDir: __dirname,
     },
@@ -123,9 +143,11 @@ async function test(T, makeActor, assets, optimizeFoes, beginFall, advanceFall) 
     await p.goto('http://inspect.local/')
     await p.addScriptTag({ content: code })
     const out = await p.evaluate(() => window.run())
-    for (const [label, img] of out) fs.writeFileSync(label + '.jpg', Buffer.from(img.split(',')[1], 'base64'))
+    if (!process.argv.includes('--no-images'))
+      for (const [label, img] of out)
+        fs.writeFileSync(label + '.jpg', Buffer.from(img.split(',')[1], 'base64'))
     if (errors.length) throw Error(errors.join('\n'))
-    console.log('All three specialist sets and ordinary actors verified, rendered ' + out.length + ' images')
+    console.log('All four specialist sets and ordinary actors verified, rendered ' + out.length + ' images')
   } finally {
     await browser.close()
   }

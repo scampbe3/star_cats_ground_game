@@ -64,7 +64,9 @@ test(
       walk('x', -14.2)
       check('open stern', 0.17, 0.07)
       qa.state.g.yaw = Math.PI
-      walk('z', 44.21)
+      // Ease off before the fin. Walking all the way to the edge leaves enough
+      // momentum to slide off the narrow stern before starting the climb.
+      walk('z', 43.92)
       mount('sheared fin', 2.68)
       // Move to the outside end of the shorter fin, then leap diagonally to
       // the taller one. The two vanes have no intermediate staircase.

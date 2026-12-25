@@ -1,9 +1,10 @@
+import { layout, rebase, props, original } from './placements.js'
 import { canalX } from './span.js'
 import { pierVerge } from './strand.js'
 import { traverse } from './pass.js'
 import { trail } from './terrain.js'
 import { mouth } from './tunnel.js'
-import { ground, westHall, waterAt, seaLevel, south, westExtent } from './ground.js'
+import { ground, westHall, hallDistance, waterAt, seaLevel, south, westExtent } from './ground.js'
 import { boxes, X, Z } from './world.js'
 const span = X + westExtent,
   midX = (X - westExtent) / 2
@@ -43,30 +44,14 @@ function atlas() {
       z = floor(i / w) * 0.5 - Z,
       waterline = waterAt(x, z)
     const rgb =
-      y <= waterline
-        ? water
-        : y <= -2.6
-          ? sand
-          : y <= 5
-            ? low
-            : y <= 14
-              ? hill
-              : y <= 24
-                ? ridge
-                : summit
-    const coast =
-      y <= waterline !== min(u, v) <= waterline || (y <= waterline && max(u, v) > waterline)
+      y <= waterline ? water : y <= -2.6 ? sand : y <= 5 ? low : y <= 14 ? hill : y <= 24 ? ridge : summit
+    const coast = y <= waterline !== min(u, v) <= waterline || (y <= waterline && max(u, v) > waterline)
     const contour = floor(y / 3) !== floor(u / 3) || floor(y / 3) !== floor(v / 3)
-    const shade = coast
-      ? 60
-      : clamp((2 * y - u - v) * 72, -35, 35) - (contour && y > waterline ? 19 : 0)
+    const shade = coast ? 60 : clamp((2 * y - u - v) * 72, -35, 35) - (contour && y > waterline ? 19 : 0)
     const road =
       pierVerge(x, z) < 0
         ? 0.74
-        : y > max(-1, waterline) &&
-            (abs(x) > 40 || z < -44) &&
-            abs(u - y) < 0.33 &&
-            abs(v - y) < 0.33
+        : y > max(-1, waterline) && (abs(x) > 40 || z < -44) && abs(u - y) < 0.33 && abs(v - y) < 0.33
           ? clamp(0.57 - 0.38 * trail(x, z), 0, 0.5)
           : 0
     for (let k = 0; k < 3; k++) data[i * 4 + k] = rgb[k] + shade + road * (sand[k] - rgb[k] + 15)
@@ -92,10 +77,20 @@ function atlas() {
   c.stroke()
   c.strokeStyle = '#d6c59d85'
   c.lineWidth = 1.8
-  c.beginPath()
-  c.arc(0, 0, 10.5, 0, 2 * PI)
-  c.stroke()
+  for (const { x, z, removed } of [
+    layout.get('arena') || props.get('arena'),
+    ...Array.from(layout)
+      .filter(([key]) => key.startsWith('arena~'))
+      .map(([, t]) => t),
+  ]) {
+    if (!removed) {
+      c.beginPath()
+      c.arc(x, z, 10.5, 0, 2 * PI)
+      c.stroke()
+    }
+  }
   for (const b of [...boxes].sort((a, b) => a.h - b.h)) {
+    if (b.floorPanel) continue
     if (b.tree) {
       c.fillStyle = b.red ? '#bc7853' : '#223d38'
       c.beginPath()
@@ -154,6 +149,7 @@ const overview = [
   ['CATWALK', 0, 65],
   ['BROKEN SPAN', canalX, -12],
 ]
+const hall = layout.get('west-hall') || westHall
 const details = [
   ['UPPER HOUSE', -78, -72],
   ['LOWER HOUSE', -96, -49],
@@ -165,7 +161,7 @@ const details = [
   ['LOWER FALLS', -66, -12],
   ['OUTPOST', 74, -28],
   ['AQUEDUCT', -9, -33],
-  ['WEST HALL', westHall.x, westHall.z],
+  ...(hall.removed ? [] : [['WEST HALL', hall.x, hall.z]]),
   ['ARENA', 0, -6],
   ['EAST TERRACE', 34, -11],
   ['DITCH', canalX, 0],
@@ -177,6 +173,35 @@ const details = [
   ['EAST PIER', 43, 39],
   ['CATWALK', 0, 63],
 ]
+// Map captions follow the physical landmarks, including the offset used
+// to keep the text clear of the main walkway. Raid objectives remain separate.
+const labels = {
+  ARENA: 'arena',
+  'HIGH BRIDGE': 'high-bridge',
+  'EAST BRIDGE': 'east-bridge',
+  'BROKEN SPAN': 'broken-span',
+  'WRECK 36': 'wreck',
+  OUTPOST: 'outpost-station',
+  'EAST PIER': 'dock-quay-east',
+  'WEST PIER': 'dock-quay-west',
+  CATWALK: 'dock-gantry',
+  'UPPER HOUSE': 'cliff-house-north',
+  'LOWER HOUSE': 'cliff-house-south',
+  AQUEDUCT: 'arcade-0',
+}
+for (const markers of [overview, details])
+  for (let i = markers.length - 1; i >= 0; i--) {
+    const [name, x, z] = markers[i],
+      id = labels[name],
+      target = layout.get(id)
+    if (!target) continue
+    if (target.removed) {
+      markers.splice(i, 1)
+      continue
+    }
+    const p = rebase({ x, y: 0, z, turn: 0 }, original(props.get(id)), target)
+    markers[i] = [name, p.x, p.z]
+  }
 function sector({ x, y, z }) {
   if (x <= mouth + 5 && abs(z + 33) < 5 && y > 20) return 'TUNNEL'
   if (abs(z + 95) < 4 && x >= -12 && x <= 33) return y > 30 ? 'HIGH BRIDGE' : 'RAVINE'
@@ -187,6 +212,18 @@ function sector({ x, y, z }) {
   if (z >= 21) return 'SOUTH BEACH'
   if (x <= -67 && z < -34 && z > -83) return z < -56 ? 'UPPER HOUSE' : 'LOWER HOUSE'
   if (pierVerge(x, z) < 1.4) return 'WEST PIER'
+  if (!hall.removed) {
+    const a = ((hall.turn || 0) * PI) / 2,
+      u = x - hall.x,
+      v = z - hall.z
+    if (
+      hallDistance(
+        westHall.x + u * Math.cos(a) - v * Math.sin(a),
+        westHall.z + v * Math.cos(a) + u * Math.sin(a),
+      ) < 0.8
+    )
+      return 'WEST HALL'
+  }
   if (x < -45 && z >= -34) return x < -78 ? 'WEST RIDGE' : 'LOWER FALLS'
   if (z < -103 && abs(x - 8) < 16) return 'FALLS'
   if (z < -68 && abs(x - 8) < 14 && y < 17) return 'RAVINE'
@@ -266,7 +303,7 @@ function plot(c, g, p, foes, scale, x, z, w, h, detail) {
     c.stroke()
   }
   for (const e of foes)
-    if (e.life > 0 && (e.clear || e.charge || e.flash > 0)) {
+    if (e.life > 0 && (g.raid || e.clear || e.charge || e.flash > 0)) {
       c.fillStyle = red
       c.strokeStyle = ink
       c.lineWidth = 1.3
@@ -275,13 +312,7 @@ function plot(c, g, p, foes, scale, x, z, w, h, detail) {
       c.fill()
       c.stroke()
     }
-  pointer(
-    c,
-    clamp(dx(p.x), 9 - w, w - 9),
-    clamp(dz(p.z), 9 - h, h - 9),
-    g.yaw,
-    detail ? 1.12 : 0.92,
-  )
+  pointer(c, clamp(dx(p.x), 9 - w, w - 9), clamp(dz(p.z), 9 - h, h - 9), g.yaw, detail ? 1.12 : 0.92)
   c.restore()
   c.lineWidth = 0.85
   c.strokeStyle = '#9eebf15a'
@@ -328,12 +359,7 @@ export function survey(g, player, foes) {
       c.strokeStyle = cold
       c.lineWidth = 0.8
       c.setLineDash([3, 3])
-      c.strokeRect(
-        left + half + (u - r - midX) * scale,
-        (v - r - mid) * scale,
-        2 * r * scale,
-        2 * r * scale,
-      )
+      c.strokeRect(left + half + (u - r - midX) * scale, (v - r - mid) * scale, 2 * r * scale, 2 * r * scale)
       c.setLineDash([])
       label(c, 'LOCAL TERRAIN', x, -252, 13, 'left', cold)
       label(c, 'ALT ' + round(p.y - seaLevel) + ' m', right, -252, 12, 'right')
@@ -364,7 +390,7 @@ export function survey(g, player, foes) {
       c.fillRect(x, 199, 316, 71)
       if (g.route) {
         label(c, 'NEXT OBJECTIVE', x + 14, 221, 11, 'left', amber)
-        label(c, g.route.name, x + 14, 251, 16)
+        label(c, g.route.name, x + 14, 251, Math.min(16, 353 / g.route.name.length))
         label(
           c,
           Math.ceil(hypot(g.route.x - p.x, g.route.z - p.z)) + ' m',
@@ -373,6 +399,30 @@ export function survey(g, player, foes) {
           14,
           'right',
           amber,
+        )
+      } else if (g.raid) {
+        label(
+          c,
+          'RAID  ' + g.wave + ' / ' + g.waveCount + '   ·   ' + g.section,
+          x + 14,
+          221,
+          12,
+          'left',
+          amber,
+        )
+        const count = foes.filter((e) => e.life > 0).length
+        const progress = g.raidWaves ? 'WAVE ' + g.raidWave + '/' + g.raidWaves + '  ·  ' : ''
+        label(
+          c,
+          progress +
+            (!count
+              ? 'CLEAR'
+              : g.duel
+                ? 'DEFEAT VEX'
+                : 'DEFEAT ' + count + (count === 1 ? ' HOSTILE' : ' HOSTILES')),
+          x + 14,
+          251,
+          progress ? 14 : 16,
         )
       } else {
         label(c, 'COORDINATES', x + 14, 221, 11, 'left', cold)
@@ -395,12 +445,12 @@ export function survey(g, player, foes) {
     const q = g.route,
       goal = q.path[0] || q
     const d = atan2(goal.x - p.x, p.z - goal.z) + g.yaw
-    c.translate(0, 46 - h / (2 * k))
+    c.translate(0, (g.targetDisplay ? 102 : 46) - h / (2 * k))
     c.fillStyle = '#071829dc'
-    c.fillRect(-135, -19, 270, 38)
-    label(c, q.name, -89, 5, min(14, 251 / q.name.length))
-    label(c, Math.ceil(hypot(q.x - p.x, q.z - p.z)) + ' m', 121, 5, 14, 'right', amber)
-    c.translate(-113, 0)
+    c.fillRect(-146, -19, 292, 38)
+    label(c, q.name, -100, 5, min(14, 277 / q.name.length))
+    label(c, Math.ceil(hypot(q.x - p.x, q.z - p.z)) + ' m', 132, 5, 14, 'right', amber)
+    c.translate(-124, 0)
     c.rotate(d)
     c.beginPath()
     c.moveTo(0, -10)

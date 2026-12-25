@@ -1,21 +1,51 @@
 {
   "Grudge": {
-    "role": "Heavy gunner", "hp": 300, "scale": 1.21,
-    "baseSpeed": 1.69, "sprintSpeed": 3.77,
-    "engage": 19, "withdraw": 3, "crouchChance": 0.08,
-    "hold": [7, 8], "shotInterval": [7.6, 8.2]
+    "role": "Heavy gunner",
+    "hp": 300,
+    "scale": 1.21,
+    "baseSpeed": 1.69,
+    "sprintSpeed": 3.77,
+    "engage": 24,
+    "withdraw": 3,
+    "crouchChance": 0.08,
+    "hold": [7, 8],
+    "shotInterval": [7.6, 8.2]
   },
   "Morrow": {
-    "role": "Marksman", "hp": 100, "scale": 1,
-    "baseSpeed": 2.6, "sprintSpeed": 5.8,
-    "engage": 48, "withdraw": 16, "crouchChance": 0.85,
-    "hold": [8, 12], "shotInterval": [3.1, 4.1]
+    "role": "Marksman",
+    "hp": 100,
+    "scale": 1,
+    "baseSpeed": 2.6,
+    "sprintSpeed": 5.8,
+    "engage": 48,
+    "withdraw": 16,
+    "crouchChance": 0.85,
+    "hold": [8, 12],
+    "shotInterval": [3.1, 4.1]
   },
   "Vandal": {
-    "role": "Skirmisher", "hp": 60, "scale": 0.825,
-    "baseSpeed": 3.64, "sprintSpeed": 6.85,
-    "engage": 10, "withdraw": 3.5, "crouchChance": 0.12,
-    "hold": [1, 1.35], "shotInterval": [1.65, 2.2],
-    "burst": { "first": [2, 4], "gap": [4, 7], "duration": [0.55, 0.8] }
+    "role": "Skirmisher",
+    "hp": 60,
+    "scale": 0.825,
+    "baseSpeed": 3.64,
+    "sprintSpeed": 6.85,
+    "engage": 13,
+    "withdraw": 3.5,
+    "crouchChance": 0.12,
+    "hold": [1, 1.35],
+    "shotInterval": [1.65, 2.2],
+    "burst": { "first": [2, 4], "gap": [2.65, 3.8], "duration": [0.55, 0.8] }
+  },
+  "Gallows": {
+    "role": "Commander",
+    "hp": 150,
+    "scale": 1.073797117628491,
+    "baseSpeed": 2.6,
+    "sprintSpeed": 5.8,
+    "engage": 26,
+    "withdraw": 6,
+    "crouchChance": 0,
+    "hold": [4.9, 6.5],
+    "shotInterval": [2.2, 2.2]
   }
 }

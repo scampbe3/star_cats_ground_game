@@ -4,7 +4,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeBlade, bladeTip } from './blade.js'
-import { vexSword, vexTip, vexLaser } from './vex-weapons.js'
+import { vexSword, vexTip, vexLaser, bladeCatch } from './vex-weapons.js'
 import { prepareFighter } from './parked.js'
 import { motion } from './motion.js'
 import { loadouts as specialists } from './pack-arms/loadouts.js'
@@ -408,9 +408,9 @@ export function makeActor(cat, brute = false, vex = false, reserve = null) {
     if (index) tip.position.set(0, 0.091, 0.296)
     else tip.position.set(...vexTip)
   }
-  function wieldPair(i, guardHand) {
-    vexHand(gun, muzzle, loadout, guardHand === 0 ? 0 : i)
-    vexHand(offhand, offMuzzle, pair, guardHand === 1 ? 0 : i)
+  function wieldPair(i, state) {
+    vexHand(gun, muzzle, loadout, bladeCatch(state, 0) ? 0 : i)
+    vexHand(offhand, offMuzzle, pair, bladeCatch(state, 1) ? 0 : i)
   }
   function setPrimary(index) {
     const i = !brute && unit < 0 && index === 1 ? 1 : 0
@@ -468,6 +468,8 @@ export function makeActor(cat, brute = false, vex = false, reserve = null) {
     }
   })
   if (vex) skin.material.metalness = 0.34
+  // Match the officer's ivory armor to the armory model.
+  if (reserve === 'Gallows') skin.material.metalness = 0.68
   const solve = unit >= 0 ? reserveMotion(rig, gun, unit) : motion(rig, cat, gun, back, offhand)
   let layers,
     changing = false
@@ -478,7 +480,7 @@ export function makeActor(cat, brute = false, vex = false, reserve = null) {
     for (const mesh of [...loadout.flat(), ...sheath]) mesh.visible = true
   }
   function pose(options) {
-    if (vex) wieldPair(gun.userData.primary, options?.vex?.headGuard?.hand)
+    if (vex) wieldPair(gun.userData.primary, options?.vex)
     solve(options)
     if (tail) {
       const { t = 0, phase = 0, move = 0, air = 0, turn = 0, loop = null, roll = 0 } = options || {}

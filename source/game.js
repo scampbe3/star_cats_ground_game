@@ -1,7 +1,11 @@
+import { editor, getView, changeMode } from './editor.js'
+import { editing } from './placements.js'
 import { createVex } from './vex.js'
 import { vexTrails } from './vex-trails.js'
 import { canalX } from './span.js'
 import { survivalSpots, deploySpecialists } from './survival.js'
+import { raid, deployRaid, nextObjective, approach, stationSpawn } from './raid.js'
+import { showComment, updateComms } from './comms.js'
 import { loadouts } from './pack-arms/loadouts.js'
 import { makeDrone } from './drone.js'
 import { alloy } from './alloy.js'
@@ -24,7 +28,7 @@ import { floorAt, ledgeAt, inGrabRange, travel, pullUp, steps } from './travel.j
 import { laser, turnPulse, pulseSpeed, pulseLength, muzzleFlash } from './laser.js'
 import { optimizeFoes } from './detail.js'
 import { createSentinels, arena } from './sentinels.js'
-import { createEquipment } from './equipment.js'
+import { createEquipment, secondaryCooldowns } from './equipment.js'
 import { toggleLock, trackLock } from './targeting.js'
 import { createJets, exhaust } from './jets.js'
 import { hitZones, firePattern, primaryStats, onTarget, shotgunTrigger, resetTrigger } from './arsenal.js'
@@ -32,7 +36,7 @@ import { chargingEffect } from './charge.js'
 import { cadence, walkPace, sprintPace } from './motion.js'
 import { assets, makeActor, triBores } from './model.js'
 import { ground, slope, groundRange, waterAt, south, westLimit } from './ground.js'
-import { world, boxes, nearby, X, Z } from './world.js'
+import { world, boxes, nearby, X, Z, setRockslide, collisionShapes } from './world.js'
 import { survey } from './survey.js'
 import { draw, clear, exploreCharge } from './hud.js'
 import { createLab } from './lab.js'
@@ -70,13 +74,13 @@ let company,
   perfTime = 0,
   perfFrames = 0,
   perfScale = 1
-const obstacles = boxes.map(
+const obstacles = collisionShapes.map(
   ({ x, z, w, d, h, base }) => new T.Box3(V(x - w / 2, base, z - d / 2), V(x + w / 2, h, z + d / 2)),
 )
 const walls = obstacles.map((b) => b.clone().expandByScalar(0.17))
 const ray = new T.Ray(),
   point = V()
-const seen = new Uint32Array(boxes.length),
+const seen = new Uint32Array(collisionShapes.length),
   along = [],
   walker = V()
 let stamp = 0
@@ -273,6 +277,13 @@ function effects(dt) {
   }
   flashLight.intensity *= Math.exp(-35 * dt)
 }
+function addGroundActor(brute) {
+  const e = makeActor(false, brute)
+  shade(e)
+  e.light = glow(V(), 0xff3340, 0.1)
+  scene.add(e.root)
+  pool.push(e)
+}
 function shade(actor) {
   let a = new T.Mesh(
     new T.PlaneGeometry(1.65, 1.35),
@@ -327,7 +338,13 @@ function screen(next) {
   if (next !== 'play' && document.pointerLockElement) document.exitPointerLock()
   audio.pause(next === 'pause' || next === 'lab' || next === 'title')
 }
+function disband() {
+  company?.dispose?.()
+  company = null
+}
 function menu() {
+  disband()
+  setRockslide(false)
   player.gun.parent.position.y = 0.952
   player.death = null
   eq.clear()
@@ -351,7 +368,7 @@ function menu() {
   player.root.rotation.set(0, -0.66, 0)
   updateShadow(player)
 }
-// Raid uses the first three squad sizes at its fixed objectives.
+// Survival formations also set the five combat tiers for Raid.
 const waves = [
   { ground: 3, drones: 0, pistols: 0, rifle: 10, light: 7 },
   { ground: 4, drones: 1, pistols: 1, rifle: 12, light: 8 },
@@ -362,10 +379,10 @@ const waves = [
 const maxGround = max(...waves.map((w) => w.ground)),
   maxDrones = max(...waves.map((w) => w.drones))
 const specialists = new Map()
-// Start positions face the landmark. The raid keeps its original route.
+// Start positions face the selected landmark.
 const drops = [
   ['Arena', 0, 14, 0, -0.071],
-  ['Outpost', 74, -3, 0, 0.086],
+  ['Outpost', stationSpawn.x, stationSpawn.z, (stationSpawn.turn * PI) / 2, -0.095, stationSpawn.y],
   ['Cliff houses', -82, -57, -0.31, 0.018],
   ['Switchbacks', 74, -48, -0.82, 0.112],
   ['Falls', 8, -51, 0.01, 0.28],
@@ -375,6 +392,7 @@ const drops = [
   ['Tunnel', -93.4, -30, 1.28, 0.06],
 ]
 function start(explore = false, drop = 0) {
+  disband()
   player.gun.parent.position.y = 0.952
   player.death = null
   eq.clear()
@@ -469,18 +487,20 @@ function start(explore = false, drop = 0) {
   player.root.visible = player.shadow.visible = true
   g.explore = explore === true
   g.raid = explore === 'raid'
-  g.drop = g.raid ? 0 : drop
+  g.tier = 1
+  g.drop = g.raid ? raid[0].drop : drop
+  setRockslide(g.raid)
   // Keep the original five-wave formation and connected cottage lanes
   // available via ?houses=classic. Explore and Raid have their own routes.
   g.duel = !g.explore && !g.raid && duelStart(g.drop)
-  g.waveCount = g.duel ? 1 : g.raid ? 3 : waves.length
+  g.waveCount = g.duel ? 1 : g.raid ? raid.length : waves.length
   if (g.drop) {
-    const [, x, z, yaw, pitch] = drops[g.drop]
-    player.root.position.copy(arena.project(V(x, ground(x, z), z)))
+    const [, x, z, yaw, pitch, y = ground(x, z)] = drops[g.drop]
+    player.root.position.copy(arena.project(V(x, y, z)))
     g.yaw = g.duel ? -0.83 : yaw
     g.pitch = g.duel ? -0.053 : pitch
     g.floor = player.root.position.y
-    player.root.rotation.set(0, yaw + PI, 0)
+    player.root.rotation.set(0, g.yaw + PI, 0)
   }
   $('runMode').textContent = g.explore ? 'Explore' : g.raid ? 'Basin raid' : 'Survival'
   $('exploreHint').hidden = !g.explore
@@ -491,6 +511,7 @@ function start(explore = false, drop = 0) {
     company = null
   } else wave()
   camera()
+  if (g.raid) showComment(g, { channel: 'local', text: 'Jackals on the beach.\nMore coming from the ruins.' })
 }
 function resume() {
   screen('play')
@@ -503,69 +524,36 @@ function resume() {
   }
 }
 function advanceRaid() {
-  const goal =
-    g.wave === 1
-      ? { x: canalX, y: 2.4, z: 9, name: 'REACH EAST BRIDGE', radius: 5.75 }
-      : { x: -1.55, y: -4.5, z: 39, name: 'REACH WRECK 36', radius: 8.5 }
-  g.route = { ...goal, path: [], next: 0 }
+  g.route = nextObjective(g, arena)
+  approach(g, arena, player.root.position)
   g.banner = 0
 }
 function fixedSpots() {
-  const locations =
-    g.raid && g.wave === 2
-      ? [
-          [31, 8],
-          [canalX + 3, -8, 2.4],
-          [canalX, -5],
-          [34, -4],
-          [9, -7],
-          [29, -12],
-          [8, 18],
-          [19, 26],
-          [0, 4],
-          [35, 16],
-          [10, -14],
-        ]
-      : g.raid && g.wave === 3
-        ? [
-            [12.7, 40],
-            [-1.55, 45.6],
-            [-15, 37.2],
-            [6, 22],
-            [-21, 40],
-            [17, 32],
-            [-6, 17],
-            [23, 39],
-            [-27, 27],
-            [15, 21],
-            [1, 13],
-            [-19, 22],
-          ]
-        : [
-            [0, -1],
-            [-7.6, 0],
-            [7.5, -7.5],
-            [0, -13],
-            [canalX - 3, -8, 2.4],
-            [canalX, 9, 2.4],
-            [10, -27],
-            [-33, 4],
-            [2, 24],
-            [-22, -13],
-            [canalX - 1, 16],
-            [canalX + 7, 8],
-            [-34, -6],
-            [0, 39],
-            [33, -11],
-            [-7, -32],
-            [-30, 14],
-            [-8, 21],
-            [canalX, -18],
-            [14, 36],
-            [-17, 37],
-            [0, 7],
-            [0, -6],
-          ]
+  const locations = [
+    [0, -1],
+    [-7.6, 0],
+    [7.5, -7.5],
+    [0, -13],
+    [canalX - 3, -8, 2.4],
+    [canalX, 9, 2.4],
+    [10, -27],
+    [-33, 4],
+    [2, 24],
+    [-22, -13],
+    [canalX - 1, 16],
+    [canalX + 7, 8],
+    [-34, -6],
+    [0, 39],
+    [33, -11],
+    [-7, -32],
+    [-30, 14],
+    [-8, 21],
+    [canalX, -18],
+    [14, 36],
+    [-17, 37],
+    [0, 7],
+    [0, -6],
+  ]
   return locations
     .map(([x, z, high], i) => {
       const y = high ?? ground(x, z)
@@ -577,9 +565,30 @@ function fixedSpots() {
     .sort((a, b) => a.rank - b.rank)
     .map((o) => o.p)
 }
-function wave() {
+// Keep the normal Survival slots and the drone offsets intact. Allocate
+// the extra rifles once, only when the full Raid formation is requested.
+function ensureJackals(encounter) {
+  const needed = encounter.units.filter(([name]) => name === 'Jackal' || name === 'Pistol').length
+  const ready = pool.filter((e) => !e.drone && !e.vex && !e.brute && !e.loadout).length
+  for (let i = ready; i < needed; i++) addGroundActor(false)
+}
+function wave(upper = false, round = 1) {
+  disband()
   g.route = null
-  g.wave++
+  g.sighted = null
+  g.targetDisplay = null
+  g.upperPass = upper
+  if (!upper && round === 1) g.wave++
+  const section = g.raid ? raid[g.wave - 1] : null
+  g.raidWaves = section?.waves?.length || 0
+  g.raidWave = g.raidWaves ? round : 0
+  const encounter = g.raidWaves ? section.waves[round - 1] : upper ? section.upper : section
+  if (section) {
+    g.drop = section.drop
+    g.section = section.name
+    g.duel = !!section.boss
+  }
+  g.tier = encounter?.tier ?? section?.tier ?? g.wave
   g.break = 0
   g.hp = min(100, g.hp + 33)
   g.magazines = primaryStats.map((spec) => spec.capacity)
@@ -591,26 +600,41 @@ function wave() {
   g.banner = 1.62
   audio.play('wave')
   if (g.duel) g.banner = 0
-  if (g.raid) g.bannerText = ['', '01   /   ARENA', '02   /   CROSSINGS', '03   /   WRECK 36'][g.wave]
+  if (section) {
+    g.bannerText = section.boss
+      ? 'VEX'
+      : g.raidWaves
+        ? 'DWELLINGS   ' + round + ' / ' + g.raidWaves
+        : upper
+          ? 'UPPER BEND'
+          : '0' + g.wave + '   /   ' + section.name
+    g.banner = 1.62
+  }
+  if (encounter) ensureJackals(encounter)
   for (const e of pool) e.root.visible = e.shadow.visible = e.light.visible = false
-  const squad = waves[g.wave - 1]
-  foes = g.duel
-    ? [duelist]
-    : pool.slice(0, squad.ground).concat(pool.slice(maxGround, maxGround + squad.drones))
+  const squad = waves[g.tier - 1]
   const at = player.root.position
-  const regional = !g.raid && (g.drop || g.wave > 1)
-  const spots = g.duel
-    ? [arena.project(V(-71, ground(-71, -66), -66))]
-    : regional
-      ? survivalSpots(arena, g, at, foes.length)
-      : fixedSpots()
-  if (!g.raid && !g.duel) deploySpecialists(g, foes, specialists, spots, at, clearLine)
+  let spots
+  if (encounter) {
+    const deployment = deployRaid(arena, encounter, pool, specialists, duelist, g.raidWaves ? at : null)
+    foes = deployment.foes
+    spots = deployment.spots
+  } else if (g.duel) {
+    foes = [duelist]
+    spots = [arena.project(V(-71, ground(-71, -66), -66))]
+  } else {
+    foes = pool.slice(0, squad.ground).concat(pool.slice(maxGround, maxGround + squad.drones))
+    spots = g.drop || g.wave > 1 ? survivalSpots(arena, g, at, foes.length) : fixedSpots()
+    deploySpecialists(g, foes, specialists, spots, at, clearLine)
+  }
   foes.forEach((e, i) => {
-    e.pistol =
-      !e.drone &&
-      !e.brute &&
-      !e.loadout &&
-      ((squad.pistols >= 1 && i === 2) || (squad.pistols >= 2 && i === 5))
+    e.pistol = encounter
+      ? encounter.units[i][0] === 'Pistol'
+      : !e.drone &&
+        !e.brute &&
+        !e.loadout &&
+        ((squad.pistols >= 1 && i === 2) || (squad.pistols >= 2 && i === 5))
+    e.combatFx?.(0)
     if (!e.drone) e.setPrimary(+e.pistol)
     const { x, y, z } = spots[i]
     e.death = null
@@ -648,10 +672,11 @@ function wave() {
     e.root.rotation.set(0, atan2(player.root.position.x - x, player.root.position.z - z), 0)
     e.pose({})
     updateShadow(e)
-    if (g.wave > 1) burst(V(x, y + 0.65, z), 0x91f6ff, 10)
+    if (g.wave > 1 && !g.duel) burst(V(x, y + 0.65, z), 0x91f6ff, 10)
   })
   const services = {
     foes,
+    scene,
     g,
     player,
     eq,
@@ -670,7 +695,8 @@ function wave() {
 function finish(won) {
   screen('result')
   $('summary').textContent =
-    'Wave 0' +
+    (g.raid ? 'Section ' : 'Wave ') +
+    '0' +
     g.wave +
     ' / 0' +
     g.waveCount +
@@ -757,7 +783,7 @@ function useSecondary() {
   }
   // A failed placement or a cooldown leaves guard intact.
   interruptGuard()
-  g.cooldowns[slot] = slot ? 5 : 3
+  g.cooldowns[slot] = secondaryCooldowns[slot]
 }
 function toggleBlock() {
   if (!g.grounded || g.sprinting || g.jumpQueue || g.slash || g.dash || g.roll || g.climb || eq.throwing)
@@ -852,14 +878,23 @@ function camera() {
   player.shadow.visible = !g.hideHero
 }
 const battlefield = { boxes, X, Z, south, ground, westLimit }
-function damageEnemy(e, amount, point, crit = false, source = 'turret', blast = null, helmet = null) {
+function damageEnemy(
+  e,
+  amount,
+  point,
+  crit = false,
+  source = 'turret',
+  blast = null,
+  helmet = null,
+  incoming = null,
+) {
   if (!e || e.life <= 0 || player.death) return
   if (e.vex) {
     if (source === 'primary' && crit) {
       helmet = point
       amount = 0
     }
-    if (company.guard(e, amount, point, source, blast, helmet)) return
+    if (company.guard(e, amount, point, source, blast, helmet, incoming)) return
   }
   if (source !== 'enemy grenade') {
     g.hit = 0.135
@@ -872,6 +907,7 @@ function damageEnemy(e, amount, point, crit = false, source = 'turret', blast = 
   if (e.life <= 0) {
     e.charge = false
     e.light.visible = false
+    e.combatFx?.(0)
     if (e.offLight) e.offLight.visible = false
     e.skin.material.emissive.setHex(0x101419)
     const attacker = source === 'turret' && eq.turret ? eq.turret.root : player.root
@@ -1022,7 +1058,7 @@ function locomotion(s, dt, speed, forward, side, yaw, cat, air = 0) {
   s.gaitSpeed = damp(s.gaitSpeed || 0, gait, 18, dt)
   s.move = damp(s.move, clamp(speed / (cat ? 1.88 - 0.94 * s.crouch : 1.22)), speed < 0.6 ? 11 : 15, dt)
   const last = s.phase
-  const stepRate = cadence(cat, s.gaitSpeed, s.side, s.forward, s.crouch, s.sprint)
+  const stepRate = cadence(cat, s.gaitSpeed, s.side, s.forward, s.crouch, s.sprint, s.diagonal)
   const blend = clamp(s.move * 3.4)
   s.phase = (s.phase + dt * (stepRate * blend + 1.48 * (1 - blend) * s.pivot) * (1 - 0.79 * air)) % 1
   return last < 0.5 !== s.phase < 0.5
@@ -1067,7 +1103,7 @@ function movePlayer(dt) {
       audio.play('ready')
     }
   }
-  for (let i = 0; i < 2; i++) g.cooldowns[i] = max(0, g.cooldowns[i] - dt)
+  for (let i = 0; i < 2; i++) g.cooldowns[i] = g.cooldowns[i] <= dt + 1e-8 ? 0 : g.cooldowns[i] - dt
   const previousRoll = g.roll
   g.roll = max(0, g.roll - dt)
   if (g.roll < 1e-8) g.roll = 0
@@ -1171,6 +1207,7 @@ function movePlayer(dt) {
     if (event.jumped || event.landed) audio.play('step', 0, event.landed ? 1.45 : 1)
   }
   if (g.climb) {
+    g.sighted = null
     cancelCharge()
     player.gun.parent.position.y = 0.952
     g.stepView = 0
@@ -1219,6 +1256,9 @@ function movePlayer(dt) {
   const airTarget = g.grounded ? 0 : clamp((p.y - g.floor) * 1.11) ** 0.8
   g.air = damp(g.air, airTarget, g.grounded ? 29 : 17, dt)
   if (g.air < 0.001) g.air = 0
+  // Gate the turn with input. The smoothed velocity alone briefly looks
+  // diagonal when a stationary pose gives way to a pure sidestep.
+  g.diagonal = damp(g.diagonal || 0, f > 0 && s && !previousRoll && !dashLeft ? 1 : 0, 14, dt)
   const step = locomotion(g, dt, speed, vel.dot(dir), -vel.dot(right), g.yaw, true, g.air)
   // The spinning cut has its own lead-foot landing. Keep tracking the
   // stride for the exit without playing running steps during the turn.
@@ -1241,7 +1281,8 @@ function movePlayer(dt) {
   player.gun.parent.position.y = 0.952 + g.stepView
   const d = sin((g.dash / dashTime) * PI)
   camera()
-  if (onTarget(cam, foes, range, eq)) g.lastContact = g.time
+  g.sighted = onTarget(cam, foes, range, eq)
+  if (g.sighted?.life > 0) g.lastContact = g.time
   // Shoulder the gun before sampling the muzzle on a click. Otherwise
   // ease down after five seconds and bring it up quickly on reacquisition.
   const idle = g.time - g.lastContact >= 5 - 1e-8
@@ -1268,6 +1309,7 @@ function movePlayer(dt) {
     land,
     crouch: g.crouch,
     sprint: g.sprint,
+    diagonal: g.diagonal,
     shooting: g.hold ? 1 : 0,
     slash: bladeMotion(g),
     jet: g.jetTime / 0.32,
@@ -1325,11 +1367,17 @@ function bolt(e, aimPoint = null, offhand = false, volley = null) {
     t = aimPoint?.clone() || (sentry ? sentry.root : player.root).position.clone()
   const gun = e.loadout?.primary,
     sniper = gun?.kind === 'sniper',
+    charged = gun?.kind === 'chargedBolt',
     stream = gun?.sustained
+  const tier = g.raid ? g.tier : g.wave
   const distance = t.distanceTo(p),
-    speed = sniper ? gun.speed : pulseSpeed(e.vex ? 3 : g.wave)
+    speed = sniper || charged ? gun.speed : pulseSpeed(e.vex ? 3 : tier)
   const rapid = e.vex && e.vexState?.mode === 'rapid'
-  if (aimPoint) t.y += (random() - 0.5) * (sentry ? 0.1 : stream ? 0.62 : sniper ? 0.12 : 0.36)
+  if (volley?.sentry) {
+    // Vex has a stationary lock. Keep the actual path from each pistol
+    // so Rose can intercept a bolt and solid cover can take the hit.
+    if (volley.sentry !== sentry) return
+  } else if (aimPoint) t.y += (random() - 0.5) * (sentry ? 0.1 : stream ? 0.62 : sniper ? 0.12 : 0.36)
   else if (sentry) t.y += 0.38 + random() * 0.1
   else {
     t.addScaledVector(g.velocity, min(0.22, (distance / speed) * 0.41))
@@ -1347,23 +1395,27 @@ function bolt(e, aimPoint = null, offhand = false, volley = null) {
             : e.vex && distance > 8
               ? 0.016
               : 0.031
-  t.x += (random() - 0.5) * spread * distance
-  t.z += (random() - 0.5) * spread * distance
+  if (!volley?.sentry) {
+    t.x += (random() - 0.5) * spread * distance
+    t.z += (random() - 0.5) * spread * distance
+  }
   const axis = t.clone().sub(p).normalize()
-  const squad = waves[g.wave - 1]
+  const squad = waves[tier - 1]
   // Rapid fire keeps the usual hurt window. A single sniper bolt trades
   // a long visible windup for more damage and a faster moving pulse.
-  const damage = sniper
-    ? squad.rifle + 10
-    : stream
-      ? squad.light - 5
-      : gun
-        ? squad.light - 2
-        : e.vex
-          ? 8
-          : e.drone || e.pistol
-            ? squad.light
-            : squad.rifle
+  const damage = charged
+    ? gun.damage
+    : sniper
+      ? squad.rifle + 10
+      : stream
+        ? squad.light - 5
+        : gun
+          ? squad.light - 2
+          : e.vex
+            ? 8
+            : e.drone || e.pistol
+              ? squad.light
+              : squad.rifle
   function fireBolt(origin, dir) {
     const a = laser(origin, origin.clone().addScaledVector(dir, distance), e.vex)
     scene.add(a)
@@ -1394,12 +1446,18 @@ function bolt(e, aimPoint = null, offhand = false, volley = null) {
   } else fireBolt(p, axis)
   let pan = clamp(e.root.position.clone().project(cam).x, -1, 1)
   audio.play(
-    rapid || stream ? 'rapidShot' : e.pistol || e.reserve === 'Vandal' ? 'pistol' : 'enemy',
+    rapid || stream
+      ? 'rapidShot'
+      : charged
+        ? 'officerShot'
+        : e.pistol || e.reserve === 'Vandal'
+          ? 'pistol'
+          : 'enemy',
     pan,
     min(stream ? 0.42 : 0.9, 12 / distance),
   )
   const flash = muzzleFlash(p)
-  if (sniper) flash.scale.multiplyScalar(1.35)
+  if (sniper || charged) flash.scale.multiplyScalar(sniper ? 1.35 : 1.2)
   scene.add(flash)
   effect(flash, gun?.flashTime ?? (rapid || volley ? 0.072 : 0.105), null, true, muzzle)
   e.light.visible = e.charge = false
@@ -1430,7 +1488,7 @@ function returnPulse(shot, dt) {
   pos.addScaledVector(dir, distance)
   a.scale.z = min(shot.length ?? pulseLength, a.scale.z + distance)
   if (contact <= length) {
-    damageEnemy(sender, shot.damage, pos, false, 'reflect')
+    damageEnemy(sender, shot.damage, pos, false, 'reflect', null, null, dir)
     return true
   }
   if (length < step) {
@@ -1472,11 +1530,12 @@ function updateShots(dt) {
     if (hero < l && hero <= device) {
       hit = true
       l = hero
-      blocked = damagePlayer(shot.damage ?? waves[g.wave - 1].rifle, dir, null, shot.volley)
+      blocked = damagePlayer(shot.damage ?? waves[g.tier - 1].rifle, dir, null, shot.volley)
     } else if (device <= l) {
+      const counter = shot.volley?.sentry === eq.turret
       hit = true
       l = device
-      eq.hitTurret(shot.sender?.loadout ? shot.damage : 15 + g.wave * 2)
+      eq.hitTurret(counter ? 50 : shot.sender?.loadout ? shot.damage : 15 + g.tier * 2, counter)
       g.turret = eq.turret
     }
     pos.addScaledVector(dir, l)
@@ -1550,25 +1609,25 @@ function update(dt) {
     return
   }
   if (g.route) {
-    const p = player.root.position,
-      q = g.route
-    if (hypot(p.x - q.x, p.z - q.z) <= q.radius) {
-      wave()
-      return
-    }
-    if (g.time >= q.next) {
-      q.next = g.time + 0.24
-      q.path = arena.path(p, V(q.x, q.y, q.z))
-      while (q.path.length > 1 && q.path[0].distanceTo(p) < 1.16) q.path.shift()
-    }
+    if (approach(g, arena, player.root.position)) wave(g.route.upper)
     return
   }
   if (foes.every((e) => e.life <= 0)) {
+    const more = g.raidWave < g.raidWaves
     if (!g.break) {
-      g.break = g.wave === g.waveCount ? 1.72 : g.raid ? 1.78 : 3.25
+      g.break = more ? 3.4 : g.wave === g.waveCount ? 1.72 : g.raid ? 1.78 : 3.25
       if (g.wave < g.waveCount) {
+        const section = g.raid && raid[g.wave - 1]
+        if (section?.opensPass) setRockslide(false)
         g.banner = 2.55
-        g.bannerText = 'WAVE CLEAR'
+        g.bannerText =
+          more || !section
+            ? 'WAVE CLEAR'
+            : section.opensPass
+              ? 'PASS OPEN'
+              : section.upper && !g.upperPass
+                ? 'LOWER BEND CLEAR'
+                : 'SECTION CLEAR'
         audio.play('ready')
       }
       for (let a of shots) discard(a.a)
@@ -1576,7 +1635,8 @@ function update(dt) {
     }
     g.break -= dt
     if (g.break <= 0) {
-      if (g.wave === g.waveCount) finish(true)
+      if (more) wave(false, g.raidWave + 1)
+      else if (g.wave === g.waveCount) finish(true)
       else if (g.raid) advanceRaid()
       else wave()
     }
@@ -1629,6 +1689,7 @@ function frame(ms) {
       if (g.map || g.route) survey(g, player, foes)
     }
   }
+  updateComms(g, mode, audio)
   requestAnimationFrame(frame)
 }
 function events() {
@@ -1675,6 +1736,7 @@ function events() {
     $('loading').hidden = false
     location.replace(url.href)
   }
+  $('editLevel').onclick = $('toEditor').onclick = () => changeMode('editor')
   $('explore').onclick = () => start(true, +area.value)
   $('deploy').onclick = () => start('raid')
   $('survive').onclick = () => start(false, +area.value)
@@ -1806,6 +1868,7 @@ async function init() {
   resize()
   await assets(true)
   ships = world(scene)
+  if (editing) return editor(scene, cam, renderer, ships)
   flashLight = new T.PointLight(0x57cfff, 0, 3)
   scene.add(flashLight)
   player = makeActor(true)
@@ -1813,7 +1876,11 @@ async function init() {
   shade(player)
   bladeTick = bladeCombat(scene, player, clearLine, damageEnemy, burst, audio)
   for (let i = 0; i < maxGround + maxDrones; i++) {
-    const e = i >= maxGround ? makeDrone() : makeActor(false, i === 3 || i === 6)
+    if (i < maxGround) {
+      addGroundActor(i === 3 || i === 6)
+      continue
+    }
+    const e = makeDrone()
     shade(e)
     e.light = glow(V(), 0xff3340, 0.1)
     scene.add(e.root)
@@ -1854,6 +1921,20 @@ async function init() {
   })
   events()
   menu()
+  if (new URLSearchParams(location.search).get('preview') === '1') {
+    const { start: at } = getView()
+    $('toEditor').hidden = false
+    if (at) {
+      const [x, z, yaw, y] = at
+      start(true)
+      player.root.position.copy(arena.project(V(x, Math.max(y, ground(x, z)), z)))
+      g.floor = player.root.position.y
+      g.yaw = yaw
+      g.pitch = -0.13
+      player.root.rotation.set(0, yaw + PI, 0)
+      camera()
+    }
+  }
   $('loading').hidden = true
   window.ok = true
   if (TEST)

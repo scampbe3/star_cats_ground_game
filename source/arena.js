@@ -1,5 +1,17 @@
 // Broken octagonal amphitheatre. The eight massive piers are shared by
 // adjacent arches, leaving opposing entrances open on the long axes.
+import {
+  registerProp,
+  markProp,
+  editing,
+  layout,
+  props,
+  shapeAt,
+  attachProp,
+  addFoundation,
+  rebase,
+  original,
+} from './placements.js'
 import * as T from 'three'
 import { atelier, ivy, mineral, randomStream, tau, v } from './masonry.js'
 import {
@@ -56,7 +68,12 @@ export const arenaBoxes = []
 function solid(x, z, w, d, h, base = 0, noClimb = true) {
   arenaBoxes.push({ x, z, w, d, h, base, noClimb })
 }
-for (const b of remnants) solid(b.x, b.z, b.w, b.d, b.h, 0, false)
+for (const [i, b] of remnants.entries()) {
+  solid(b.x, b.z, b.w, b.d, b.h, 0, false)
+  registerProp('arena-cover-' + i, 'Arena fragment ' + (i + 1), 'Cover', b.x, 0, b.z, [
+    arenaBoxes.at(-1),
+  ])
+}
 for (let k = 0; k < 8; k++) {
   const p = pier(k)
   solid(p.x, p.z, 2.26, 2.26, crown)
@@ -83,6 +100,26 @@ for (let k = 0; k < 8; k++) {
   }
 }
 
+registerProp('arena', 'Arena', 'Structures', 0, 0, 0, arenaBoxes.slice(remnants.length))
+for (let i = 0; i < remnants.length; i++) attachProp('arena', 'arena-cover-' + i)
+// A moved mosaic can overhang the old stone terrace. Short chord strips
+// support the circular floor while preserving the surrounding exits.
+addFoundation(
+  'arena',
+  Array.from({ length: 48 }, (_, i) => {
+    const z = (i + 0.5) * 0.5 - 12
+    return {
+      x: 0,
+      z,
+      w: 2 * Math.sqrt(144 - z * z),
+      d: 0.5,
+      h: 0.013,
+      base: -0.18,
+      bridge: true,
+      floorPanel: true,
+    }
+  }),
+)
 // Fired clay, charcoal tesserae and granular sand. A single material
 // on the whole circle keeps the many irregular courses inexpensive.
 function pavement(scene) {
@@ -195,8 +232,24 @@ function pavement(scene) {
     )
   }
   c.fillStyle = '#201d17'
-  for (const b of arenaBoxes)
-    if (b.base === 0) {
+  // Keep the fixed mosaic clear under movable cover in the editor.
+  // Bake contact shadows at their new positions when the level loads.
+  const shadows = arenaBoxes.slice(remnants.length)
+  if (!editing)
+    for (const [id, pose] of [
+      ...remnants.map((_, i) => ['arena-cover-' + i, layout.get('arena-cover-' + i)]),
+      ...Array.from(layout).filter(([id]) => id.startsWith('arena-cover-') && id.includes('~')),
+    ]) {
+      if (pose?.removed) continue
+      const p = props.get(id.split('~')[0]),
+        anchor = layout.get('arena')
+      const local = anchor
+        ? rebase(pose || original(p), anchor, original(props.get('arena')))
+        : pose
+      shadows.push(local ? shapeAt(p, p.boxes[0], local) : p.boxes[0])
+    }
+  for (const b of shadows)
+    if (Math.abs(b.base) < 0.08) {
       for (const radius of [8, 28]) {
         c.shadowColor = '#140f0c'
         c.shadowBlur = radius
@@ -226,11 +279,13 @@ function pavement(scene) {
   floor.position.y = 0.013
   floor.name = alloy ? 'Navigation deck' : 'Sand pit and mosaic'
   floor.receiveShadow = true
-  scene.add(floor)
+  if (props.get('arena').split) props.get('arena').model = floor
+  else scene.add(floor)
 }
 
 export function colosseum(scene, plants) {
   pavement(scene)
+  markProp('arena')
   const raw = atelier(scene, 2403, true)
   const { block, disk, shell, face, flush, color, finish, random: r } = raw
   // Broken bays and the upper gallery have lost more of their enamel.
@@ -742,7 +797,8 @@ export function colosseum(scene, plants) {
     ivy(raw, plants, at, width, len, 731 + k * 43 + floor(offset))
   }
   flush('Arena • climbing ivy')
-  for (const b of remnants) {
+  for (const [i, b] of remnants.entries()) {
+    markProp('arena-cover-' + i)
     const { x, z, h, w, d } = b
     finish(wallFinish(x, z))
     const n = Math.ceil(h / 0.57)
@@ -779,5 +835,6 @@ export function colosseum(scene, plants) {
       chips(p, 0.17 + r() * 0.087)
     }
   }
+  markProp()
   flush('Arena • wall remnants', true)
 }
