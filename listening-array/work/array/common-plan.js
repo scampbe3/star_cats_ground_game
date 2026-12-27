@@ -3,17 +3,17 @@
 export const homes=[
  [-419,-5,'S','ruin',511],
  [-435,21,'N','occupied',361],
- [-451,23,'N','empty',592],
+ [-451,23,'N','occupied',592],
  [-466,22,'N','ruin',657],
  [-480,20,'N','empty',357],
  [-498,23,'E','ruin',242],
- [-439,-19,'E','empty',917],
+ [-439,-19,'E','occupied',917],
  [-457,-24,'S','ruin',237],
- [-477,-1,'S','empty',887],
+ [-477,-1,'S','occupied',887],
  [-491,-4,'S','empty',564],
  [-506,0,'E','occupied',181],
  [-445,43,'N','ruin',212],
- [-473,42,'E','empty',18]
+ [-473,42,'E','occupied',18]
 ]
 const {sin,cos,abs,min,max,hypot}=Math
 function fade(span,t){
@@ -27,6 +27,17 @@ export function yard(x,z){
  const side=abs(z-10.35-.95*sin(x*.124))
  const rough=.19*sin(z*1.32+x*.54)+.17*cos(x*1.79+z*.55)
  let path=min(
+   // Aprons and turns to the water works, clinic, garage and rear market.
+   max(abs(x+418)-12,abs(z+21.25)-10.6),
+   max(abs(x+496)-11.2,abs(z+21.5)-10),
+   max(abs(x+510)-13,abs(z-42)-9.25),
+   max(abs(x+456)-10.9,abs(z+13.38)-3.7),
+   max(abs(x+411)-1.46,abs(z+2)-15),
+   max(abs(x+495.5)-1.37,abs(z+10.2)-4.2),
+   max(abs(x+502)-8.4,abs(z+9.6)-1.37),
+   max(abs(x+509)-1.59,abs(z-9.4)-21),
+   max(abs(x+518.4)-1.84,abs(z-30.8)-5.7),
+   max(abs(x+498)-20.85,abs(z-30.8)-1.59),
    max(abs(z-15.9)-.65,abs(x+419)-7.7),
    max(side-2.8,abs(x+462)-44),
    hypot((x+451)*.56,z-9)-6.7,

@@ -1,19 +1,20 @@
 import * as T from 'three'
-import {coastAir,weatherTexture,SEA} from './coast-air.js'
+import {coastAir,weatherTexture,rockGrain,SEA} from './coast-air.js'
 import {bluff} from './bluff.js'
-import {plainsCliffs} from './plains-cliff.js'
+import {hallRidge,weatherCrest} from './hall-ridge.js'
+import {drawBeds} from './sheer-beds.js'
 import {plainsLand} from './plains-land.js'
-import {passN,smooth} from './plains-plan.js'
+import {passN,smooth,south} from './plains-plan.js'
 import {hillside} from './coast-trail.js'
-import {x0,x1,z0,z1,gridX,gridY,ground,trailX,coastEdge,cliffX,pathClearance,bankZ} from './heights.js'
+import {x0,x1,z0,z1,gridX,gridY,ground,cove,channel,trailX,coastEdge,cliffX,pathClearance,bankZ} from './heights.js'
 const {sin,cos,PI,abs}=Math,tau=PI*2
 const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
 const at=(i,j)=>[gridX(i,j),gridY(i,j),j]
 
 // Vertices outside the walkable area have their own sun and occlusion
 // baked into them. This avoids paying for rock normals or shadow maps.
-function batch(scene,name,weather){
- const position=[],rgb=[],planes=name==='Cracked Cove'||name==='Water Gate bluffs'?[]:null
+function batch(scene,name,weather,project=name==='Cracked Cove'){
+ const position=[],rgb=[],planes=project?[]:null
  const cache=new Map()
  function point(p,c,k){
   if(!cache.has(c))cache.set(c,new T.Color(c))
@@ -48,7 +49,8 @@ function batch(scene,name,weather){
     stoneUV=vec2(position.x*.123+position.z*.155+position.y*.021,position.y*.034+position.x*.011);
     // Unwrap the two bends of the west bluff in opposite directions.
     // A single planar projection smears the striations on the approach.
-    if(position.x < -6. && position.z<23.){
+    // Keep the projecting end of the pass on this same UV mapping.
+    if(position.x < -6. && position.z<25.){
       float arc=position.z+min(0.,position.x+7.3)*clamp(-(position.z+34.)*.052,-1.,1.);
       stoneUV=vec2(.136*arc+.031*position.y,.117*position.y-.022*arc);
     }
@@ -60,20 +62,14 @@ function batch(scene,name,weather){
     }
    `)
    if(planes)shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','stoneUV=uv;\n#include <project_vertex>')
-   shader.fragmentShader='uniform sampler2D grain; varying vec2 stoneUV;\n'+
+   shader.fragmentShader=rockGrain+'uniform sampler2D grain; varying vec2 stoneUV;\n'+
     shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
-     vec3 g=texture2D(grain,stoneUV).rgb;
-     vec2 cut=texture2D(grain,stoneUV*vec2(.32,.61)+g.y*.023).rg;
-     float vein=g.r*.44+g.g*.21+cut.x*.35;
-     float rim=smoothstep(.552,.58,vein)-smoothstep(.58,.607,vein);
-     float value=.73+.47*g.b+.43*(cut.y-.5)+rim*.52;
-     value+=.34*smoothstep(.592,.66,vein)-.38*(1.-smoothstep(.31,.41,vein));
-     diffuseColor.rgb*=value;
+     diffuseColor.rgb*=rockGrain(grain,stoneUV);
     `)
   }
   const mesh=new T.Mesh(g,mat)
-  if(planes)mesh.castShadow=true
+  if(name==='Cracked Cove')mesh.castShadow=true
   mesh.name='Headlands • '+name;scene.add(mesh)
  }
  return {tri,face,finish}
@@ -81,7 +77,7 @@ function batch(scene,name,weather){
 
 function shoreMap(){
  const c=document.createElement('canvas')
- c.width=1280;c.height=1024
+ c.width=1536;c.height=south+720
  const ctx=c.getContext('2d')
  ctx.fillStyle='#000';ctx.fillRect(0,0,c.width,c.height)
  ctx.translate(768,599)
@@ -218,6 +214,8 @@ function cliffs(scene,r,trace,weather){
      tri(d,a,q,tint,k*1.08,k*.77,k)
    }
  }
+ const ridge=batch(scene,'Hall ridge',weather,true)
+ const rear=hallRidge(ridge.tri)
  // The left hillside merges into stepped, broken limestone bluffs.
  let last
  for(let z=z0;z<=z1;z++){
@@ -269,9 +267,10 @@ function cliffs(scene,r,trace,weather){
       row[i]=lerp(row[i],target,t*t*(3-2*t))
     }
   }
-  if(z===-96||z===-104){
-    const start=[-23.9,-16,z]
-    for(let i=0;i<6;i++)tri(start,row[i],row[i+1],i%2?0x766f63:0x978b78,.45,.84,1.05)
+  if(!open&&(z<=-104||z>=-96)){
+    const relief=weatherCrest(z)
+    for(let i=3;i<=5;i++)row[i][1]+=relief
+    rear(row)
   }
   if(z===z0){
     // Close the headland with raked, uneven buttresses instead of
@@ -317,18 +316,8 @@ function cliffs(scene,r,trace,weather){
       if(i===1&&r()<.34){r();r()}
       continue
     }
-    if(i===5){
-     const tint=sin(.83*z)+dx>.58?0x736f63:0x555956
-     const q=lerp(lerp(last[i],row[i],.34+dx*.22),lerp(last[6],row[6],.5),.36+.17*dy)
-     q[0]-=.81+.77*dy
-     if(abs(z+99.5)<10)q[0]=Math.max(-45.96+dx*.17,q[0])
-     tri(last[i],row[i],q,tint,1.19,1.17,tone)
-     tri(row[i],row[6],q,tint,1.17,.36,tone*.78)
-     tri(row[6],last[6],q,tint,.34,.38,.71)
-     tri(last[6],last[i],q,tint,.48,1.23,tone)
-    }else if(z<-150&&i===4&&abs(last[4][1]-row[4][1])>.77){
-     face(last[i],row[i],row[i+1],last[i+1],0x827e70,tone*.93,tone*.81)
-    }else if(sheer>.2&&i<3){
+    if(i>=4)continue
+    if(sheer>.2&&i<3){
      const strata=sin(z*.49)+.48*sin(z*1.65-i*.39)
      const rock=strata<-.91?0x647073:strata<.05?0x817c71:strata<.84?0x958877:0xaa9983
      const k=(tone*.58+.42)*(.87+.13*cos(z*1.4))
@@ -357,6 +346,7 @@ function cliffs(scene,r,trace,weather){
   }
   last=row
  }
+ ridge.finish()
  let key=374
  const twigs=()=>((key=Math.imul(key,1664525)+1013904223>>>0)/4294967296)
  for(const [x,y,z] of sprigs){
@@ -453,21 +443,24 @@ function outcrops(scene,r,trace,weather){
   [166,-138,53,56,30,37,true,3],[126,-114,37,39,23,31,true,3],[102,-89,25,26,21,31,true,2],
   [91,-74,19,19,27,19,true,1],[191,-83,54,43,21,23,true,2],
   [144,64,42,46,32,37,true,4],[130,35,28,20,17,22,true,3],[112,54,21,18,14,24,true,1],
-  [143,191,32,49,28,25,true,3],[61,378,35,22,15,23,true],
+  [143,191,32,49,28,25,true,3],4+23*9,
   4+30*9, // Retired grass island between the plains and stadium (-112,132).
-  [-127,-117,39,41,42,40,true,10],[-149,-151,29,28,33,30,true,7],[94,-213,30,30,36,23,true,4],
+  // Keep the West Cut waterfront clear, preserving the seeds downstream.
+  4+40*9+10*6,4+30*9+7*6,
+  [94,-213,30,30,36,23,true,4],
   [238,86,84,60,30,28,true],[184,285,59,82,26,28,true],[295,-365,32,41,29,26,true,4],
   [325,-402,43,53,45,25,true,5],
   4+16*8, // Original seed skip at the east lookout (260,-481).
   [318,-847,98,36,51,23,true,7],
   [312,-278,42,36,21,21,true,6],[472,-671,24,19,28,21],[90,-561,39,28,21,27,true,5],
   [68,-523,23,25,37,27,true,5],[31,-473,17,15,14,17,true,3],
-  [-180,262,41,66,42,37,true,6],[-133,197,20,21,16,29,true,2],[-97,370,68,39,27,34,true,2],
+  // The three old backdrop islands are now the open arena channel.
+  4+37*9+6*6,4+29*9+2*6,4+34*9+2*6,
   [44,109,8,7,6,13],[-38,109,6,7,5,15],[-52,117,11,8,7,11],[27,102,5,5,4,12],
   [-8,100,2,3,1.8,9],[11,114,3,2,2.3,11],[-18,121,7,5,3.4,15],[73,124,7,6,4,10],
   [-2,-459,16,14,14,24,true,3],[-73,-387,37,31,31,32,true,5],[-159,-343,35,30,28,28,true,3],
-  [-212,-160,42,35,29,33,true,4],[-252,-139,40,33,41,34,true,4],[-292,-336,38,35,36,29,true,5],
-  [-221,-301,13,12,16,22,true,3],[-283,-190,25,24,27,21,true,4],[-157,-300,11,13,14,23,true,2]
+  [-212,-160,42,35,29,33,true,4],[-252,-158,36,26,27,34,true,4],[-292,-336,38,35,36,29,true,5],
+  [-221,-301,13,12,16,22,true,3],[-283,-190,25,24,27,21,true,4],[-194,-315,11,13,14,23,true,2]
  ]){
    // Preserve the shapes of later stacks without drawing retired ones
    // or tracing foam around them.
@@ -532,13 +525,19 @@ export function coast(scene){
  const {trace,texture}=shoreMap()
  const join=hillside(scene,random,weather)
  plainsLand(scene,weather,trace,join)
- plainsCliffs(batch(scene,'Water Gate bluffs',weather),pine,trace)
  // Keep the established shoreline independent of trail artwork.
  seed=1019678853
  cliffs(scene,random,trace,weather)
+ const shoulder=batch(scene,'Promenade cliffs',weather,true)
+ cove.draw(shoulder.tri,trace)
+ shoulder.finish()
+ const rim=batch(scene,'Stadium cliffs',weather,true)
+ channel.draw(rim.tri,trace)
+ drawBeds(rim.tri,trace)
+ rim.finish()
  outcrops(scene,random,trace,weather)
  pebbles(scene,random,weather)
  const spray=bluff(scene,batch,weather,trace)
  const sky=coastAir(scene,weather,texture)
- return (t,cam,dusk)=>{sky(t,cam,dusk);spray(t,cam)}
+ return {rockMap:weather,weather:(t,cam,dusk)=>{sky(t,cam,dusk);spray(t,cam)}}
 }

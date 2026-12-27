@@ -31,28 +31,48 @@ function cliff(x,z){
 // Keep the tangential part of a stride when running into rock. A jump
 // can approach the face up to the real ballistic height of the boots.
 // Only a planted stride on walkable ground gets a step allowance.
-function alongFace(p,x,z,y,collide,falling){
+function alongFace(p,x,z,y,collide,falling,aboveSurface){
  const inward=((p.x-x)*normal.x+(p.z-z)*normal.z)/(normal.x**2+normal.z**2||1)
  if(inward<0){
    p.x-=inward*normal.x;p.z-=inward*normal.z
-   collide(p,radius,y,falling,false,x,z)
+   collide(p,radius,y,falling,false,x,z,aboveSurface)
    if(ground(p.x,p.z)<=y+.000001)return
  }
  p.x=x;p.z=z
 }
 
+// Joined walkable tiles share an edge. Only the tile directly under
+// the boots can supply the height, even when several touch the capsule.
+function joinedTop(p,approach=false){
+ let shoulder=false
+ for(const b of nearby(p)){
+   if(!b.continuousTop)continue
+   if(within(p,b))return b.incline(p.x,p.z)
+   // The capsule can overlap the roof while its centre is still on
+   // the adjoining hillside. Only join edges flush with the terrain,
+   // leaving the vertical faces over the mine entrances solid.
+   if(!approach||shoulder||p.y<b.base||!within(p,b,.47))continue
+   const x=clamp(p.x,b.x-b.w/2,b.x+b.w/2),z=clamp(p.z,b.z-b.d/2,b.z+b.d/2)
+   shoulder=abs(ground(x,z)-b.incline(x,z))<.001
+ }
+ return shoulder?ground(p.x,p.z):-Infinity
+}
+
 // A steep triangle has no foothold. Resolve the vertical penetration
 // downhill along the plane, preserving gravity until the boots reach
 // a tread or a bank. A rock or tree at the toe still blocks the slide.
-function slip(p,g,floor,prevY,collide){
+function slip(p,g,floor,prevY,collide,aboveSurface){
  g.grounded=false
  g.coyote=0
  if(p.y>=floor)return
  const x=p.x,z=p.z
  const push=(floor-p.y)*normal.y/(normal.x**2+normal.z**2)
  p.x+=normal.x*push;p.z+=normal.z*push
- collide(p,radius,prevY,true,false,x,z)
- const h=ground(p.x,p.z)
+ collide(p,radius,prevY,true,false,x,z,aboveSurface)
+ // A slide can cross from open hillside back onto a gallery roof.
+ // The terrain under that roof describes the tunnel, far below.
+ const roof=joinedTop(p)
+ const h=max(ground(p.x,p.z),roof<=prevY+.36?roof:-Infinity)
  // A valley seam can sit between two triangles. Let a boot cross the
  // bottom by a few millimetres onto stable ground rather than balancing
  // on the infinitely thin line between them.
@@ -232,6 +252,10 @@ export function travel(g,p,dir,velocity,dt,collide,forward,wantsClimb){
    g.speedY-=gravity*h
    const pace=g.stepHold>0?0:1
    const oldX=p.x,oldZ=p.z
+   // The cells of a joined rock roof have no internal side walls.
+   // Only a step starting above the surface can cross those seams.
+   const previousTop=joinedTop(p,true)
+   const aboveSurface=previousTop!==-Infinity&&prevY>=previousTop-.004
    p.addScaledVector(velocity,pace*h)
    if(g.leap&&g.stepOnto){
     const {b,axis,sign,face}=g.stepOnto
@@ -248,7 +272,17 @@ export function travel(g,p,dir,velocity,dt,collide,forward,wantsClimb){
    }
    g.stepHold=max(0,g.stepHold-h);g.catchTime=max(0,g.catchTime-h)
    if(g.speedY<0&&!g.grounded)brushTree(p,nextY)
-   collide(p,radius,max(prevY,nextY),g.speedY<0,g.grounded,oldX,oldZ)
+   // On a sprint jump an uphill flight can overtake the boots even
+   // before the apex. Catch a crossing from above before a tread can
+   // push the player sideways. Keep the underside and rails solid.
+   if(!g.grounded)for(const b of nearby(p)){
+     if(!b.step||!b.incline||b.bank||b.cameraPass||!within(p,b,.045))continue
+     const y=b.incline(p.x,p.z)
+     if(y<=max(prevY,nextY)||y>prevY+.11||prevY<b.incline(oldX,oldZ)-.004)continue
+     nextY=y
+     g.speedY=min(g.speedY,0)
+   }
+   collide(p,radius,max(prevY,nextY),g.speedY<0,g.grounded,oldX,oldZ,aboveSurface)
    // Test the full gradient, even when cutting across the slope at an
    // angle. Using just the rise along the movement vector allows climbing
    // a vertical face by moving almost parallel to it.
@@ -262,10 +296,19 @@ export function travel(g,p,dir,velocity,dt,collide,forward,wantsClimb){
      // possible even if the last few millimetres gain height.
      const uphill=cliff(p.x,p.z)&&normal.x*(p.x-oldX)+normal.z*(p.z-oldZ)<=0
      if(uphill||terrain>ceiling||!g.grounded)
-       alongFace(p,oldX,oldZ,limit,collide,g.speedY<0)
+       alongFace(p,oldX,oldZ,limit,collide,g.speedY<0,aboveSurface)
    }else if(!testSlope&&terrain>ceiling){
      if(ground(p.x,oldZ)>ceiling)p.x=oldX
      if(ground(p.x,p.z)>ceiling)p.z=oldZ
+   }
+   // A dash can meet the rock before the jump apex. Resolve against
+   // the actual triangle at the end of the substep, after wall sliding.
+   if(aboveSurface){
+     const y=joinedTop(p)
+     if(nextY<y){
+       nextY=y
+       g.speedY=min(0,g.speedY)
+     }
    }
    // A jump under an arcade must hit its underside rather than its roof.
    if(g.speedY>0)for(const b of nearby(p)){
@@ -305,9 +348,9 @@ export function travel(g,p,dir,velocity,dt,collide,forward,wantsClimb){
    if(g.speedY<=0)for(const b of nearby(p)){
     const reach=(b.step||b.bridge)&&g.grounded?.36:.004
     // A tree collider models a trunk, not a platform at canopy height.
-    if(b.tree||!within(p,b,.045))continue
+    if(b.tree||!within(p,b,b.continuousTop?0:.045))continue
     const y=surfaceY(b,p.x,p.z)
-    if(y<floor||prevY<y-reach||p.y>y+(g.grounded?.36:0))continue
+    if(y<floor||max(prevY,p.y)<y-reach||p.y>y+(g.grounded?.36:0))continue
     if(narrow(b)){
      const axis=b.w<b.d?'x':'z'
      if(abs(p[axis]-b[axis])>.33&&!g.grounded){
@@ -327,7 +370,7 @@ export function travel(g,p,dir,velocity,dt,collide,forward,wantsClimb){
    }
    if(g.speedY<=0&&p.y<=floor+reachDown){
      if(testSlope&&!top&&cliff(p.x,p.z)){
-       slip(p,g,floor,prevY,collide)
+       slip(p,g,floor,prevY,collide,aboveSurface)
        continue
      }
      if(!g.grounded){

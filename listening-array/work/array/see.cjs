@@ -38,7 +38,7 @@ const { chromium }=require('playwright-core'),path=require('node:path'),{pathToF
  await page.keyboard.press('p')
  await page.locator('#back').click();await page.locator('#cloudbank').click()
  await snap('cloudbank')
- for(const name of ['cable','tap','rain','lantern','lens','arena','cut','exchange','climb','home','bluff','cove','sunhouse','island','nursery','fork','bath','falls','vault','dam','trail','boulders','grotto','plains','fields','common']){
+ for(const name of ['cable','tap','rain','lantern','lens','arena','cut','exchange','climb','home','bluff','cove','sunhouse','island','nursery','fork','bath','falls','vault','dam','trail','boulders','grotto','plains','fields','common','pasture','badlands','garage']){
    await page.keyboard.press('p')
    await page.locator('#back').click()
    await page.locator('#'+name).click()

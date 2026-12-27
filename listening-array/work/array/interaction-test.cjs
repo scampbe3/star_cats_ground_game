@@ -127,13 +127,18 @@ function interactions(){
    walk(6,-242.1,8)
 
    // Cover each radial aisle at 60 Hz, plus a diagonal and both gallery
-   // stairs at the lower and upper rates. The north sector is the tunnel.
-   const stairs=hz===60?Array.from({length:15},(_,i)=>i+1):[1,4,12]
+   // stairs at the lower and upper rates. Both ends of the axis are tunnels.
+   const stairs=hz===60?Array.from({length:15},(_,i)=>i+1).filter(i=>i!==8):[1,4,12]
    for(const i of stairs){
      const a=i*PI/8,x=sin(a),z=-cos(a)
      place('Stadium stair '+i,60*x,2.6,224+60*z)
      walk(84*x,224+84*z,17.18)
      walk(60*x,224+60*z,2.6)
+   }
+   for(const side of [-1,1]){
+     place('Stadium tunnel '+side,0,2.6,224+60*side)
+     walk(0,224+84*side,2.6)
+     walk(0,224+60*side,2.6)
    }
    const radius=()=>hypot(p.x,p.z-224)
    const inward=()=>atan2(p.x,p.z-224)

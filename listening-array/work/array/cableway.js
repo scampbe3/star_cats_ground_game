@@ -29,7 +29,7 @@ export function cableway(solid,k,ivy,scene){
    for(const [dy,r,c] of [[1.06,.068,ochre],[.43,.042,oxide],[.06,.074,steel]])k.beam(pt(0,dy),pt(1,dy),r,c)
    for(let j=0;j<=count;j++)k.beam(pt(j/count,0),pt(j/count,1.05),.066,oxide)
  }
- function flight(x,w,z,y,N,dir,open=false){
+ function flight(x,w,z,y,N,dir,open=false,cheek=shade,finish='shell'){
    const guard=incline('z',z,z+dir*N*.5,y+1.23,y+N*.2+1.23)
    for(let i=0;i<N;i++){
      const a=z+i*.5*dir,b=a+.5*dir,h=y+i*.2+.2
@@ -44,7 +44,7 @@ export function cableway(solid,k,ivy,scene){
        k.face([[p,h-.045,a],[q,h-.045,a],[q,h,a],[p,h,a]],steel,'iron')
      }
      for(const l of [x-w-.21,x+w]){
-       volume(l,l+.21,open&&l<x?h-.91:4,h+.16,min(a,b),max(a,b),shade)
+       volume(l,l+.21,open&&l<x?h-.91:4,h+.16,min(a,b),max(a,b),cheek,finish)
        solid?.(l,l+.21,h+.16,h+1.23,min(a,b),max(a,b),guard)
      }
    }
@@ -76,8 +76,10 @@ export function cableway(solid,k,ivy,scene){
  flight(-18,4.25,-240,4,20,-1)
  // The north flight meets the bluff path at the exact datum of the
  // lower court. Its cheeks continue into the two short rail returns.
- flight(-20,2.3,-268,4,20,1)
- volume(-22.51,-17.49,-16,4,-268,-258,shade,'wall')
+ // Continue the same pale panels as the west quay below Cell Swap.
+ const quayTile=0xe5d6be
+ flight(-20,2.3,-268,4,20,1,false,quayTile,'floor')
+ volume(-22.51,-17.49,-16,4,-268,-258,quayTile,'floor')
  for(const x of [-22.405,-17.595]){
    rail(x,-258,x,-257.73,8)
    // Keep the fall barrier on the sea side of the walkable handrail.
@@ -188,8 +190,13 @@ export function cableway(solid,k,ivy,scene){
  // be seen from the island. Carry the bands over both exposed flanks.
  for(const x of [-22.51,-17.49]){
    for(const y of [1.54,3.39])slab(x-.07,x+.07,y,y+.28,-267.94,-257.98,y>3?red:steel,'wall')
-   for(const z of [-266.9,-262.8,-259])slab(x-.22,x+.22,-15.8,2.88,z-.45,z+.45,shade)
+   for(const z of [-266.9,-262.8,-259])slab(x-.22,x+.22,-15.8,2.88,z-.45,z+.45,bone)
  }
+ // Roots in the upper seams and a small patch below the salt-stained band.
+ ivy.push([-22.55,5.46,-264.35,1.64,4.73,'z',0,-1,{seed:26501}],
+   [-22.54,6.96,-260.3,1.08,3.36,'z',0,-1,{seed:26502}],
+   [-22.58,1.68,-261.41,1.03,2.53,'z',0,-1,{seed:26503}],
+   [-22.54,-3.27,-264.67,1.04,1.54,'z',0,-1,{seed:26504,creep:true}])
  for(const [l,r] of [[-44,-22.51],[-17.49,-3]]){
    slab(l,r,7.11,7.46,-258.09,-257.94,oxide,'wall')
    slab(l,r,3.68,4.16,-258.15,-257.91,steel,'wall')

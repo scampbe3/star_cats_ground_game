@@ -10,58 +10,51 @@ const quay=-236
 const lights=[]
 for(let j=0;j<12;j++)lights.push([X+4.46*cos(tau*j/12),4.58,Z+4.46*sin(tau*j/12)])
 
-// From the bluff the sea shows between the feet, through the gate.
-// Each course describes the edges of the same eight-sided form, so the
-// bevels and paint bands follow the changing slope without extra decals.
-function quaySupports({face,beam,slab}){
+// The quay carries the Water Gate's raked blades down to the same tide
+// line. Leave open channels between the six piers when seen from the bluff.
+function quaySupports({face,slab}){
  const center=(quay-192)/2
- function sections(rows,cap=false){
-   let top
-   for(const [y,x,z,w,d,b,color] of rows){
-     const ring=[[-w+b,-d],[w-b,-d],[w,-d+b],[w,d-b],
-       [w-b,d],[-w+b,d],[-w,d-b],[-w,-d+b]].map(([u,v])=>[X+x+u,y,center+z+v])
-     if(top)for(let i=0;i<8;i++){
-       const j=(i+1)%8
-       face([top[i],top[j],ring[j],ring[i]],color)
-     }
-     top=ring
+ let top
+ for(const [y,w,d,b,color] of [
+   [2.7,28.95,21.95,.66],
+   [2.03,28.52,21.52,1.18,concrete],
+   [1.56,28.42,21.42,1.22,coal],
+   [.67,27.62,20.62,1.51,ash]
+ ]){
+   const ring=[[-w+b,-d],[w-b,-d],[w,-d+b],[w,d-b],
+     [w-b,d],[-w+b,d],[-w,d-b],[-w,-d+b]].map(([u,v])=>[X+u,y,center+v])
+   if(top)for(let i=0;i<8;i++){
+     const j=(i+1)%8
+     face([top[i],top[j],ring[j],ring[i]],color)
    }
-   if(cap)face(top,coal,'wall')
+   top=ring
  }
- sections([
-   [2.7,0,0,28.95,21.95,.66],
-   [2.03,0,0,28.52,21.52,1.18,concrete],
-   [1.56,0,0,28.42,21.42,1.22,coal],
-   [.67,0,0,27.62,20.62,1.51,ash]
- ],true)
- // Six raked caissons. The long outer faces lean at the same pitch as
- // the gate blades and kick out again at their stained tidal footings.
+ face(top,coal,'wall')
+ // The narrow dark ribs stand just clear of the face, set back from the
+ // outboard cheek walls. Each casting widens toward the sea on both sides.
+ function blade(x,z,w,depth,rake,color,mat='wall'){
+   function rim(y){
+     const d=depth+(.75-y)*rake
+     return [[x-w,y,z-d],[x+w,y,z-d],[x+w,y,z+d],[x-w,y,z+d]]
+   }
+   const crown=rim(.75),tide=rim(-13.39+.07*sin(x+z)),foot=rim(-15.5)
+   for(let i=0;i<4;i++){
+     const j=(i+1)%4
+     face([crown[i],crown[j],tide[j],tide[i]],color,mat)
+     face([tide[i],tide[j],foot[j],foot[i]],0x5d6763,'wall')
+   }
+ }
  for(const side of [-1,1]){
    const z=center+side*12
-   slab(X-22,X+22,-.45,.78,z-.84,z+.84,steel,'wall')
+   slab(X-25.5,X+25.5,-.45,.78,z-6.3,z+6.3,0x8c8582,'wall')
    for(const end of [-1,0,1]){
-     const course=(y,x,w,d,b,c)=>[y,end*x,side*(x-6.55),w,d,b,c]
-     sections([
-       course(.74,20.82,6.53,6.09,2.74),
-       course(-2.4,20,4.96,4.84,2.12,concrete),
-       course(-4.1,19.66,4.72,4.6,2,0xf89735),
-       course(-4.52,19.576,4.66,4.54,1.97,concrete),
-       course(-5.06,19.468,4.584,4.464,1.93,0xf89735),
-       course(-11.4,18.2,3.68,3.56,1.47,0xbebcb6),
-       course(-12.2,18.2,4.04,3.92,1.58,steel),
-       course(-15.4,18.2,4.36,4.24,1.68,0x676d6d)
-     ])
-     if(!end)continue
-     const x=X+end*9.58
-     for(const a of [X+end*2.6,X+end*16.4]){
-       beam([a,-9,z],[x,.22,z],.81,steel,'wall')
-       beam([a,-4.9,z],[x,.16,z],.34,coal)
+     const x=X+end*19.5
+     blade(x,z,5,5.51,7/36,0x706d74)
+     for(const s of [-1,1]){
+       blade(x+s*2.06,z,.29,5.87,7/36,0x202631)
+       blade(x+s*5.24,z,.58,6.14,.31,0xb5b4b4,'shell')
      }
    }
- }
- for(const x of [X-19,X,X+19]){
-   slab(x-.91,x+.91,-.57,.79,center-12,center+12,steel,'wall')
-   for(const side of [-1,1])beam([x,-10,center+side*9],[x,.1,center],.93,steel,'wall')
  }
 }
 

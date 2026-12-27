@@ -1,10 +1,16 @@
+import {inQuay,quayEntry} from './quay-plan.js'
 import {MathUtils} from 'three'
+import {inBasin,craterFloor} from './wastes-land.js'
+import {north} from './plains-plan.js'
 import {ground as coastLand} from './heights.js'
 import {bluffReturn} from './bluff-plan.js'
 import {ladders as gateLadders} from './underpass.js'
+import {craneLadders} from './gate-crane.js'
 import {receiverLadder} from './receiver.js'
+import {fortLadders} from './badlands-sites.js'
+import {lookoutLadder} from './fort-tier.js'
 import {poseLadder} from './ladder-pose.js'
-const ladders=[...gateLadders,receiverLadder]
+const ladders=[...gateLadders,...craneLadders,receiverLadder,...fortLadders,lookoutLadder]
 const {abs,min,max,atan2,sin,cos,PI}=Math
 const {lerp,smoothstep,clamp,damp}=MathUtils
 const turn=(a,b,u)=>a+atan2(sin(b-a),cos(b-a))*u
@@ -15,11 +21,19 @@ const last=[-105.8,26.25,-259.77,-1.57,0]
 const port=[-97.8,26.7,-260.1,-.52,.31]
 export const home=[-96.66,38.53,-268.75,-.29,-.037]
 export function recover(g,p){
- if(p.x< -25&&p.z> -76&&p.z<93){
-   if(g.grounded&&p.y>0&&Math.abs(coastLand(p.x,p.z)-p.y)<.16){
+ if(inQuay(p.x,p.z)){
+   if(p.y> -12.8)return false
+   const [x,z,yaw,pitch,y]=quayEntry
+   p.set(x,y,z)
+   return reset(g,p,y,yaw,pitch)
+ }
+ // The widened fields share latitudes with the West Cut tunnel.
+ if(p.z>=332||p.z>=93&&p.x<0&&Math.hypot(p.x,p.z-224)>119||p.x< -25&&(p.z<93&&p.z> -76||p.x< -75&&p.z>north&&p.z<93||p.x< -110&&p.z>=93)){
+   const dry=inBasin(p.x,p.z)
+   if(g.grounded&&p.y>(dry?craterFloor-2:0)&&Math.abs(coastLand(p.x,p.z)-p.y)<.16){
      g.plainSafe=[p.x,p.y,p.z]
    }
-   if(p.y< -13){
+   if(p.y<(dry?craterFloor-12:-13)){
      const [x,y,z]=g.plainSafe||[-30,coastLand(-30,40),40]
      p.set(x,y,z)
      return reset(g,p,y,g.yaw,.08)

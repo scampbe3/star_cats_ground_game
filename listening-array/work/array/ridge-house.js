@@ -15,6 +15,78 @@ const bone=0xddd2b5,enamel=0xefdeb4,cream=0xffe8ae,umber=0x843e31,
 const roof=[[-6.7,3.21],[-5.56,3.29],[-4.33,3.73],[-1.42,6.21],[-.64,6.21],[3.99,3.92],[5.49,3.37],[6.72,3.24]]
 const crops=[[-4.5,7.28],[-1.45,7.28],[-4.5,8.85]]
 const trees=[[-9.38,6.22,6.13],[9.16,-3.64,7.2],[5.16,-9.06,4.34]]
+
+// The end plates have been spliced several times. Follow the changing
+// roof pitch so each zinc strap returns over the lip of its own panel.
+function roofRepairs(P,L){
+ for(const [i,x,w] of [[1,-6.42,.19],[3,-3.72,.21],[3,-1.74,.14],
+                        [5,.01,.16],[5,2.18,.68],[5,3.72,.17],[7,6.38,.2]]){
+   const [a,h]=roof[i-1],[b,H]=roof[i]
+   const y=u=>h+(H-h)*(u-a)/(b-a)
+   const l=x-w/2,r=x+w/2
+   for(const [lo,hi] of [[5.55,5.784],[-4.688,-4.47]]){
+     P([[l,y(l)-.218],[r,y(r)-.218],[r,y(r)+.245],[l,y(l)+.245]],
+        lo,hi,w>.4?0x887764:0x52605b,'iron')
+     const z=lo>0?hi:lo
+     for(const u of w>.4?[l+.064,r-.064]:[x]){
+       for(const v of [-.139,.149])L([u,y(u)+v,z-.019],[u,y(u)+v,z+.019],.035,iron)
+     }
+   }
+ }
+}
+
+// The repaired length of handrail has a bare wooden splint and two
+// mismatched diagonal pickets.
+function porchRepairs(B,L,F){
+ B(-4.21,-2.46,.83,.961,5.18,5.226,0x927052,'wall')
+ for(const x of [-4.08,-2.61]){
+   B(x-.052,x+.052,.812,.986,4.98,5.244,0x59645d)
+   L([x,.899,5.23],[x,.899,5.26],.029,iron)
+ }
+ for(const [a,b,c] of [[-4.09,-3.57,0x7f6450],[-2.66,-3.18,0x58716a]]){
+   L([a,.20,5.08],[b,.875,5.08],.069,c,4,'wall')
+ }
+ const wear=random(6904)
+ // The top coat is rubbed through where hands and boots pass the edge.
+ function scuff(x,y,z,w,color){
+   for(let i=0;i<9;i++){
+     const a=x+w*wear(-.5,.45),b=a+w*wear(.055,.31),h=wear(.005,.029)
+     F([[a,y-.28*h,z],[a+(b-a)*.3,y-h,z],[b,y-.56*h,z],
+        [b-.013,y,z],[a+.014,y,z]],color)
+   }
+ }
+ for(const [x,w] of [[-4.61,.36],[-1.6,.57],[-.44,.7],[4.34,.59]])scuff(x,.965,5.185,w,0xbc9268)
+ for(let j=0;j<2;j++){
+   for(const x of [1.24,2.45])scuff(x,-.2*(1+j),5.836+.47*j,.93,0xb99f79)
+ }
+ for(const x of [-5.03,.17,3.86,5.03]){
+   B(x-.14,x+.14,.061,.128,4.94,5.224,0x55534b)
+   for(const dx of [-.078,.078])L([x+dx,.25,5.205],[x+dx,.25,5.23],.026,iron)
+ }
+}
+
+// Small root mats in the low folds of the gutters. Use a separate seed
+// so the beds, trees and rock outcrops keep their original placement.
+function gutterGarden(leaves){
+ const rnd=random(63751)
+ function clump(x,y,z,width,drop,side){
+   const point=(u,h,d)=>side?at(x+side*d,y+h,z+u):at(x+u,y+h,z+d)
+   for(let i=0;i<width/.18;i++){
+     const u=rnd(-.5,.5)*width
+     const h=drop*(i?rnd(.2,.91):1),w=rnd(.12,.26),v=u+rnd(-.14,.14)
+     const d=rnd(.045,.15),p=point(u,-.012,-.056)
+     leaves.tuft(...p,.38,rnd(.098,.24),rnd(-2,2),8,rnd(.58,.91))
+     leaves.card(point(v-w,-h,d),point(v+w,-h,d+.044),
+       point(u+w,.04,.011),point(u-w,.04,.024),i%2?13:12,.006,rnd(.59,.86))
+   }
+ }
+ clump(-5.89,3.493,5.75,1.29,1.11,0)
+ clump(5.92,3.548,5.75,.67,.62,0)
+ clump(-6.71,3.403,4.74,1.54,.81,-1)
+ clump(-6.71,3.403,-1.65,2.17,1.25,-1)
+ clump(6.73,3.433,3.49,1.43,1.05,1)
+ clump(6.73,3.433,-3.76,.93,.56,1)
+}
 // The rear and eastern reveals are open all the way through. Share the
 // jambs, sill and high transom between the visible shell and collision.
 function lookoutWindows(B,hit){
@@ -135,11 +207,12 @@ export function ridgeHouse(solid,k,scene,geo){
      skin(.168,.226,z,z+.054,patina,'iron')
    }
    for(const z of [-4.65,5.6]){
-     skin(-.21,.225,z,z+.147,red,'wall')
-     skin(-.19,-.12,z-.015,z+.16,mustard,'iron')
+     skin(-.21,.225,z,z+.147,[0xae5437,0x9f4833,0xb35639][i%3],'wall')
+     skin(-.19,-.12,z-.015,z+.16,0xc88f47,'iron')
    }
    for(const z of [-3.94,-1.65,.16,1.74,3.93,5.18])skin(-.33,-.17,z,z+.126,umber,'iron')
  }
+ roofRepairs(P,L)
  B(-1.48,-.58,6.37,6.55,-4.7,5.78,teal,'wall')
  // The old fan motif in the glazed sunburst over the door.
  for(const [z,d] of [[3.84,1],[-3.8,-1],[3.42,-1],[-3.42,1]]){
@@ -198,9 +271,13 @@ export function ridgeHouse(solid,k,scene,geo){
  B(-5.38,5.39,3,3.24,4.98,5.23,teal,'wall')
  B(-5.35,5.35,3.22,3.3,5.08,5.28,red)
  for(const [l,r] of [[-5.1,.17],[3.86,5.12]]){
-   for(let x=l+.23;x<r-.1;x+=.37)B(x-.023,x+.023,.17,.91,5.04,5.12,teal)
+   for(let x=l+.23;x<r-.1;x+=.37){
+     if(x> -4.2&&x< -2.48)continue
+     B(x-.023,x+.023,.17,.91,5.04,5.12,teal)
+   }
    for(const h of [.16,.88])B(l,r,h,h+.085,5,5.18,h>.5?red:iron)
  }
+ porchRepairs(B,L,F)
  for(const x of [-4.43,-.29,4.47]){
    L([x,3.31,5.25],[x,2.59,5.29],.028,ink)
    L([x,2.18,5.29],[x,2.58,5.29],.135,glow,10,'lit')
@@ -376,6 +453,7 @@ export function ridgeHouse(solid,k,scene,geo){
  for(const a of [4,4.17])L([a,2,3.36],[a,3.59,3.36],.037,iron)
  // Cold frames and the kitchen garden, including enamel crop markers.
  const foliage=patch()
+ gutterGarden(foliage)
  for(const [x,z] of crops){
    B(x-1.38,x+1.38,-1.24,-.12,z-.52,z+.52,patina,'wall')
    B(x-1.31,x+1.31,-.12,-.09,z-.46,z+.46,0x493c34)

@@ -128,6 +128,49 @@ async function route(){
    qa.collide(test,.365,test.y,false)
    expect(abs(test.z+229.54)<.001,'invisible wall past the elbow')
    results.push({hz,frames,jumps,ladderTrips:7,checkpoint:true,returns:2})
+   function place(x,z,y){
+     p.set(x,y,z)
+     Object.assign(g,{grounded:true,floor:y,speedY:0,jumpQueue:0})
+     g.velocity.set(0,0,0)
+   }
+   // Walk back to the lower ladder too. The road guard below this landing
+   // must finish beneath the floor or it blocks the return approach.
+   place(-81,-217,4)
+   walk(-81,-213.71,4);mount(10.71)
+   walk(-81,-208.97,10.71);mount(16.68)
+   walk(-79.36,-206.95,16.68)
+   walk(-81,-207.15,16.68);mount(10.71,true)
+   walk(-81,-211.89,10.71);mount(4,true)
+   walk(-81,-217,4)
+   results.at(-1).craneLadders=4
+   // Walk through the full width under the gallery, including the
+   // former ladder position. Approach the ladder from the yard.
+   for(const x of [-44.4,-43.2,-35.6]){
+     place(...qa.onPlains(-1570,x),42)
+     walk(...qa.onPlains(-1578,x),42)
+   }
+   walk(...qa.onPlains(-1575.6,-33.44),42)
+   mount(48.57)
+   walk(...qa.onPlains(-1573.54,-44.8),48.57)
+   mount(54.52)
+   walk(...qa.onPlains(-1573.54,-49.6),54.52)
+   walk(...qa.onPlains(-1573.54,-46.58),54.52)
+   mount(48.57,true)
+   walk(...qa.onPlains(-1573.77,-33.44),48.57)
+   mount(42,true)
+   // Three ordinary jumps onto the cargo and a fourth onto the roof.
+   place(...qa.onPlains(-1606.75,-78.4),42)
+   for(const [x,y] of [[-75.9,42.94],[-73.87,43.88],[-71.91,44.82],[-69.8,45.64]])
+     jump(...qa.onPlains(-1606.75,x),y,false)
+   // From the lower yard, climb up to the searchlight and back down.
+   place(...qa.onPlains(-1610,8.15),24)
+   walk(...qa.onPlains(-1600.2,8.15),24)
+   mount(29.25)
+   walk(...qa.onPlains(-1593,8.15),29.25)
+   walk(...qa.onPlains(-1598.2,8.15),29.25)
+   mount(24,true)
+   walk(...qa.onPlains(-1610,8.15),24)
+   Object.assign(results.at(-1),{fortLadders:6,roofJumps:4})
  }
  return results
 }

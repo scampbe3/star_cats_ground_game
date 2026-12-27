@@ -24,15 +24,23 @@ kbd{color:#ffd082;letter-spacing:.05em;text-align:right;font-weight:bold}label{d
 @media(max-height:540px){#pause div{gap:.4em 1em;margin:1em 0}button{padding:.68em 1em}#pause footer{font-size:12px}}
 @media(max-height:570px),(max-width:860px){#intro{overflow-y:auto;justify-content:safe flex-end}#intro nav{gap:6px}#intro nav+nav{margin-top:6px}#intro button{font-size:11px;padding:.8em .86em}}
 #ladder{position:absolute;bottom:10%;left:50%;transform:translateX(-50%);background:#0c171ccd;padding:.6em 1em;border-bottom:2px solid #f5b668;color:#ffedc9;white-space:pre;font:600 clamp(11px,1.05vw,17px) "Segoe UI",sans-serif;pointer-events:none}
+#drive{position:absolute;right:3vw;bottom:4vh;min-width:10.2em;padding:.72em 1em .81em .95em;border-left:3px solid #ecab56;color:#fff5db;background:linear-gradient(110deg,#0a181eff,#0d2326d6);font:600 clamp(11px,1vw,16px) "Segoe UI",sans-serif;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
+#speed{display:inline-block;font:600 2.25em/1 Consolas,monospace;letter-spacing:-.06em;margin-right:.2em}
+#drive span{display:block;margin:.42em 0;color:#ffdb92;font-size:.93em;white-space:pre}
+#drive i{display:block;background:#435450;height:4px}#reserve{display:block;background:#75ded1;height:100%;transform-origin:left}
+@media(max-width:940px){#ladder{bottom:2%;max-width:68%;white-space:normal;text-align:center;left:39%}#drive{bottom:2%;right:1.4%;font-size:10px}}
 </style></head>
 <body>
 <canvas id="game"></canvas><canvas id="hud"></canvas>
 <output id="ladder" hidden></output>
+<div id="drive" hidden><strong id="speed">0</strong> km/h<span id="ignition">Shift  Boost</span><i><em id="reserve"></em></i></div>
 <section id="intro" hidden>
 <small><svg viewBox="0 0 50 24" fill="currentColor"><path d="M0 22 15 2h5L9 22zm12 0L26 2h5L21 22zm12 0L37 2h5L33 22zm12 0L47 2h3L45 22z"/></svg>Star Cats &nbsp; / &nbsp; Blackout District</small>
 <h1>The Listening Array</h1>
 <nav><button id="coast" class="primary">Explore the coast <b>→</b></button><button id="inside">Start in Harmonic Hall</button><button id="witness">Start in Witness Chamber</button><button id="cloudbank">Start at Cloudbank</button></nav>
-<nav><button id="cable">Cableway Court</button><button id="tap">The Last Tap</button><button id="rain">Rain Gate</button><button id="lantern">Lantern Court</button><button id="common">Long Common</button></nav>
+<nav><button id="cable">Cableway Court</button><button id="tap">The Last Tap</button><button id="rain">Rain Gate</button><button id="lantern">Lantern Court</button><button id="quay">Ruined Quay</button></nav>
+<nav><button id="common">Long Common</button><button id="garage">Field Garage</button><button id="pasture">Far Pasture</button><button id="badlands">Badlands</button></nav>
+<nav><button id="gullies">Split Wash · Bike</button><button id="mine">Ore Works</button><button id="bandits">Bandit Fort</button><button id="freight">Drawbridge · Bike</button><button id="homesteads">Lost Homesteads</button><button id="crater">Crater Rim</button></nav>
 <nav><button id="lens">Tide Lens</button><button id="plains">Rolling Plains</button><button id="fields">Outer Fields</button><button id="arena">Arena Stadium</button><button id="cut">Skimmer Cut</button><button id="exchange">Drowned Exchange</button></nav>
 <nav><button id="climb">Rain Gate climb</button><button id="home">Weather Room</button><button id="bluff">Bluff Path</button><button id="cove">Cracked Cove</button><button id="sunhouse">Solar Kitchen</button></nav>
 <nav><button id="island">Research Island</button><button id="nursery">Seed Bank</button><button id="fork">Resonator Hall</button><button id="bath">Thermal Baths</button><button id="falls">Spillway</button><button id="vault">Flooded Archive</button></nav>
@@ -48,7 +56,10 @@ kbd{color:#ffd082;letter-spacing:.05em;text-align:right;font-weight:bold}label{d
 <kbd>1 / 2</kbd>Swap weapons<kbd>L / R click</kbd>Primary / Secondary
 <kbd>Middle</kbd>Zoom / Block<kbd>H</kbd>Hide Rose
 <kbd>F3</kbd>Performance<kbd>P / Esc</kbd>Pause
-<kbd>E</kbd>Ladder / Cell swap<kbd>W / S</kbd>Climb up / down
+<kbd>E</kbd>Climb / Switch / Cell<kbd>W / S</kbd>Climb up / down
+<kbd>E</kbd>Uncover / Ride / Park<kbd>W / S</kbd>Throttle / Reverse
+<kbd>A / D</kbd>Steer hoverbike<kbd>Shift / Space</kbd>Boost / Brake
+<kbd>F</kbd>Draw / Sheath on bike<kbd>L click ×2</kbd>Forehand → backhand<kbd>R click</kbd>Backhand
 </div>
 <footer><label>Look speed <input type="range" id="sens" min=".2" max="1.5" step=".05" value=".6"></label><button id="sound">Audio on</button><button id="full">Full screen</button></footer>
 </section>

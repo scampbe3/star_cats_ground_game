@@ -64,7 +64,9 @@ export function commonHome(solid,k,ivy,x,z,face,condition,seed){
      F([panel(.46,-.22,.016),panel(3.46,-.22,.016),panel(3.46,-.46,.016),panel(.46,-.46,.016)],red,'wall')
    }
  }else{
-   chunk(-3.78,3.78,.16,2.94,-2.96,2.96,enamel)
+   // Occupied facades are drawn around the glazing in skin(). They
+   // retain the same closed building volume for movement and aim.
+   if(!lit||solid)chunk(-3.78,3.78,.16,2.94,-2.96,2.96,enamel)
    chunk(air-.7,air+.7,3.76,4.56,-.88,.3,coat)
    if(roof==='garden')chunk(rack-1.48,rack+1.48,3.77,4.07,1.6,2.53,enamel)
    if(roof==='solar'&&solid)solid(...bounds([rack-1.59,3.78,-.73],[rack+1.59,solarHeight(-.73),.91]),{
@@ -108,16 +110,41 @@ export function commonHome(solid,k,ivy,x,z,face,condition,seed){
  B(-4.69,-3.74,bayHeight-.1,bayHeight+.028,-1.49,1.57,stone,'wall')
  B(-4.7,-4.66,.36,bayHeight-.27,-1.12,1.08,ink)
  for(let h=.41;h<bayHeight-.26;h+=.135)B(-4.75,-4.69,h,h+.064,-1.08,1.04,enamel)
+ // Solid trim around an open rectangle. A dark plate behind the glass
+ // would compete with the lit face at field distances.
+ function frame(box,a,b,lo,hi){
+   return (l,r,y,h,...style)=>{
+     box(l,a,y,h,...style);box(b,r,y,h,...style)
+     box(a,b,y,lo,...style);box(a,b,hi,h,...style)
+   }
+ }
  // Build each facade in its own tangent plane. Shards remain in their
  // individual frames, over the nearly black shadow of an empty room.
  function skin(dx,dz,l,r,d,windows){
    const point=(a,y,t)=>[a*dz+(d+t)*dx,y,(d+t)*dz-a*dx]
    const panel=(pts,t,c,m)=>F(pts.map(([a,y])=>point(a,y,t)),c,m)
+   const rect=(a,b,y,h,t,c,m)=>panel([[a,y],[b,y],[b,h],[a,h]],t,c,m)
    const bar=(a,b,y,h,n,s,c,m)=>k.slab(...bounds(point(a,y,n),point(b,h,s)),c,m||'iron')
+   const cuts=[]
+   if(lit){
+     for(const [a,b] of windows)cuts.push([a,b,1.1,2.34])
+     if(dz===1)cuts.push([door-.39,door+.39,1.24,2.29])
+     cuts.sort(([a],[b])=>a-b)
+     let start=dx?-2.96:l
+     for(const [a,b,y,h] of cuts){
+       rect(start,a,.16,2.94,0,enamel,'wall')
+       rect(a,b,.16,y,0,enamel,'wall');rect(a,b,h,2.94,0,enamel,'wall')
+       start=b
+     }
+     rect(start,dx?2.96:r,.16,2.94,0,enamel,'wall')
+   }
    for(let u=l+.09;u<r-.06;u+=.205){
      const lo=!lit&&rnd()<.14?rnd(.3,1.6):.18
      const hi=!lit&&rnd()<.12?rnd(1.79,2.8):2.91
-     panel([[u,lo],[u+.037,lo],[u+.037,hi],[u,hi]],.017,k.mul(enamel,rnd(.29,.62)))
+     const color=k.mul(enamel,rnd(.29,.62)),cut=cuts.find(([a,b])=>u<b&&u+.037>a)
+     if(cut){
+       rect(u,u+.037,lo,cut[2],.017,color);rect(u,u+.037,cut[3],hi,.017,color)
+     }else rect(u,u+.037,lo,hi,.017,color)
      if(!lit&&rnd()<.23){
        const y=rnd(.26,2.48)
        panel([[u+.04,y],[u+.154,y+.13],[u+.17,y+.32],[u+.06,y+.25]],.022,
@@ -127,14 +154,20 @@ export function commonHome(solid,k,ivy,x,z,face,condition,seed){
    bar(l,r,.21,.39,-.01,.05,iron,'wall')
    for(const a of [l+.07,r-.07])bar(a-.06,a+.06,.2,2.92,-.016,.056,iron)
    for(const [a,b] of windows){
-     bar(a-.09,b+.09,1.02,2.42,.021,.105,ink)
+     if(lit)frame(bar,a,b,1.1,2.34)(a-.09,b+.09,1.02,2.42,0,.115,ink)
+     else bar(a-.09,b+.09,1.02,2.42,.021,.105,ink)
      bar(a-.16,b+.16,.94,1.05,-.026,.215,coat,'wall')
      const count=Math.ceil((b-a)/.64),w=(b-a)/count
      for(let i=0;i<count;i++){
        const p=a+i*w+.022,q=p+w-.046
        const color=lit?[0xffbd69,0xffda8a,0xf3a75c][i%3]:rnd()<.5?0x486162:0x3a4c57
-       if(lit||rnd()>.78){
-         panel([[p,1.1],[q,1.1],[q,2.34],[p,2.34]],.115,color,lit?'lit':'iron')
+       if(lit){
+         rect(i?p-.046:a,p,1.1,2.34,.115,ink)
+         rect(p,q,1.1,1.91,.115,color,'lit')
+         rect(p,q,1.96,2.34,.115,color,'lit')
+         if(i===count-1)rect(q,b,1.1,2.34,.115,ink)
+       }else if(rnd()>.78){
+         rect(p,q,1.1,2.34,.115,color)
        }else{
          panel([[p+.28*w,2.18],[q,rnd(1.77,2.29)],[q,2.34],[p,2.34],[p,rnd(1.44,2.04)]],.116,color)
          panel([[p+.36*w,1.17],[p,rnd(1.3,1.6)],[p,1.1],[q,1.1],[q,rnd(1.17,1.43)]],.12,color)
@@ -177,15 +210,20 @@ export function commonHome(solid,k,ivy,x,z,face,condition,seed){
    return
  }
  // Recessed two-tone vestibule, vent, and an enamel wall lamp.
- B(door-.91,door+.91,.16,2.83,2.947,3.086,coat,'wall')
- B(door-.74,door+.74,.16,2.63,3.084,3.12,ink)
- B(door-.63,door+.63,.16,2.57,3.121,3.151,k.mul(enamel,lit?1.15:.68),'wall')
- B(door-.44,door+.44,1.19,2.34,3.15,3.18,ink)
- B(door-.39,door+.39,1.24,2.29,3.18,3.2,lit?0xffce7a:0x324449,lit?'lit':'iron')
+ const vestibule=lit?frame(B,door-.39,door+.39,1.24,2.29):B
+ vestibule(door-.91,door+.91,.16,2.83,2.947,3.086,coat,'wall')
+ vestibule(door-.74,door+.74,.16,2.63,3.084,3.12,ink)
+ vestibule(door-.63,door+.63,.16,2.57,3.121,3.151,k.mul(enamel,lit?1.15:.68),'wall')
+ vestibule(door-.44,door+.44,1.19,2.34,3.15,3.18,ink)
+ if(lit){
+   for(const [y,h] of [[1.24,1.56],[1.6,1.98],[2.02,2.29]])
+     F([[door-.39,y,3.18],[door+.39,y,3.18],[door+.39,h,3.18],[door-.39,h,3.18]],0xffce7a,'lit')
+ }else B(door-.39,door+.39,1.24,2.29,3.18,3.2,0x324449)
  for(const y of [1.56,1.98])B(door-.44,door+.44,y,y+.04,3.18,3.21,iron)
  B(door-.58,door-.48,.91,1.22,3.15,3.25,lit?brass:stone)
  const a=door-hand*1.23
- B(a-.148,a+.148,1.67,2.16,2.96,3.18,iron)
+ const lamp=lit?frame(B,a-.111,a+.111,1.73,2.09):B
+ lamp(a-.148,a+.148,1.67,2.16,2.96,3.18,iron)
  B(a-.111,a+.111,1.73,2.09,3.17,3.22,lit?0xffde91:0x807968,lit?'lit':'iron')
  B(a-.187,a+.187,2.09,2.16,3,3.25,lit?brass:bronze)
  const v=hand*2.92

@@ -1,4 +1,6 @@
+import {cutGatePier,gatePierBody} from './quay-link.js'
 import {underpass} from './underpass.js'
+import {gateCrane} from './gate-crane.js'
 import {weatherRoom} from './weather-room.js'
 import {maple} from './maple.js'
 import * as T from 'three'
@@ -75,8 +77,13 @@ const pierU=(hand,t)=>hand===1?t:56-t
 function pier(k,hand){
  const {slab,prism,beam,line,rail}=k
  const u=t=>pierU(hand,t)
- const bar=(a,b,...rest)=>slab(u(a),u(b),...rest)
- const skin=(q,...rest)=>prism(q.map(([v,y])=>[u(v),y]),...rest)
+ const plain=(q,...rest)=>prism(q.map(([v,y])=>[u(v),y]),...rest)
+ const skin=hand===1?plain:(q,x,X,...finish)=>cutGatePier(q,x,X,plain,...finish)
+ const bar=(a,b,y,Y,x,X,...finish)=>{
+   if(hand===1||Y<=9.2||y>=16.4||a>=10.12||b<=-.16)
+     slab(u(a),u(b),y,Y,x,X,...finish)
+   else skin([[a,y],[b,y],[b,Y],[a,Y]],x,X,...finish)
+ }
  // The blade, cheek, and central shaft have different depths. Look past the
  // first edge to see the structural webs and sky through the broken crown.
  skin([[-20,-16],[-5,-16],[-5,41],[-11,38],[-13,20]],-127,-102,0x706d74,'wall')
@@ -261,46 +268,6 @@ function lock(k){
  }
  for(let i=0;i<5;i++){
    sag([40.5+i*.66,37.87,-101.51],[49+i,37.86,-93-i*.66],3.8+i*.75,.11+i*.015)
- }
-}
-
-function crane(k){
- const {slab,beam,line,sag,rail}=k
- // Maintenance platform and a rusted swivel boom beyond the service pipe.
- for(const x of [-86,-79])for(const u of [-18,-11]){
-   slab(u-.59,u+.59,-15,16,x-.58,x+.59,ash,'wall')
-   beam([u,8,x],[u,16,x===-86?-79:-86],.24,steel)
- }
- slab(-19,-10,15.66,16.68,-87,-78,steel)
- slab(-18,-11,16.68,17,-86.55,-79.12,orange)
- beam([-14,17,-82],[-14,18.37,-82],2.53,steel,'iron',12)
- slab(-17.6,-11,18.3,19.3,-85.77,-79.41,orange)
- slab(-16.88,-13.79,19.3,22.7,-85.5,-79.63,rust)
- slab(-13.79,-11,19.3,20.51,-85.5,-79.63,orange)
- slab(-13.79,-11,20.51,22.79,-85.5,-79.63,0x274456,'iron')
- slab(-13.8,-10.85,22.79,23.06,-85.71,-79.5,ash)
- for(const u of [-13.7,-12.47,-11.13])slab(u,u+.18,20.41,22.81,-85.56,-79.53,steel)
- for(const x of [-83.36,-81.06]){
-   const base=i=>[-13+2.1*i,20.2+i*.95,x],top=i=>[-13+2.1*i,22.97+i*.68,x]
-   for(let i=0;i<8;i++){
-     beam(base(i),top(i),.105,steel)
-     beam(top(i),base(i+1),.109,rust)
-     beam(top(i),top(i+1),.157,steel)
-     beam(base(i),base(i+1),.204,orange)
-     if(x<-82)beam(base(i),[...base(i).slice(0,2),-81.06],.101,orange)
-   }
-   beam(top(8),[4.74,26.74,x],.17,orange)
-   beam([-15.66,23,-82],[...top(8).slice(0,2),x],.061,ink)
-   beam([4.74,26.74,x],[4.74,19.66,-82.22],.067,ink)
- }
- line([[4.74,19.72,-82.22],[4.74,18.42,-82.22],[5.13,18.21,-82.22],[5.54,18.53,-82.22],[5.54,18.91,-82.22]],.163,steel)
- slab(4.4,5.09,19.01,19.78,-82.54,-81.9,orange)
- slab(-17,-5.4,9.92,10.71,-92,-78,steel)
- rail([-5.4,10.71,-92],[-5.4,10.71,-78],.082,gold,'iron')
- rail([-5.4,10.71,-78],[-17,10.71,-78],.082,gold,'iron')
- for(const x of [-91,-79]){
-   slab(-6.6,-5.91,-14.5,10,x-.4,x+.4,ash)
-   beam([-5.99,10,x],[-10,6.84,x],.32,coal)
  }
 }
 
@@ -685,6 +652,7 @@ function spray(scene){
 export function rainGate(solid,kit,ivy,scene){
  if(solid){
    underpass(solid)
+   gateCrane(solid)
    weatherRoom(solid)
    pumpRiser(solid)
    for(const hand of [1,-1])galleries(hand,solid)
@@ -693,7 +661,13 @@ export function rainGate(solid,kit,ivy,scene){
      const z=-218+s*5.74
      for(const [a,b] of [[-132,-127],[-101,s<0?-55.6:-44]]){
        solid(a,b,4,5.53,z-.24,z+.24,{cameraPass:true})
-       solid(a,b,5.53,13,z-.17,z+.17,{safety:true})
+       // Stop the road's fall guard at the underside of the crane landing.
+       const guard=(l,r,h)=>solid(l,r,5.53,h,z-.17,z+.17,{safety:true})
+       if(s>0&&a===-101){
+         guard(a,-92,13)
+         guard(-92,-78,9.92)
+         guard(-78,b,13)
+       }else guard(a,b,13)
      }
      const side=(a,b,Y,y,x,X)=>solid(x,X,Y,y,-218+min(a*s,b*s),-218+max(a*s,b*s))
      side(5,s<0?11:14,-15,42,-127,-102)
@@ -706,7 +680,7 @@ export function rainGate(solid,kit,ivy,scene){
    }
    solid(-128,-100.36,11.35,42,-223,-213)
    solid(-121,-101,32.4,42.56,-264,-229)
-   solid(-127,-101,-15,44,-287,-263)
+   gatePierBody(solid)
    solid(-128.37,-127,-14,45,-229,-224.41)
    // The exposed steel ribs behind the near balcony meet the concrete jamb.
    solid(-102,-100.52,-12,45,-228,-225.2)
@@ -714,7 +688,6 @@ export function rainGate(solid,kit,ivy,scene){
      solid(x-.3,x+1.37,-14,49,-229.38,-228)
      solid(x-.3,x+1.37,-14,49,-264,-262.62)
    }
-   solid(-101,-100.3,-15,45,-276.87,-263)
    solid(-107,-88,37.62,38.53,-278,-262,{step:true})
    return
  }
@@ -734,7 +707,7 @@ export function rainGate(solid,kit,ivy,scene){
    [-111,9.29,-201.61,3.46,3.2,'x',0,1],[-103,38.54,-261.99,2.74,4.35,'x',0,1])
  kit.group('rainRoad')
  road(k,kit,ivy)
- crane(k)
+ gateCrane(null,kit,ivy)
  underpass(null,kit)
  const home=weatherRoom(null,kit,ivy,scene),mist=spray(scene)
  return (t,cam)=>{mist(t,cam);home?.(t,cam)}

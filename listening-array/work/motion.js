@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {bladePose} from './blade.js'
+import {exchange,katanaWrist} from './weapon-exchange.js'
 import {dropArm,throwArm,tumble} from './actions.js'
 import {rocketPose,aimRocket} from './wrist.js'
 import {vexAction,vexMotion} from './vex-motion.js'
@@ -128,6 +129,10 @@ export function motion(model,cat,gun,back=null,offhand=null){
    move*=gait;drive*=gait;sprint*=gait;turn*=gait;bank*=gait
    pitch*=1-.82*action.weight
  }
+ let held=gun.userData.primary
+ const swap=cat&&!climb&&draw>0&&draw<1?draw:0
+ if(cat)gun.userData.edgeLength=1
+ if(swap)draw=soft(0,1,swap)
  const blade=cat&&draw>0?bladePose(slash,sprint,dash,air,sin(phase*TAU)*move,relax,block,blockHit,move):null
  const breaker=blade&&slash?.kind==='heavy',beat=breaker?slash.u:0
  const plant=breaker?soft(0,.16,beat)*(1-soft(.71,.96,beat))*(1-(slash.fade||0)):0
@@ -225,14 +230,20 @@ export function motion(model,cat,gun,back=null,offhand=null){
  put('neck',euler(-.026-.38*push-.16*pitch-.033*dip,.157-.052*bound-.039*brace-.225*wind+.195*strike-chestTwist*.44-.29*twist,.28*bankAngle))
  put('head',euler(-.38*pitch-.056-.22*push-.067*bound-.061*race-.085*low+.16*load+.015*drift-.032*pace*sin(2*a-1.7)+.15*setDown,
     .125-.03*bound-.025*brace-.142*wind+.157*strike+.104*burst+.031*drift-chestTwist*.42+.032*turn-.33*twist,.028+.22*bankAngle-.038*pace*sin(a-.83)))
+ // Side steps and backpedalling keep the torso upright. Release the
+ // hair tuck only as the stride turns forward and Rose leans into it.
+ const walking=soft(0,1,move)
+ const crossStep=walking*(1-soft(.05,.9,front))
+ const upright=cat?(1-walking+crossStep)*(1-low)*(1-air)*(1-dash)*(1-draw):0
  if(cat){
+   const tuck=.34*upright
    // Progressively later pitch and roll down the hair and tail chains.
-   put('mane',euler(-.078-.125*move-.072*race-.165*low-.21*burst-.035*osc(4)+.54*pitch+.046*pace*sin(2*a-1.98)-.09*drive,
+   put('mane',euler(-.078-tuck-.125*move-.072*race-.165*low-.21*burst-.035*osc(4)+.54*pitch+.046*pace*sin(2*a-1.98)-.09*drive,
      -.062*sin(a-.32)*pace-.083*turn-.23*lift,.042*drift+.067*pace*cos(a-1.44)))
    put('locks',euler(-.082+.16*pitch-.13*move-.072*race-.095*low-.061*osc(5)+.067*pace*sin(2*a-2.66)-.15*drive+.16*land,
      .054*drift-.12*turn,.11*lean+.105*pace*cos(a-2.24)+.09*bank))
    put('tail0',euler(.013+.075*drift+.14*move+.09*pace*sin(2*a-1.16)+.14*air+.223*low+.136*race-.293*burst,
-     .51+.28*osc(2.15)+lean*.32-.22*turn-.6*hipTwist+.137*pace*sin(a-.33)-.83*lift,.076*pace*sin(a-.1)))
+     .51+.32*move+.28*osc(2.15)+lean*.32-.22*turn-.6*hipTwist+.137*pace*sin(a-.33)-.83*lift,.076*pace*sin(a-.1)))
    put('tail1',euler( .12+.22*move-.21*bound+.168*low-.052*race+.08*osc(2.35,-.6)+.116*pace*sin(2*a-1.98)-.15*land,
      .11+.235*bound+.19*osc(2.15,-.8)+.18*pace*sin(a-1.03)-.14*turn,-.04+.08*osc(4)))
    put('tail2',euler(-.13-.26*move+.39*bound+.17*osc(2.5,-1.3)+.135*pace*sin(2*a-2.71),
@@ -399,46 +410,50 @@ export function motion(model,cat,gun,back=null,offhand=null){
    put('grip'+j,euler(0,0,-s*.99*close))
    put('tip'+j,euler(0,0,-s*1.16*close))
  }
- if(blade){
+ let rightPole,leftPole,seat
+ if(blade&&(!swap||swap>=.5)){
    const {x,y,z,a,b,turn,roll,strength,kind,race,trail,idle}=blade
-   const rot=euler(PI/2-b,a,roll)
+   const freeGrip=1-strength
+   const lowGuard=(1-trail)*freeGrip
+   const rot=euler(PI/2-b-.16*low*lowGuard,a,roll)
    if(block){
      // Turn the edge out so the braced wrist stays in line with the
      // forearm. From sprint, lift the blade tip up and around the hip.
      rot.multiply(euler(0,-1.51*strength,0))
      if(block<.12)rot.slerp(euler(.16,-.78,.12),4*strength*(1-strength)*race)
    }
-   rot.multiply(euler(0,1.19*(1-trail)*(1-strength),0))
+   rot.multiply(euler(0,-.41*lowGuard,0))
    // Small breathing motion in the low guard. The point stays below the fist.
    if(poise)rot.premultiply(euler(0,.014*drift*poise,.018*drift*poise))
    const grip=P.chest.clone().add(V(x,y,z))
-   const right=V(-.052,-.022,-.069).applyQuaternion(rot)
+   // Turn the knuckles over the wrap as the arm swings out behind the
+   // hip. The blade keeps its own heading through both gaits.
+   const groundMove=soft(0,1,move)*(1-air)*(1-dash)
+   const sweep=(.65+.25*race)*trail+(.17+.1*race)*groundMove
+   seat=euler((-.66-.12*low*trail-.26*groundMove)*freeGrip,
+     (.07-.16*trail+(.03+.24*race)*groundMove)*freeGrip,(-.18-sweep)*freeGrip)
+   const fist=rot.clone().multiply(seat)
+   const right=katanaWrist(fist,rot,freeGrip)
    put('armR')
-   // Shoulder-relative targets keep a bend in the elbow through chest
-   // rotation. The elbow trails the wrist during the sprint.
-   const carry=V(-.164,-.252-.041*idle,.226-.025*idle)
-     .lerp(V(-.166,-.351+.021*swing,.026+.07*swing)
-       .lerp(V(-.126,-.366+.014*swing,-.079+.052*swing),race),trail)
-   const reach=carry.lerp(grip.add(right).sub(P.armR),strength)
-     .clampLength(.155,R.forearmR.length()+R.handR.length()-.006)
-   const elbow=V(-1.15,-.78,-.395).lerp(V(-.57,-.22,-1.18),trail)
+   // A stride swings the whole arm from the shoulder. Keep the wrist
+   // just short of full extension so the elbow never locks or flips.
+   const span=R.forearmR.length()+R.handR.length()
+   const slack=mix(.0016,.00012,groundMove)
+   const carry=V(-.226-.023*low,-.32-.014*idle+.035*low,.019-.02*idle)
+     .lerp(V(-.186-.085*low,-.36+.009*swing+.055*low,-.048+.04*swing)
+       .lerp(V(-.166,-.36+.008*swing,-.095+.036*swing),race),trail)
+   carry.x-=(.04-.03*low)*groundMove
+   carry.z-=.05*groundMove
+   const reach=carry.setLength(span-slack).lerp(grip.add(right).sub(P.armR),strength)
+     .clampLength(.155,span-mix(slack,.006,strength))
+   const elbow=V(-1.1,-.11,.93)
      .lerp(block?V(.16,-.91,-.34):V(-.84,-.9,-.31+turn*.23),strength)
-   const wrist=rot.clone().multiply(euler(0,.32*trail*(1-strength),0)).multiply(handR)
-   // Blend both live hand targets before bending the elbows. Use the
-   // current step throughout, including a reversal halfway through a draw.
-   if(draw<1){
-     const w=1-draw,arc=4*draw*w
-     reach.lerp(P.handR.clone().sub(P.armR),w)
-     reach.x-=.061*arc;reach.y-=.048*arc
-     elbow.lerp(riflePole(-1),w)
-     // Pass through a common wrist angle. A direct shortest arc can flip
-     // as the aiming pitch and the trailing blade cross 180 degrees.
-     const pivot=euler(.85,-.45,0),palmAngle=pivot.clone().multiply(handR)
-     const through=(from,via,to)=>from.slerp(via,w).slerp(via.slerp(to,w),w)
-     through(rot,pivot,gun.quaternion)
-     right.set(-.052,-.022,-.069).applyQuaternion(rot)
-     through(wrist,palmAngle,D.handR)
-   }
+   // Take the elbow around the ribs on the way into and out of guard.
+   const open=strength*freeGrip
+   elbow.x-=2*open
+   elbow.z-=2.6*open
+   const wrist=fist.multiply(handR)
+   if(swap)rightPole=elbow.clone()
    ik('armR','forearmR','handR',P.armR.clone().add(reach),elbow,wrist,true,-1)
    gun.position.copy(P.handR).sub(right)
    gun.quaternion.copy(rot)
@@ -451,6 +466,16 @@ export function motion(model,cat,gun,back=null,offhand=null){
    free.lerp(V(.051,-.179,-.068).applyQuaternion(rot).add(gun.position),both)
    const balance=euler(-.14+.31*swing,-.42-.31*turn,.47).multiply(handL)
      .slerp(euler(-.53,-.42,.16).multiply(handL),lead).slerp(rot.clone().multiply(handL),both)
+   // Swing the free arm from the shoulder. A chest-relative target
+   // used to fold the wrist as the shoulder overtook the hand.
+   const looseArm=groundMove*freeGrip
+   if(looseArm){
+     const length=R.forearmL.length()+R.handL.length()-.012-.008*swing
+     const clearance=.1*low+.055*max(lateral,Math.abs(yawStep))
+     const arc=V(.145+clearance,-.34+.04*swing,.116+.16*swing).setLength(length)
+     free.lerp(arc.add(P.armL),looseArm)
+     balance.slerp(euler(-.56-.5*swing,0,-1.36+2*clearance).multiply(euler(.3,0,0)),looseArm)
+   }
    if(block){
      // Brace the sword arm from below without reaching across the edge.
      const brace=soft(0,.21,block)*(1-soft(.5,.89,block))
@@ -459,15 +484,12 @@ export function motion(model,cat,gun,back=null,offhand=null){
      balance.slerp(euler(-.25,-1.28,.58).multiply(handL),brace)
    }
    const pole=V(.92,-.87,-.49)
-   if(draw<1){
-     free.lerp(P.handL,1-draw)
-     balance.slerp(D.handL,1-draw)
-     pole.lerp(riflePole(1),1-draw)
-   }
+   if(swap)leftPole=pole.clone()
    ik('armL','forearmL','handL',free,pole,balance,true,1)
    put('gripL',euler(0,0,mix(-.99*.78,-.77+.53*lead,draw)))
    put('tipL',euler(0,0,mix(-1.16*.78,-.9+.59*lead,draw)))
  }
+ if(swap)held=exchange({P,D,ik,put,gun,back,handR,handL,seat},swap,rightPole||riflePole(-1),leftPole||riflePole(1))
  gun.visible=!blade||!(climb||roll>0&&roll<1)
  if(palm)dropArm({put,ik,P,D,B},drop,palm)
  if(launch)aimRocket({model,put,P,R,D,B},launch,pitch,rocketTarget)
@@ -493,26 +515,34 @@ export function motion(model,cat,gun,back=null,offhand=null){
    gun.position.sub(pivot).applyQuaternion(q).add(pivot)
    gun.quaternion.premultiply(q)
  }
- if(back){back.position.set(0,0,0);back.quaternion.identity()}
+ if(back){
+   // Leave room for the moving curls and settle back onto the rack
+   // before the hand reaches either grip.
+   back.position.set(0,0,-(.02+.012*crossStep)*upright*(1-soft(0,.16,draw)))
+   back.quaternion.identity()
+ }
  if(roll>0&&roll<1){
    forwardRig=1;hingeLift=0;tumble({B,P,D,put,ik,gun,cat},roll)
-   // Let the dock hinge flat as the back takes the weight of the roll.
-   // The twin barrels need a little more room than the slim scabbard.
-   if(back&&roll>.394&&roll<.786){
+   // Flatten the stowed weapon along its own diagonal on contact.
+   if(back&&roll>.31&&roll<.786){
      const normal=V(0,1,0).applyQuaternion(B.chest.getWorldQuaternion(Q()).invert())
-     const axis=V(.68,.7332,0).normalize(),flat=axis.clone().projectOnPlane(normal).normalize()
-     const pivot=V(-.052,-.091,-.3)
-     const weight=soft(.394,.49,roll)*(1-soft(.603,.786,roll))
-     const contact=blade?soft(.426,.524,roll)*(1-soft(.588,.671,roll)):soft(.468,.569,roll)*(1-soft(.593,.677,roll))
+     const spare=back.getObjectByName('Back weapon')
+     const axis=V(0,1,0).applyQuaternion(spare.quaternion)
+     const flat=axis.clone().projectOnPlane(normal).normalize()
+     const pivot=spare.position.clone().addScaledVector(axis,.43)
+     // The right shoulder rolls under first. Tilt the hilt clear early
+     // and keep the longer tip parallel to the ground through recovery.
+     const weight=soft(.31,.438,roll)*(1-soft(.66,.786,roll))
+     const contact=soft(.454,.565,roll)*(1-soft(.624,.71,roll))
      back.quaternion.slerp(Q().setFromUnitVectors(axis,flat),weight)
      back.position.copy(pivot).sub(pivot.applyQuaternion(back.quaternion))
-     back.position.z+=.083*contact
-     const lift=(blade?.163:.138)*contact
+     const lift=(held===1?.209:.138)*contact
      B.hips.position.y+=lift
      gun.position.y+=lift
    }
  }
  if(climb)climb.apply({B,P,R,D,ik,put,gun,cat,scale:model.parent.parent.scale.y})
+ return held
  }
 }
 const soft=(l,h,x)=>{let t=Math.max(0,Math.min(1,(x-l)/(h-l)));return t*t*(3-2*t)}

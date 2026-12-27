@@ -26,7 +26,11 @@ export function fabric(scene,maps){
    const b=batch(mat),k=b.p.length/3
    const [i0,i1,i2]=indices?.[0]||[0,1,2]
    const a=V(...points[i0]),n=V(...points[i1]).sub(a).cross(V(...points[i2]).sub(a)).normalize()
-   const u=Math.abs(n.x)>.75?2:0,v=Math.abs(n.y)>.7?2:1
+   // Project the cut faces of wash boulders along the dominant normal.
+   // Thresholds alone can leave diagonal faces edge-on to the texture.
+   const rock=(block==='plainDesert'||block==='plainMineRock')&&mat==='wall'
+   const ax=Math.abs(n.x),ay=Math.abs(n.y),az=Math.abs(n.z)
+   const u=(rock?ax>=ay&&ax>=az:ax>.75)?2:0,v=(rock?ay>ax&&ay>=az:ay>.7)?2:1
    for(const q of points){
      b.p.push(...q);b.n.push(n.x,n.y,n.z)
      let color=tint(col)

@@ -1,5 +1,6 @@
-import {ridgeSolids} from './plains-cliff.js'
+import {villageCollider} from './plains-bend.js'
 import {longCommon} from './long-common.js'
+import {bridgeDecks} from './badlands-bridges.js'
 import {rollingPlains} from './plains.js'
 import {research} from './research.js'
 import {bluffSolids} from './bluff-plan.js'
@@ -77,18 +78,57 @@ for(let z=-177;z<-90;z++){
  solid(-26,Math.max(-21,toe),-3,27,z,z+1)
 }
 rollingPlains(solid)
-ridgeSolids(solid)
-longCommon(solid)
+longCommon(villageCollider(solid))
 export const boxes=collisionShapes
 const cells=new Map()
-for(const b of boxes){
+function index(b,track){
  const shift=(b.travel||0)*(b.sign||0)
  for(let z=Math.floor((b.z-b.d*.5-1.65)/4);z<=Math.floor((b.z+b.d*.5+1.65)/4);z++)
  for(let x=Math.floor((b.x+Math.min(0,shift)-b.w*.5-1.65)/4);x<=Math.floor((b.x+Math.max(0,shift)+b.w*.5+1.65)/4);x++){
    const idx=x+512*z
    if(!cells.has(idx))cells.set(idx,[])
-   cells.get(idx).push(b)
+   const list=cells.get(idx)
+   list.push(b)
+   if(track)track.push([list,b])
  }
+}
+for(const b of boxes)index(b)
+// Reserve permanent ray IDs for the rotating roadway. Re-bin the strips
+// only during the one lowering stroke, using the same angles as the art.
+const firstLeaf=boxes.length,leafBins=[]
+bridgeDecks(solid,0)
+for(let i=firstLeaf;i<boxes.length;i++)index(boxes[i],leafBins)
+export function moveDecks(progress,obstacles,walls){
+ for(const [list,b] of leafBins)list.splice(list.indexOf(b),1)
+ leafBins.length=0
+ let i=firstLeaf
+ bridgeDecks((l,r,base,h,n,s,flags)=>{
+   const b=Object.assign(boxes[i++],{x:(l+r)*.5,z:(n+s)*.5,w:r-l,d:s-n,h,base},flags)
+   const box=obstacles[b.id]
+   box.min.set(l,base,n)
+   box.max.set(r,h,s)
+   walls[b.id].copy(box).expandByScalar(.17)
+   index(b,leafBins)
+ },progress)
+}
+// Reserve stable ray IDs before the game builds its broad-phase arrays.
+// Only a parked bike occupies cells. Re-index on parking, never per frame.
+const parked=[],bins=[]
+for(let i=0;i<4;i++){
+ solid(0,0,0,0,0,0,{bike:true})
+ parked.push(boxes.at(-1))
+}
+export function parkBike(bounds,obstacles,walls){
+ for(const [list,b] of bins)list.splice(list.indexOf(b),1)
+ bins.length=0
+ bounds.forEach((section,i)=>{
+   const b=Object.assign(parked[i],section)
+   const box=obstacles[b.id]
+   box.min.set(b.x-b.w/2,b.base,b.z-b.d/2)
+   box.max.set(b.x+b.w/2,b.h,b.z+b.d/2)
+   walls[b.id].copy(box).expandByScalar(.17)
+   index(b,bins)
+ })
 }
 const empty=[]
 export function nearby(p){return cells.get(Math.floor(p.x*.25)+512*Math.floor(p.z*.25))||empty}

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {basinStones} from './basin.js'
-import {headland,campus,spillwaySpurs,archiveShore,nurseryRock,nurseryCrown,shore,bluffHeight as ground,pathAt,landingRocks} from './bluff-plan.js'
+import {headland,campus,spillwaySpurs,archiveShore,archiveReturn,nurseryRock,nurseryCrown,shore,bluffHeight as ground,pathAt,landingRocks} from './bluff-plan.js'
 import {headwall} from './headwaters.js'
 import {riverStones,riverWear} from './river-stone.js'
 import {channelStacks,stoneStacker,coastSeed} from './shore.js'
@@ -289,6 +289,9 @@ function stacks(stone,trace,rand,perimeter){
    stack(x,z,w,d,-2.4,h+2.4,.36,13,i*.44,stone.tri,noise,false,true)
  for(const [i,[x,z,w,d,h]] of archiveShore.entries())
    stack(x,z,w,d,-17,h+17,.36*sin(i),9+i%3,i*.72,stone.tri,noise,true)
+ const bedding=coastSeed(419637)
+ for(const [i,[x,z,w,d,h]] of archiveReturn.entries())
+   stack(x,z,w,d,-17,h+17,.48*sin(2*i),9+i%3,i*.83,stone.tri,bedding,true)
  // A weathered pocket of stone under the wind-pruned trail pine.
  const pineZ=pathAt(27)-2.56,pineY=ground(27,pineZ)
  stack(27.09,pineZ-.08,.69,.61,pineY-1.74,1.73,-.07,8,2.6,stone.tri,noise)

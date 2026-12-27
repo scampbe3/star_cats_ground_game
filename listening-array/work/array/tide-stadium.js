@@ -10,6 +10,8 @@ const tread=.90,rise=.729,seatOffset=.838,seatHeight=.956
 const banks=[[61,7,2.6],[69.28,7,2.6+7*rise],[77.56,6,2.6+14*rise]]
 const terrace=17.18,halfAisle=.026
 const breach=i=>(i+2)%64>=32&&(i+2)%64<36
+// The four sectors centred on each end of the axis form the two gates.
+const gateSector=i=>(i+2)%64<4
 const ivory=0xf5e7ce,sand=0xd3c2aa,ash=0x918d80,shade=0x66594e,ink=0x19232c
 const iron=0x35414b,teal=0x276174,red=0xbf3826,rust=0x9e4a30,gold=0xdc9637,light=0xffda8b
 const pt=(a,r,y)=>[sin(a)*r,y,center-cos(a)*r]
@@ -18,7 +20,7 @@ const step={step:true}
 export function stadiumHeight(x,z){
  const r=hypot(x,z-center)
  // Underlap the solid walkway for a full terrain-normal sample at the toe.
- if(r<59.3||r>(abs(z-center)<11?93:88)||(z<165&&abs(x)<5.63))return -14
+ if(r<59.3||r>(abs(z-center)<11?93:88)||(abs(z-center)>59&&abs(x)<5.63))return -14
  if(r<61)return 2.6
  if(r>=82.96)return terrace
  const [start,n,y]=r<banks[1][0]?banks[0]:r<banks[2][0]?banks[1]:banks[2]
@@ -36,7 +38,7 @@ export function constrainSeats(pos,oldX,oldZ,height){
  const dx=pos.x,dz=pos.z-center,r=hypot(dx,dz)
  if(r<60.9||r>83.42)return
  const theta=Math.atan2(dx,-dz),aisle=Math.round(theta/(8*arc))
- if(abs(theta)<2*arc)return // covered entrance underneath the north press box
+ if(abs(theta)<2*arc||PI-abs(theta)<2*arc)return // covered passages under the press boxes
  // Narrow the end of each seat into the stair opening. This gives a
  // glancing stride a lead-in instead of snapping the player onto a riser.
  const margin=aisle?min(.34,.34+r*(abs(theta-aisle*8*arc)-halfAisle)):.34
@@ -63,7 +65,7 @@ function gallery(k,rnd){
  group('bowlGallery')
  for(let i=0;i<128;i++){
    const a=i*arc,b=a+arc
-   if(i>=2&&i<126){
+   if(!gateSector(i)){
      band(a,b,82.96,terrace,83.22,terrace,sand,'floor')
      band(a,b,83.22,terrace,83.39,terrace,iron,'iron')
      band(a,b,83.39,terrace,86,terrace,sand,'floor')
@@ -130,19 +132,20 @@ function gallery(k,rnd){
 }
 
 function boundary(solid){
- // Inscribe the outer stop with short chords. Leave the north wedge
- // open so the inclined passage can enter underneath the press box.
+ // Inscribe the outer stop with short chords. Leave both wedges
+ // open for the passages underneath the press boxes.
  function stop([x,,z],[X,,Z]){
    solid(min(x,X)-.07,max(x,X)+.07,0,30,min(z,Z)-.07,max(z,Z)+.07,{noClimb:true})
  }
- for(let i=8;i<504;i++){
+ for(let i=0;i<512;i++){
+   if(gateSector(Math.floor(i/4)))continue
    const r=breach(Math.floor(i/4))?91:86
    stop(pt(i*arc/4,r,0),pt((i+1)*arc/4,r,0))
  }
  for(const i of [30,34,94,98])stop(pt(i*arc,86,0),pt(i*arc,91,0))
- for(let z=138;z<163;z+=2){
+ for(const edge of [solid,southSolid(solid)])for(let z=138;z<163;z+=2){
    const w=max(6.4,(center-z)*Math.tan(arc*2)+.15)
-   for(const x of [-w,5.18])solid(x,x+w-5.18,0,25,z,min(z+2,163.48),{noClimb:true})
+   for(const x of [-w,5.18])edge(x,x+w-5.18,0,25,z,min(z+2,163.48),{noClimb:true})
  }
 }
 
@@ -164,15 +167,37 @@ function pressBox(k){
  for(let j=-6;j<=6;j++)beam([j*.84,16.24,162.72],[j*.84,17.3,162.72],.22,iron)
 }
 
+// Rotate a complete entrance a half turn around the track. This keeps
+// triangle winding and the handedness of the angled braces intact.
+const opposite=([x,y,z])=>[-x,y,2*center-z]
+function southSolid(solid){
+ return (l,r,b,t,n,s,flags)=>{
+   const slope=flags?.incline
+   if(slope)flags={...flags,incline:(x,z)=>slope(-x,2*center-z)}
+   solid(-r,-l,b,t,2*center-s,2*center-n,flags)
+ }
+}
+function southTools(k){
+ return {...k,
+   slab:(l,r,b,t,n,s,...args)=>k.slab(-r,-l,b,t,2*center-s,2*center-n,...args),
+   spur:(a,...args)=>k.spur(a+PI,...args),
+   face:(p,...args)=>k.face(p.map(opposite),...args),
+   beam:(p,q,...args)=>k.beam(opposite(p),opposite(q),...args),
+   line:(p,...args)=>k.line(p.map(opposite),...args)
+ }
+}
 export function stadium(solid,k,ivy,scene){
- const t=k&&tools(k)
+ const t=k&&tools(k),south=t&&southTools(t)
  approach(solid,t,ivy)
+ approach(solid&&southSolid(solid),south,{push:([x,y,z,w,h,axis,slope,side])=>
+   ivy.push([-x,y,2*center-z,w,h,axis,-slope,-side])})
  if(solid){boundary(solid);return}
  let seed=837
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  shell(t,rnd)
  crown(t,rnd)
  pressBox(t)
+ pressBox(south)
  gallery(t,rnd)
  const drapes=rimIvy(scene)
  const seats=stands(t,scene,rnd)
@@ -279,7 +304,8 @@ function stands(k,scene,rnd){
  // Three short steps per seating tier. Paint the edge of each tread in
  // the floor mesh itself to stay stable even across the full diameter.
  const depth=tread/3,up=rise/3
- for(let i=2;i<126;i++){
+ for(let i=0;i<128;i++){
+   if(gateSector(i))continue
    const a=i*arc,b=a+arc
    const lhs=i%8===0,rhs=i%8===7
    const A=a+(lhs?halfAisle:0),B=b-(rhs?halfAisle:0)
@@ -512,7 +538,7 @@ function shell(k,rnd){
  for(let i=0;i<128;i++){
    const a=i*arc,b=a+arc
    const tone=mul(ivory,.83+.18*rnd())
-   const entry=i<2||i>=126
+   const entry=gateSector(i)
    if(!entry){
      rim(a,b,67,-8.3,79,-7.3,iron,'wall')
      rim(a,b,79,-7.3,94,4.87,ash)
@@ -599,7 +625,19 @@ function shell(k,rnd){
    }
    spur(a,6.6,[[96,-16],[97,-16],[89.4,-4.38],[97,5.64],[96.7,5.31],[86,-4.23]],iron,'wall')
  }
- // Paired fins frame the sea entrance, matching the stair cheeks.
+ // Paired fins frame both sea entrances, matching the stair cheeks.
+ gateFins(k,wind)
+ gateFins(southTools(k),wind)
+ // Sea-facing shade pockets beneath the concrete drum.
+ for(let i=0;i<64;i++){
+   const a=i*2*arc
+   if(!gateSector(2*i))rim(a,a+2*arc,63,-16,69,-7.6,0x33444a,'wall')
+   if(i%4===0)beam(pt(a,67,-14.8),pt(a,70,-7.9),.53,iron,'wall')
+ }
+}
+
+function gateFins(k,wind){
+ const {spur,face,mul}=k
  for(const d of [-1,1]){
    spur(0,5.2,[[101.44,7.57],[100.07,10.54],[92,10.37],[90,4.44]],sand,'wall',.68,d*7.5)
    spur(0,5.55,[[101.68,7.72],[101.68,8.32],[95,8.32],[95,7.72]],ash,'wall',.8,d*7.51)
@@ -623,12 +661,6 @@ function shell(k,rnd){
    weather(17.54,4.38,112.8,-9.4,115.8,-16)
    weather(14.12,2.62,101.55,6.27,111.4,-7.13)
    weather(14.12,2.62,111.4,-7.13,115,-16)
- }
- // Sea-facing shade pockets beneath the concrete drum.
- for(let i=0;i<64;i++){
-   const a=i*2*arc
-   if(i>0&&i<63)rim(a,a+2*arc,63,-16,69,-7.6,0x33444a,'wall')
-   if(i%4===0)beam(pt(a,67,-14.8),pt(a,70,-7.9),.53,iron,'wall')
  }
 }
 
@@ -742,3 +774,5 @@ function rimIvy(scene){
  scene.add(mesh)
  return mesh
 }
+
+

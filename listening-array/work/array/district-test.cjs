@@ -1,9 +1,57 @@
 // Run after node work/array/build.cjs. Drive the same character controller
-// a player uses, with no teleports, jumps or camera overrides on either trip.
+// a player uses, with no teleports, jumps or camera overrides on walking trips.
 const {chromium}=require('playwright-core')
 const assert=require('node:assert/strict')
 const {join}=require('node:path')
 const {pathToFileURL}=require('node:url')
+
+function quayTrips(){
+ const paths={
+ passage:[[-185.3,-280.42],[-153.62,-280.46],[-153.78,-274.05],[-136.21,-274.03],
+   [-133.9,-271.9],[-126.6,-271.9],[-116,-271.9],[-116,-265.53],[-103.8,-265.53],[-96.18,-265.6],[-97.1,-260.56],
+   [-99,-265.53],[-103.8,-265.53],[-116,-265.53],[-116,-271.9],[-126.6,-271.9],[-135.5,-271.9],[-137.33,-274.04],[-154.3,-274.04]],
+ westSlope:[[-185.5,-259.63],[-179.8,-259.6],[-179.8,-275.65],[-179.8,-259.6]],
+ eastSlope:[[-185.5,-259.63],[-175.4,-259.6],[-175.4,-275.65],[-175.4,-259.6]],
+ under:[[-185.5,-259.66],[-177.7,-259.66],[-177.7,-275.74],[-173,-275.67],[-173,-265.7],[-181.8,-265.7],[-173,-265.7],[-173,-275.67],[-177.7,-275.67],[-177.7,-259.68]],
+ route:[[-185.5,-259.66],[-177.7,-259.66],[-177.7,-275.74],[-162.2,-275.67],[-162.2,-268.83],[-154.3,-268.83],[-149.3,-268.83],[-134,-268.83],[-134,-265.6],[-161,-265.6],[-162,-275.67],[-177.7,-275.67],[-177.7,-259.68]],
+ gallery:[[-185.25,-282.52],[-185.25,-280.39],[-174.15,-280.35],[-174.15,-282.52],[-182.5,-282.52],[-182.5,-285.1],[-168.4,-285.1],[-168.4,-289.4],[-141,-289.4]],
+ east:[[-185.46,-259.61],[-144,-259.61],[-144,-269.54],[-153.8,-269.54],[-153.8,-274.16],[-137.3,-274.16],[-137.3,-266.14],[-137.3,-274.16],[-153.8,-274.16],[-153.8,-281.15],[-185.34,-280.74],[-185.34,-263.62]],
+ loop:[[-185.3,-259.65],[-137,-259.65],[-137,-261.95],[-153.32,-261.95],[-153.32,-281],[-185.4,-280.68],[-185.4,-263.3]]
+ }
+ const out={}
+ for(let [name,pts] of Object.entries(paths))for(let hz of [60,30,120]){
+   qa.start(39)
+   const {g,player}=qa.state,q=player.root.position,dt=1/hz
+   const p=()=>q.toArray().map(v=>+v.toFixed(2))
+   let trace=[],air=0
+   const tick=()=>{qa.movePlayer(dt);if(!g.grounded)air+=dt}
+   for(let i=0;i<hz/3;i++)tick()
+   let err=null
+   for(let [x,z] of pts){
+     let i=0,dist=()=>Math.hypot(q.x-x,q.z-z)
+     qa.keys.KeyW=true
+     let prev=1e4,stall=0
+     while(dist()>.16&&++i<20*hz){
+       if(prev<=dist()+.001)stall++;else stall=0
+       if(stall>hz)break
+       prev=dist()
+       g.yaw=Math.atan2(q.x-x,q.z-z)
+       tick()
+     }
+     if(dist()>.21){err=[x,z,p()];break}
+     qa.keys.KeyW=false
+     for(let j=0;j<hz*.19;j++)tick()
+     trace.push(p())
+   }
+   qa.keys.KeyW=false
+   out[name+hz]={err,y:trace.map(q=>q[1]),air:+air.toFixed(2)}
+ }
+ qa.start(39)
+ const q=qa.state.player.root.position
+ q.set(-144,-13.1,-259);qa.movePlayer(1/60)
+ out.recovered=q.toArray()
+ return out
+}
 
 function trips(){
  const results=[]
@@ -44,6 +92,15 @@ function trips(){
    [-54,-100,4],[-54,-126,4],
    [-54,-139.5,4],[-51.31,-139.5,4],[-54,-139.5,4],[-54,-153,4],[-54,-184.8,4],[-38,-184.8,4],[-38,-218,4]]
  const reverse=path=>path.slice().reverse()
+ // From Cloudbank, enter through the former rail, cross the rubble apron
+ // and climb the fallen floor to the west wall. Return down the same slab.
+ const yard=(u,d,y=3.52)=>[-59.12-d,-109.57-u,y]
+ const entrance=[...west.slice(0,6),[-54,-123.57,4],yard(14,2.1)]
+ const slope=[yard(15.2,3.9),yard(13.95,5.03,3.67),yard(10.32,7.54,5.765),
+   yard(6.69,10.05,7.86),yard(4.65,10.95,7.86),yard(4.65,18.6,7.86)]
+ const westWall=yard(4.65,20.05,7.86)
+ const promenade=[...entrance,yard(5,2.1),yard(-2,2.1,4),yard(21,2.1),yard(15.2,2.1),
+   ...slope,westWall,...reverse(slope),...reverse(entrance),home]
  for(const hz of [30,60,120]){
    {
      qa.start(6)
@@ -80,15 +137,19 @@ function trips(){
    }
    // The narrow shutter return is solid. Both aisles by the bench and
    // the door cut through every amber screen must still be walkable.
-   function pass(x,z,y,X,Z,blocked=false){
+   function pass(x,z,y,X,Z,blocked=false,endY=y){
      qa.start(3)
      const {g,player}=qa.state,p=player.root.position
      p.set(x,y,z);g.floor=y;g.yaw=Math.atan2(x-X,z-Z)
      const distance=()=>Math.hypot(p.x-X,p.z-Z)
      qa.keys.KeyW=true
-     for(let j=0;j<2*hz&&distance()>.23;j++)qa.movePlayer(1/hz)
+     let crossedStep=false
+     for(let j=0;j<2*hz&&distance()>.23;j++){
+       qa.movePlayer(1/hz)
+       if(Math.abs(p.y-(y+endY)*.5)<.01)crossedStep=true
+     }
      qa.keys.KeyW=false
-     if(Math.abs(p.y-y)>.05||(blocked?distance()<.65||Math.hypot(p.x-x,p.z-z)<.37:distance()>.24))
+     if(Math.abs(p.y-endY)>.05||y!==endY&&!crossedStep||(blocked?distance()<.65||Math.hypot(p.x-x,p.z-z)<.37:distance()>.24))
        throw Error('Unexpected passage at '+p.toArray()+' toward '+[X,Z]+' at '+hz+' Hz')
    }
    for(const y of [5.2,9.6,14]){
@@ -98,6 +159,68 @@ function trips(){
    for(const x of [33.26,33.99])pass(x,-227,4,x,-224,true)
    for(const z of [-193.18,-190.22])pass(18,z,4,25,z)
    pass(21.6,-193,4,21.6,-191.34,true)
+   // Last Tap: both the old pier footprints and the strip reclaimed from
+   // the landing and shutter wall must stay clear at walking height.
+   for(const z of [-205.7,-198.5,-191.3]){
+     pass(-42.75,z-2,4,-42.75,z+2)
+     pass(-42.75,z,4,-44.75,z,true)
+   }
+   for(const z of [-213,-205,-197])pass(-33.25,z,4,-33.25,z+8)
+   pass(-34,-198.5,4,-31,-198.5,true)
+   const p0=qa.state.player.root.position
+   // The pine remains in place, but the low wall is gone. The rail
+   // should only begin past the side steps, where the water starts.
+   for(const z of [-133.45,-133.569,-133.571,-133.8]){
+     const d=qa.range(p0.clone().set(-58,4.4,z),p0.clone().set(-1,0,0),8)
+     if(Math.abs(d-(z< -133.57?2.04:6.62))>.005)throw Error('West Cut planter seam at '+[z,d])
+   }
+   pass(-63.97,-134.8,4,-63.97,-131.5,false,3.52)
+   pass(-63.97,-131.5,3.52,-63.97,-134.8,false,4)
+   pass(-63.51,-134.85,4,-66.5,-134.85,true)
+   pass(-58.99,-132,4,-58.99,-137)
+   pass(-58.99,-137,4,-58.99,-132)
+   // Cross the old rear wall downstairs and on the second balcony.
+   pass(-72.3,-121.6,3.52,-78.3,-121.6)
+   pass(-72.3,-129.1,7.6,-78.3,-129.1)
+   // The seaward corner is open to the camera. Both broken floors
+   // must still stop Rose before the drop.
+   for(const y of [3.52,7.6]){
+     const [x,z]=yard(20.7,22)
+     const gap=qa.range(p0.clone().set(x,y+1,z),p0.clone().set(1,0,0),9)
+     if(gap<4.5||gap>7)throw Error('West Cut exposed corner at '+[y,gap])
+     pass(...yard(20.7,17.18,y),x,z,true)
+   }
+   // Walk through both damaged door frames, then check the concrete
+   // beside each opening and the broken divider in the upper office.
+   const passage=[2.8,9.6,15.6,21.3]
+   for(let i=1;i<passage.length;i++){
+     const [a,z,y]=yard(passage[i-1],17.98),[,Z]=yard(passage[i],17.98)
+     pass(a,z,y,a,Z)
+     pass(a,Z,y,a,z)
+   }
+   pass(-74.22,-120.27,3.52,-74.22,-116.27,true)
+   pass(-74.46,-129.34,3.52,-74.46,-126.18,true)
+   pass(-71.11,-111.55,7.86,-74.7,-111.55,true)
+   // Follow the pitch out to the intact edge and the broken corner.
+   for(const [u,h,near,far] of [[5.33,8.11,78.9,79.68],[21.93,7.28,76.2,77.4]]){
+     qa.start(3)
+     const {g,player}=qa.state,p=player.root.position
+     const roofY=x=>3.52+h+.055*(-59.12-x-12)
+     p.set(-72.12,roofY(-72.12),-109.57-u)
+     g.floor=p.y;g.yaw=Math.PI/2
+     qa.keys.KeyW=true
+     for(let j=0;j<2*hz;j++){
+       qa.movePlayer(1/hz)
+       if(!g.grounded||Math.abs(p.y-roofY(p.x))>.08)
+         throw Error('West Cut roof support at '+p.toArray()+' at '+hz+' Hz')
+     }
+     qa.keys.KeyW=false
+     if(p.x> -near||p.x< -far)throw Error('West Cut roof edge at '+p.toArray())
+   }
+   for(const [x,y,z,depth] of [[-36,6,-209,3.65],[-36,6,-204,3.53],[-48,12,-201.5,4],[-48,12,-198.5,3.02]]){
+     const d=qa.range(p0.clone().set(x,y,z),p0.clone().set(1,0,0),6)
+     if(Math.abs(d-depth)>.02)throw Error('Last Tap face at '+[z,y,d])
+   }
    // Hold a diagonal input against each rail all the way around the
    // bend. The camera can pass outside the guard while Rose stays in.
    for(const s of [-1,1]){
@@ -120,6 +243,7 @@ function trips(){
      qa.keys.KeyW=false
    }
    for(const [name,path] of [
+     ['West Cut courtyard and fallen slab',promenade],
      ['west cut, corner shop and pump arcade',[...west,...shop,...reverse(shop),...gate,...reverse(gate),...reverse(west),home]],
      ['tunnel, pump deck, gate and Lantern balconies',[...low,...tap,...gate,...lantern,
        ...reverse(lantern),...reverse(gate),[-16,-218,4],[-9,-218,4],...reverse(low),home]],
@@ -134,17 +258,33 @@ function trips(){
      if(distance(...home)>.1)fail('unexpected Cloudbank start')
      qa.keys.KeyW=true
      let frames=0
-     for(const [x,z,y] of path){
+     const tick=()=>{
+       const previousY=p.y
+       qa.movePlayer(1/hz)
+       frames++
+       if(!Number.isFinite(p.x+p.y+p.z+cam.position.x+cam.position.y+cam.position.z))fail('nonfinite position')
+       if(p.y<0)fail('fell below the walkway')
+       if(path===promenade&&p.x< -59.12&&(!g.grounded||Math.abs(p.y-previousY)>.37))
+         fail('lost footing in the courtyard')
+     }
+     for(const point of path){
+       const [x,z,y]=point
+       if(point===westWall){
+         g.yaw=Math.PI/2
+         for(let i=0;i<hz*1.5;i++)tick()
+         if(Math.abs(p.x-x-.47)>.16||Math.abs(p.y-y)>.06)
+           fail('missing support or collision at the west wall')
+         continue
+       }
        let count=0
        while(distance(x,z)>.24){
          g.yaw=Math.atan2(p.x-x,p.z-z)
-         qa.movePlayer(1/hz)
-         frames++
+         tick()
          if(++count>hz*10)fail('blocked on way to '+[x,z])
-         if(!Number.isFinite(p.x+p.y+p.z+cam.position.x+cam.position.y+cam.position.z))fail('nonfinite position')
-         if(p.y<0)fail('fell below the walkway')
        }
-       if(y!==undefined&&Math.abs(p.y-y)>.05)fail('expected floor '+y+' at '+[x,z])
+       // A waypoint can finish up to 24 cm before the target on the incline.
+       const tolerance=slope.includes(point) ? .2 : .05
+       if(y!==undefined&&Math.abs(p.y-y)>tolerance)fail('expected floor '+y+' at '+[x,z])
      }
      qa.keys.KeyW=false
      results.push({name,hz,checkpoints:path.length,frames})
@@ -160,10 +300,35 @@ function trips(){
    const errors=[]
    page.on('pageerror',e=>errors.push(e.message.slice(0,320)))
    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,320))})
+   page.setDefaultTimeout(100000)
    await page.goto(pathToFileURL(join(__dirname,'test.html')).href+'?mute=1')
    await page.waitForFunction(()=>window.ok&&window.qa)
    const results=await page.evaluate(trips)
-   assert.equal(results.length,9)
+   const quay=await page.evaluate(quayTrips)
+   for(const hz of [30,60,120]){
+     for(const [trip,expected] of Object.entries({
+       passage:[4,4,4,9.2,9.2,9.2,10.5,10.5,11.8,11.8,11.8,11.8,11.8,10.5,10.5,9.2,9.2,9.2,4],
+       westSlope:[4,4,-3.86,4],eastSlope:[4,4,-3.73,4],
+       under:[4,4,-3.8,-3.81,-3.82,-3.82,-3.82,-3.81,-3.8,4],
+       route:[4,4,-3.8,-4.44,-4.44,-4.44,-2.88,-2.88,-2.88,-4.44,-4.44,-3.8,4],
+       gallery:[4,4,4,4,6.4,6.4,8.8,8.8,8.8],
+       east:[4,4,4,4,4,9.2,9.2,9.2,4,4,4,4],
+       loop:[4,4,4,4,4,4,4]
+     })){
+       const t=quay[trip+hz]
+       assert.equal(t.err,null,trip+' at '+hz+' Hz stopped at '+JSON.stringify(t.err))
+       // The stopping radius spans a few cm of relief on the rubble.
+       assert.equal(t.y.length,expected.length)
+       expected.forEach((h,i)=>{
+         const tolerance=h>-4&&h<-3.6 ? .04 : 0
+         assert.ok(Math.abs(t.y[i]-h)<=tolerance,trip+' at '+hz+' Hz, point '+i+' expected '+h+', got '+t.y[i])
+       })
+       assert.equal(t.air,0,'Unexpected airborne frame on '+trip)
+     }
+   }
+   assert.deepEqual(quay.recovered,[-184.92,4,-266.6])
+   console.log('Ruined Quay, 24 trips and fall recovery passed')
+   assert.equal(results.length,12)
    console.table(results)
    assert.deepEqual(errors,[])
  }finally{await browser.close()}

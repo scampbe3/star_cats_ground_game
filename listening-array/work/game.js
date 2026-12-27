@@ -76,9 +76,10 @@ function range(p,dir,limit=120,padded=false){
  return groundRange(p,dir,len,padded?.155:0)
 }
 const clearLine=(p,q,thick=false)=>{let d=q.clone().sub(p),l=d.length();return range(p,d.normalize(),l,thick)>l-.01}
-function collide(pos,r=.38,height=.01,falling=null,planted=true,oldX=pos.x,oldZ=pos.z){
+function collide(pos,r=.38,height=.01,falling=null,planted=true,oldX=pos.x,oldZ=pos.z,aboveSurface=false){
  pos.x=clamp(pos.x,r-westLimit(pos.z),X-r);pos.z=clamp(pos.z,-Z+r,south-r)
  for(let b of nearby(pos)){
+  if(aboveSurface&&b.continuousTop)continue
   if(height>=b.h-.004||b.base>=pos.y+1.91||planted&&(b.step||b.bridge)&&b.h<=height+.361)continue
   const dx=pos.x-clamp(pos.x,b.x-b.w/2,b.x+b.w/2),dz=pos.z-clamp(pos.z,b.z-b.d/2,b.z+b.d/2),l=hypot(dx,dz)
   // Ease the collision radius in when the boots clear the far edge.
@@ -748,8 +749,8 @@ function movePlayer(dt){
  // Weapon selection is immediate. Ease the live stance independently,
  // reversing in place on another scroll. Actions always own their first frame.
  if(busy||g.slash||g.hold||aim||g.reload||eq.turret?.dropping)g.draw=g.primary
- else g.draw=clamp(g.draw+(g.primary?1:-1)*dt/.28)
- player.pose({draw:T.MathUtils.smoothstep(g.draw,0,1),dash:d,feet,relax:T.MathUtils.smoothstep(g.rest,0,1),t:g.time,move:g.move,phase:g.phase,side:g.side,forward:g.forward,speed:g.gaitSpeed,drive:g.drive,bank:g.bank,turn:g.turn,pivot:g.pivot,land,
+ else g.draw=clamp(g.draw+(g.primary?1:-1)*dt/.64)
+ player.pose({draw:g.draw,dash:d,feet,relax:T.MathUtils.smoothstep(g.rest,0,1),t:g.time,move:g.move,phase:g.phase,side:g.side,forward:g.forward,speed:g.gaitSpeed,drive:g.drive,bank:g.bank,turn:g.turn,pivot:g.pivot,land,
    crouch:g.crouch,sprint:g.sprint,diagonal:g.diagonal,shooting:g.hold?1:0,slash:bladeMotion(g),jet:g.jetTime/.32,roll,toss:g.toss,
    block:g.guardPose,blockHit:max(0,(g.blockFlash-.08)/.14),
    drop:busy||g.slash?0:eq.nextDrop(dt),

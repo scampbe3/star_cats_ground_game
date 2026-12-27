@@ -1526,19 +1526,19 @@
       40.55
     ],
     "frames": 181,
-    "elapsedMs": 3016.6,
+    "elapsedMs": 3016.5,
     "frameMs": {
-      "p05": 16.3,
+      "p05": 16.6,
       "p50": 16.7,
-      "p95": 17,
-      "p99": 17.4
+      "p95": 16.8,
+      "p99": 16.8
     },
     "fps": {
       "mean": 60,
-      "p05": 58.82,
+      "p05": 59.52,
       "p50": 59.88,
-      "p95": 61.35,
-      "p99": 62.89
+      "p95": 60.24,
+      "p99": 60.61
     },
     "drawSizeFrames": {
       "1920x1080": 181
@@ -1549,93 +1549,46 @@
       "max": 1
     },
     "triangles": {
-      "min": 489268,
-      "mean": 495769.06,
-      "max": 503946
+      "min": 827339,
+      "mean": 834925.2,
+      "max": 844265
     },
     "drawCalls": {
-      "min": 46,
-      "mean": 46.43,
-      "max": 48
+      "min": 48,
+      "mean": 48.9,
+      "max": 52
     }
   },
   {
     "route": "Outer Fields",
     "adapter": "ANGLE (AMD, AMD Radeon(TM) 780M (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
     "from": [
-      -323,
+      -209.5,
       9.38,
-      30.5
+      211
     ],
     "to": [
-      -336.88,
+      -213.33,
       9.3,
-      26.65
+      224.8
     ],
-    "frames": 181,
-    "elapsedMs": 3016.4,
-    "frameMs": {
-      "p05": 16.5,
-      "p50": 16.7,
-      "p95": 16.8,
-      "p99": 16.9
-    },
-    "fps": {
-      "mean": 60.01,
-      "p05": 59.52,
-      "p50": 59.88,
-      "p95": 60.61,
-      "p99": 60.98
-    },
-    "drawSizeFrames": {
-      "1920x1080": 181
-    },
-    "scale": {
-      "min": 1,
-      "mean": 1,
-      "max": 1
-    },
-    "triangles": {
-      "min": 515577,
-      "mean": 517319.48,
-      "max": 522057
-    },
-    "drawCalls": {
-      "min": 58,
-      "mean": 59.73,
-      "max": 63
-    }
-  },
-  {
-    "route": "Long Common",
-    "adapter": "ANGLE (AMD, AMD Radeon(TM) 780M (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-    "from": [
-      -434.5,
-      7.45,
-      11.8
-    ],
-    "to": [
-      -447.07,
-      7.77,
-      9.49
-    ],
-    "frames": 180,
+    "frames": 176,
     "elapsedMs": 3000,
     "frameMs": {
       "p05": 16.5,
       "p50": 16.7,
       "p95": 16.8,
-      "p99": 16.9
+      "p99": 33.3
     },
     "fps": {
-      "mean": 60,
+      "mean": 58.67,
       "p05": 59.52,
       "p50": 59.88,
       "p95": 60.61,
       "p99": 60.61
     },
     "drawSizeFrames": {
-      "1920x1080": 180
+      "1920x1080": 176
     },
     "scale": {
       "min": 1,
@@ -1643,14 +1596,155 @@
       "max": 1
     },
     "triangles": {
-      "min": 489977,
-      "mean": 498916.27,
-      "max": 506039
+      "min": 1005657,
+      "mean": 1009868.2,
+      "max": 1015069
     },
     "drawCalls": {
-      "min": 57,
-      "mean": 59.31,
-      "max": 62
+      "min": 65,
+      "mean": 71.9,
+      "max": 74
+    }
+  },
+  {
+    "route": "Long Common",
+    "adapter": "ANGLE (AMD, AMD Radeon(TM) 780M (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "from": [
+      -228.2,
+      7.45,
+      322.5
+    ],
+    "to": [
+      -230.51,
+      7.77,
+      335.07
+    ],
+    "frames": 178,
+    "elapsedMs": 3000,
+    "frameMs": {
+      "p05": 16.6,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8
+    },
+    "fps": {
+      "mean": 59.33,
+      "p05": 59.52,
+      "p50": 59.88,
+      "p95": 60.24,
+      "p99": 60.61
+    },
+    "drawSizeFrames": {
+      "1920x1080": 178
+    },
+    "scale": {
+      "min": 1,
+      "mean": 1,
+      "max": 1
+    },
+    "triangles": {
+      "min": 990801,
+      "mean": 1005753.73,
+      "max": 1013013
+    },
+    "drawCalls": {
+      "min": 65,
+      "mean": 66.93,
+      "max": 70
+    }
+  },
+  {
+    "route": "Far Pasture",
+    "adapter": "ANGLE (AMD, AMD Radeon(TM) 780M (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "from": [
+      -225.66,
+      7.81,
+      493
+    ],
+    "to": [
+      -225.66,
+      8.09,
+      507.32
+    ],
+    "frames": 176,
+    "elapsedMs": 3016.5,
+    "frameMs": {
+      "p05": 16.6,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 33.4
+    },
+    "fps": {
+      "mean": 58.35,
+      "p05": 59.52,
+      "p50": 59.88,
+      "p95": 60.24,
+      "p99": 60.61
+    },
+    "drawSizeFrames": {
+      "1920x1080": 176
+    },
+    "scale": {
+      "min": 1,
+      "mean": 1,
+      "max": 1
+    },
+    "triangles": {
+      "min": 781697,
+      "mean": 791838,
+      "max": 798945
+    },
+    "drawCalls": {
+      "min": 39,
+      "mean": 42.37,
+      "max": 46
+    }
+  },
+  {
+    "route": "Badlands",
+    "adapter": "ANGLE (AMD, AMD Radeon(TM) 780M (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "from": [
+      -226.05,
+      5.29,
+      662
+    ],
+    "to": [
+      -237.78,
+      5.68,
+      670.36
+    ],
+    "frames": 179,
+    "elapsedMs": 3016.6,
+    "frameMs": {
+      "p05": 16.6,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8
+    },
+    "fps": {
+      "mean": 59.34,
+      "p05": 59.52,
+      "p50": 59.88,
+      "p95": 60.24,
+      "p99": 60.61
+    },
+    "drawSizeFrames": {
+      "1920x1080": 179
+    },
+    "scale": {
+      "min": 1,
+      "mean": 1,
+      "max": 1
+    },
+    "triangles": {
+      "min": 508519,
+      "mean": 508654.75,
+      "max": 509689
+    },
+    "drawCalls": {
+      "min": 17,
+      "mean": 18.04,
+      "max": 19
     }
   }
 ]

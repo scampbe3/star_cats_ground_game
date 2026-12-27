@@ -9,13 +9,27 @@ function housing(solid,k,ivy){
    k?.slab(l,r,b,t,n,s,c,m)
  }
  k?.group('tapHouse')
- block(-34,-24,-14,24.65,-207,-189,base)
- block(-44,-34,11.15,24.65,-207,-189,base)
+ // The landing and shutter wall share the booth face. The upper storey
+ // still spans the full width of the quay, right up to its outside edge.
+ const wall=-32.35,quay=-44,soffit=11.15
+ block(wall,-24,-14,soffit,-207,-189,base)
+ block(quay,-24,soffit,24.65,-207,-189,base)
+ for(let i=0;i<4;i++){
+   const z=-206.4+i*4.43
+   block(wall-.12,wall,4.22,10.26,z,z+3.77,dark,'wall')
+   if(!k)continue
+   for(let j=0;j<13;j++)k.slab(wall-.19,wall-.1,4.49+j*.36,4.61+j*.36,z+.1,z+3.68,j===3?red:base,'iron')
+   k.slab(wall-.18,wall-.07,9.57,9.68,z+.95,z+2.84,0xffb64f,'lit')
+ }
  for(const z of [-205.7,-198.5,-191.3]){
-   block(-43.2,-42.22,4,11.15,z-.54,z+.54)
-   k?.slab(-43.22,-42.2,5.14,5.64,z-.56,z+.56,blue)
-   k?.beam([-42.66,7.7,z],[-39.81,11.15,z],.42,base,'shell')
-   k?.slab(-42.33,-34,10.75,11.15,z-.42,z+.42,dark)
+   // Seat each pier in the seawall below the uninterrupted handrail.
+   // The head laps the outside of the upper block, leaving its flat top exposed.
+   k?.profile([[quay-1.08,4.22],[quay+.14,4.22],[quay+.14,2.1],[quay-1.08,3.51]],z-.62,z+.62,base)
+   solid?.(quay-1.08,quay,3.51,4.22,z-.62,z+.62)
+   block(quay-.98,quay,4.22,soffit+1.08,z-.54,z+.54)
+   k?.slab(quay-1,quay+.02,5.14,5.64,z-.56,z+.56,blue)
+   k?.beam([quay-.49,7.7,z],[-39.81,soffit,z],.42,base,'shell')
+   k?.slab(quay,wall,10.75,soffit,z-.42,z+.42,dark)
    k?.slab(-40,-36,10.715,10.75,z-.145,z+.145,0xffc874,'lit')
  }
  for(const z of [-201.85,-195.5])solid?.(-22,-11.58,4,4.36,z,z+.35,{step:true})
@@ -55,15 +69,14 @@ function housing(solid,k,ivy){
      if(j%4===0||j===19)k?.beam([x-.23,h+.14,z+.12],[x-.23,h+1.1,z+.12],.065,brass)
    }
  }
- block(-34,-20,3.7,9,-211.74,-207.04,base,'floor',{step:true})
- block(-34,-33.53,9,10,-211.74,-207.04)
- block(-33.53,-20,9,9.38,-211.74,-211.52)
- solid?.(-33.53,-20,9.38,10.25,-211.74,-211.52,{step:true})
+ block(wall,-20,3.7,9,-211.74,-207,base,'floor',{step:true})
+ block(wall,-20,9,9.38,-211.74,-211.52)
+ solid?.(wall,-20,9.38,10.25,-211.74,-211.52,{step:true})
  // Two broad treads turn off the landing, leaving an uninterrupted gallery.
  block(-23.45,-20,9,9.21,-208.25,-207.63,base,'floor',{step:true})
  block(-23.45,-20,9,9.42,-207.63,-207,bone,'floor',{step:true})
  // Control booth projects above the landing without narrowing the street.
- block(-32.35,-29,8.99,18.2,-211.52,-207,base)
+ block(wall,-29,9,18.2,-211.52,-207,base)
  solid?.(-29.69,-18.61,18.18,23.82,-214.04,-206.99)
  if(!k)return
  const {slab,beam,face,profile,line}=k
@@ -78,24 +91,36 @@ function housing(solid,k,ivy){
    }
    for(const h of [.58,1.2])beam([x,y+h,z],[x2,y+h,z2],.072,brass)
  }
- guard(-34,-211.62,-20,-211.62,9)
+ guard(wall+.05,-211.62,-20,-211.62,9)
  // Weathered bands and cable runs wrap onto the apron from the outlets.
- for(const x of [-33.8,-27.86,-27.33,-24.3]){
-   const end=x<-30?4.25:10.76
-   line([[x,19.7,-189],[x,18.77,-188.53],[x,end,-188.53],[x,end-.13,-189]],.145,x===-27.33?rust:dark,'iron',7)
+ for(const x of [wall+.2,-27.86,-27.33,-24.3]){
+   const end=x<-30?7.78:10.76
+   const path=[[x,19.7,-189],[x,18.77,-188.53],[x,end,-188.53]]
+   if(x<-30){
+     // Sweep a continuous elbow back into the centre of the dashed band.
+     let prev
+     for(let j=0;j<=5;j++){
+       const angle=min(4,j)*PI/8
+       const ring=Array.from({length:7},(_,i)=>{
+         const a=(i+.5)*tau/7,r=.25+.145*sin(a)
+         return [x+.145*cos(a),end-r*sin(angle),j===5?-189.04:-188.78+r*cos(angle)]
+       })
+       if(prev)for(let i=0;i<7;i++){
+         const n=(i+1)%7
+         face([prev[i],prev[n],ring[n],ring[i]],dark,'iron')
+       }
+       prev=ring
+     }
+     beam([x,7.53,-188.88],[x,7.53,-189.02],.19,dark,'iron',8)
+   }else path.push([x,end-.13,-189])
+   line(path,.145,x===-27.33?rust:dark,'iron',7)
    for(let h=end+.26;h<18;h+=2.15)beam([x,h,-188.53],[x,h+.23,-188.53],.183,base,'wall',8)
  }
- for(const x of [-33.15,-28.67,-23.92]){
+ for(const x of [wall+.85,-28.67,-23.92]){
    slab(x,x+1.25,7.28,7.78,-189,-188.95,red,'wall')
    ivy.push([x,11.27,-188.67,1.56,3.36,'x',0,1])
  }
- slab(-34,-22,4.79,5.59,-189,-188.92,blue)
- for(let i=0;i<4;i++){
-   const z=-206.4+i*4.43
-   slab(-34.12,-34,4.22,10.26,z,z+3.77,dark,'wall')
-   for(let j=0;j<13;j++)slab(-34.19,-34.1,4.49+j*.36,4.61+j*.36,z+.1,z+3.68,j===3?red:base,'iron')
-   slab(-34.18,-34.07,9.57,9.68,z+.95,z+2.84,0xffb64f,'lit')
- }
+ slab(wall,-22,4.79,5.59,-189,-188.92,blue)
  guard(-19.33,-206.59,-19.33,-189.14,9.42)
  for(const h of [.58,1.2])beam([-19.33,9.42+h,-206.59],[-20,8.97+h,-207.16],.072,brass)
  beam([-20,9,-207.16],[-20,10.16,-207.16],.065,dark)

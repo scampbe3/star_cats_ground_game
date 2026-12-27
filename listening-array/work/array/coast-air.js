@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {basin} from './wastes-land.js'
 
 // A single small repeatable noise map. The red and green channels hold
 // different scales of turbulence, blue carries fine screenprint grain.
@@ -25,6 +26,19 @@ export function weatherTexture(random){
  t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true
  return t
 }
+// Shared by the coastal cliffs, the dry wash and its freestanding stone.
+// Project in metres at each site, keeping the same veins and printed grain.
+export const rockGrain=`
+  float rockGrain(sampler2D grain,vec2 stoneUV){
+    vec3 g=texture2D(grain,stoneUV).rgb;
+    vec2 cut=texture2D(grain,stoneUV*vec2(.32,.61)+g.y*.023).rg;
+    float vein=g.r*.44+g.g*.21+cut.x*.35;
+    float rim=smoothstep(.552,.58,vein)-smoothstep(.58,.607,vein);
+    float value=.73+.47*g.b+.43*(cut.y-.5)+rim*.52;
+    value+=.34*smoothstep(.592,.66,vein)-.38*(1.-smoothstep(.31,.41,vein));
+    return value;
+  }
+`
 export const SEA=-14
 export function coastAir(scene,noise,shore){
  const time={value:0},field={value:noise},dusk={value:0}
@@ -72,7 +86,18 @@ export function coastAir(scene,noise,shore){
  sky.frustumCulled=false;sky.renderOrder=900;scene.add(sky)
  // The distance-to-shore mask includes each rock skirt. All surf, foam
  // and sunlight share the water draw. This pass needs no reflection map.
- const sea=new T.Mesh(new T.PlaneGeometry(2600,2600),new T.ShaderMaterial({
+ // The sea lies in local XY, rotated onto XZ below. Cut away the
+ // water beneath the inland salt pan, inside its solid outer rim.
+ const ocean=new T.Shape()
+ ocean.moveTo(-1700,-2750)
+ ocean.lineTo(-1700,2750)
+ ocean.lineTo(1700,2750)
+ ocean.lineTo(1700,-2750)
+ ocean.closePath()
+ const dry=new T.Path()
+ dry.absarc(basin.x,500-basin.z,basin.radius,0,Math.PI*2)
+ ocean.holes.push(dry)
+ const sea=new T.Mesh(new T.ShapeGeometry(ocean,24),new T.ShaderMaterial({
   uniforms:{field,sunsetDir,shore:{value:shore},time,dusk},
   vertexShader:`
    varying vec3 P;
@@ -95,8 +120,11 @@ export function coastAir(scene,noise,shore){
     vec3 swell=texture2D(field,p*.015+vec2(t*.26,-t*.2)).rgb;
     vec3 wave=texture2D(field,p*vec2(.033,.126)+vec2(t*.48,t)-swell.r*.094).rgb;
     vec3 chip=texture2D(field,p*vec2(.135,.235)-vec2(t,t*.82)).rgb;
-    float coast=texture2D(shore,(p+vec2(768.,599.))/vec2(1280.,1024.)+(wave.rg-.5)*.0034).r;
-    coast*=1.-smoothstep(492.,511.,max(abs(p.x+128.)*.8,abs(p.y+87.)));
+    vec2 size=vec2(${shore.image.width}.,${shore.image.height}.);
+    vec2 uv=(p+vec2(768.,599.))/size;
+    float coast=texture2D(shore,uv+(wave.rg-.5)*vec2(4.35,3.48)/size).r;
+    vec2 edge=abs(uv-.5);
+    coast*=1.-smoothstep(.48,.499,max(edge.x,edge.y));
     float foam=coast*.45+swell.g*.13+wave.g*.42+chip.r*.35;
     vec3 col=mix(vec3(.042,.505,.513),vec3(.097,.73,.69),clamp(swell.r*1.5-.42+coast*.92,0.,1.));
     col+=.115*(wave.r-.43);
@@ -107,7 +135,10 @@ export function coastAir(scene,noise,shore){
     col=mix(col,vec3(.45,.79,.75),smoothstep(105.,412.,r));
     col=mix(col,vec3(.96,.955,.775),smoothstep(.636,.676,spark)*(.84+.16*glint));
     float south=smoothstep(54.,85.,p.y);
-    foam+=south*(.31*(chip.g-.5)-.17*coast);
+    // Keep a white wash at the limestone feet along the outer bank,
+    // while the water under the grandstand stays sheltered.
+    float bank=max(smoothstep(340.,395.,p.y),max(smoothstep(112.,139.,-p.x),smoothstep(30.,56.,-p.x)*(1.-smoothstep(96.,120.,p.y))));
+    foam+=south*(.31*(chip.g-.5)-.17*coast*(1.-bank));
     col=mix(col,vec3(.97,.991,.838),smoothstep(.68,.751,foam));
     col=mix(col,vec3(.981,.953,.769),smoothstep(340.,650.,r));
     float sunset=length(V-normalize(sunsetDir.xz));
@@ -119,7 +150,7 @@ export function coastAir(scene,noise,shore){
     gl_FragColor=vec4(col,1.);
    }`
  }))
- sea.rotation.x=-Math.PI/2;sea.position.y=SEA;sea.name='Headlands • Turquoise reach'
+ sea.rotation.x=-Math.PI/2;sea.position.set(0,SEA,500);sea.name='Headlands • Turquoise reach'
  // Render between opaque geometry and the transparent details.
  sea.renderOrder=899;sea.frustumCulled=false;scene.add(sea)
  return (seconds,cam,amount)=>{

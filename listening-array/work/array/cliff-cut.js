@@ -1,5 +1,6 @@
 import {cloudPine} from './cloud-pine.js'
 import {patchwork} from './patchwork.js'
+import {promenadeRuin,firstPine,courtFront,courtLeft,courtRight} from './promenade-ruin.js'
 
 // An old service gallery, cut west through the spine of the peninsula.
 // The promenade runs along its sheltered side to the pump court apron.
@@ -24,7 +25,8 @@ export function cliffCut(solid,k,ivy){
  block(-46,-26.4,-14,4,-104,-96,bone,'floor',step)
  block(-59,-46,-16,4,-189,-94,cream,'floor',step)
  block(-46,-44,-16,4,-189,-180,cream,'floor',step)
- block(-65,-59,-16,4,-151,-126,bone,'floor',step)
+ block(-65,-59,-16,4,-151,courtRight,bone,'floor',step)
+ block(courtFront,-59,-16,4,courtRight,courtLeft,cream,'floor',step)
  for(const z of [-104.76,-96.24])block(-46,-19.74,-1,6.28,z,z+1,ash,'wall')
  // Keep the return against solid rock even high above the dado.
  for(const [a,b] of [[-104.76,-103.9],[-96.1,-95.24]])solid?.(-46,-21,6.28,29,a,b)
@@ -39,23 +41,28 @@ export function cliffCut(solid,k,ivy){
    for(let j=0;j<8;j++)k.slab(-19.78,-19.63,2.8,5.13,z-1.25+j*.34,z-1.13+j*.34,iron,'iron')
    ivy.push([-19.64,8.48,z+.45*s,2.38,s===1?1.6:3.57,'z',0,1])
  }
- function guard(x,X,z,Z){
-   const w=.32
-   block(x-w*.5,X+w*.5,4,4.57,z-w*.5,Z+w*.5,ash)
-   solid?.(x-w*.5,X+w*.5,4.57,5.17,z-w*.5,Z+w*.5,{cameraPass:true})
-   solid?.(x-w*.5,X+w*.5,5.17,22,z-w*.5,Z+w*.5,{safety:true})
+ function guard(x,X,z,Z,joinEnd=false){
+   const w=.32,end=joinEnd?X-w*.5:X+w*.5
+   block(x-w*.5,end,4,4.57,z-w*.5,Z+w*.5,ash)
+   solid?.(x-w*.5,end,4.57,5.17,z-w*.5,Z+w*.5,{cameraPass:true})
+   solid?.(x-w*.5,end,5.17,22,z-w*.5,Z+w*.5,{safety:true})
    if(!k)return
    for(const y of [4.83,5.15])k.beam([x,y,z],[X,y,Z],y>5?.078:.047,y>5?ochre:iron)
    const count=Math.ceil((X-x+Z-z)/2.25)
-   for(let j=0;j<=count;j++){
+   for(let j=0;j<=(joinEnd?count-1:count);j++){
      const a=x+(X-x)*j/count,b=z+(Z-z)*j/count
      k.beam([a,4.5,b],[a,5.18,b],.083,iron)
    }
  }
- guard(-58.78,-46,-94.2,-94.2)
- guard(-58.78,-58.78,-125.82,-94.2)
- guard(-64.78,-58.78,-126.17,-126.17)
- guard(-64.78,-64.78,-150.83,-126.17)
+ // Wrap the seaward rail around the end of the courtyard. Keep a
+ // level apron at the tunnel turn before the two steps down.
+ const apronEdge=courtFront-8.97
+ block(apronEdge,-59,-16,4,courtLeft,-94,cream,'floor',step)
+ guard(apronEdge+.2,-46,-94.2,-94.2)
+ guard(apronEdge+.2,apronEdge+.2,courtLeft-.14,-94.2)
+ promenadeRuin(solid,k,ivy)
+ guard(-64.78,-64.78,-150.83,courtRight+.38)
+ guard(courtFront-8.65,-64.78,courtRight+.38,courtRight+.38,true)
  guard(-64.78,-58.78,-150.83,-150.83)
  guard(-58.78,-58.78,-188.78,-151.12)
  guard(-58.78,-44,-188.78,-188.78)
@@ -92,15 +99,17 @@ export function cliffCut(solid,k,ivy){
    k.slab(-55.08,-54.73,10.97,11.72,z-.01,z+1.58,oxide)
    ivy.push([-55.13,11.78,z+.73,1.5,2.71,'z',0,-1])
  }
- for(const [x,z,h,seed] of [[-61.68,-135,6.41,34],[-61.73,-147,4.55,13],[-48.3,-176,5.35,66],[-52.27,-96.48,4.54,17]]){
+ for(const [x,z,h,seed] of [firstPine,[-61.73,-147,4.55,13],[-48.3,-176,5.35,66],[-52.27,-96.48,4.54,17]]){
    block(x-1.64,x+1.64,4,4.69,z-1.43,z+1.43,bone,'shell',{noClimb:false})
    solid?.(x-.23,x+.23,4.69,4.69+.62*h,z-.23,z+.23,{tree:true})
    if(!k)continue
    k.slab(x-1.44,x+1.44,4.68,4.72,z-1.28,z+1.28,earth,'wall')
    cloudPine({...k,group:()=>{}},x,4.66,z,h,seed)
-   ivy.push([x,4.74,z+1.44,2.52,.58,'x',0,1])
+   // Let the ivy hang clear of the steps.
+   const side=z===firstPine[1]?-1:1
+   ivy.push([x,4.74,z+1.44*side,2.52,.58,'x',0,side])
  }
- const benches=[[-62,-141],[-56.9,-113],[-56.9,-164]]
+ const benches=[[-62,-141],[-56.9,-164]]
  for(const [x,z] of benches)solid?.(x-.5,x+.43,4,5.22,z-1.72,z+1.72,{noClimb:false})
  if(!k)return
  const {slab,beam,line}=k
@@ -130,21 +139,21 @@ export function cliffCut(solid,k,ivy){
  }
  for(let z=-185;z<=-104;z+=4){
    slab(-58.48,-50.1,4,4.014,z,z+.084,ash,'iron')
-   slab(-56.3,-56.1,4.008,4.025,z+.11,z+3.55,ochre,'wall')
+   slab(-56.3,-56.1,4.008,4.025,z+.11,z+3.55,z>=-125?0xd68a5c:ochre,'wall')
    if(z%12===-5&&(z<-154||z>-125))for(let n=0;n<5;n++)slab(-50.8,-50.14,4,4.019,z+n*.19,z+.105+n*.19,iron,'iron')
  }
  for(const [x,z] of benches){
-   const hand=z===-113?-1:1
    for(let i=0;i<4;i++){
      slab(x-.39+.21*i,x-.202+.21*i,4.52,4.64,z-1.72,z+1.72,i%2?0x765342:0x674435,'wall')
    }
    for(const q of [-1.26,1.26]){
      slab(x-.31,x+.32,4,4.53,z+q-.14,z+q+.14,ash)
-     beam([x+.33*hand,4.42,z+q],[x+.48*hand,5.24,z+q],.097,iron)
+     beam([x+.33,4.42,z+q],[x+.48,5.24,z+q],.097,iron)
    }
    for(let j=0;j<2;j++){
-     const a=x+(.279+j*.05)*hand
+     const a=x+.279+j*.05
      slab(a-.043,a+.043,4.83+j*.19,4.985+j*.19,z-1.7,z+1.7,0x825d46,'wall')
    }
  }
 }
+

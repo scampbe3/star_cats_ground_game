@@ -1,81 +1,107 @@
-import {ground} from './heights.js'
-import {escarpment,smooth} from './plains-plan.js'
-const {sin,cos,abs,min,max,ceil}=Math
-const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
-
-// Columns share their broken ridge, toe, and sea wall. The last few
-// taper below the water off the tip of the western headland.
-function sections(){
- const rows=[]
- for(let i=0;i<=276;i++){
-   const x=-39-i*2,z=escarpment(x)
-   const h=ground(max(-578,x),z)
-   const end=smooth(590,563,-x),rise=smooth(41,74,-x)
-   const fault=sin(.145*x+1.6*cos(.069*x))+.44*sin(.37*x)+.23*cos(x*1.49)
-   const relief=27+6*sin(.048*x-.7)+5*cos(.09*x)+4.9*fault+1.1*sin(.988*x)
-   const y=-16+(16+max(h+11,14+rise*(relief-7)))*end
-   const mid=min(y-1,h+4.3+sin(x*.56)),knee=mid+.38*(y-mid)
-   const cut=z-(3.18+sin(x*.144)*1.6+1.17*cos(.71*x)+.61*sin(x*1.31))*end
-   const back=z-18+2.03*sin(.234*x)+1.3*cos(.79*x)
-   rows.push([[x,-18,z],[x,mid,z],[x,knee,z-(.6+.55*cos(x*.73))*end],
-     [x,mid+(y-mid)*.92,cut+.62*end],[x,y-.42,cut],[x,y,cut-.86],
-     [x,y-.18+.47*cos(.89*x),back+4.2],[x,y-1.2,back+2.9],
-     [x,-18,back]])
- }
- return rows
-}
-export function ridgeSolids(solid){
- const rows=sections()
- for(let i=1;i<rows.length;i++){
-   const a=rows[i-1],b=rows[i]
-   const n=ceil(abs(a[0][2]-b[0][2])/.36)||1
-   for(let j=0;j<n;j++){
-     const [x,,z]=mix(a[0],b[0],(j+.5)/n)
-     solid(x-1/n,x+1/n,-18,max(a[5][1],b[5][1]),min(a[8][2],b[8][2]),z+.05)
-   }
- }
+// Water Gate side of the plains. Heights and the vegetation line share
+// this profile, so the grass stops on the actual outcrops. All distances
+// are metres. Positive depth runs from the meadow toward the sea.
+const {cos,sin,min,max}=Math
+export function smooth(a,b,x){
+ const t=min(1,max(0,(x-a)/(b-a)))
+ return t*t*(3-2*t)
 }
 
-export function plainsCliffs({tri,face,finish},pine,trace){
- const rows=sections()
- let seed=8248
- const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- for(let j=1;j<rows.length;j++){
-   const a=rows[j-1],b=rows[j]
-   const x=b[0][0],fault=sin(x*.32)+.6*cos(x*1.56)+.43*sin(.11*x)
-   const tint=fault<-.85?0x69767a:fault<-.34?0x897f74:fault<.77?0x9b8e7f:0xada08c
-   const value=.93+.19*sin(x*.75)+.12*r()
-   const light=[.24,.8,.91,1.09,1.26,1.1,.88,.79,.27]
-   for(let i=0;i<8;i++){
-     const l=value*light[i],h=value*light[i+1]
-     const rock=i===7?0x596469:i>=4?0x8b9050:tint
-     const p=a[i],q=b[i],u=b[i+1],v=a[i+1]
-     if(i===0||i>2){
-       face(p,q,u,v,rock,l,h)
-       continue
-     }
-     const peak=mix(mix(p,q,.12+.72*r()),mix(v,u,.12+.72*r()),.26+.55*r())
-     peak[2]+=(.18+.69*r())*(i===1?.48:1)
-     const f=(l+h)*.5
-     tri(p,q,peak,rock,l,l,f*.85)
-     tri(q,u,peak,rock,l*.79,h*.79,f*.74)
-     tri(u,v,peak,rock,h,h,f*1.1)
-     tri(v,p,peak,rock,h*1.05,l*1.05,f*1.17)
-     if(r()<.47){
-       const chip=mix(v,peak,.045+.12*r())
-       chip[2]+=.018
-       tri(v,chip,mix(v,p,.25+.57*r()),0x313a38,.76)
-     }
-   }
-   if(x< -52&&x> -566&&r()<.136){
-     const [tx,ty,tz]=mix(b[5],b[6],.14+.45*r())
-     pine(tri,r,tx,ty-.31,tz,2+r()*3.5,true)
-   }
+// Keep the eastern end against the headwall at the Tide Lens. The new
+// shoreline sweeps away from it in a broad arc, then follows the fields.
+export function escarpment(x){
+ const d=-x-44,open=smooth(0,75,d)
+ const bay=39+4.4*sin(d*.036)+2.2*cos(d*.083)
+ return 22.72-63*open+open*(3.5*sin(.090*d)+3.1*cos(.056*d)+1.6*sin(.183*d))+
+   smooth(257,347,d)*(-6+4.7*sin(.044*d))-bay*smooth(12,96,d)
+}
+
+export function ridge(x,z,toe){
+ const depth=toe-z
+ if(depth< -30||x> -41)return 0
+ return smooth(41,48,-x)*limestone(x,z,depth)
+}
+
+// The first bed rounds the end of the hall cliff. Carry it under the
+// cliff on one side and feather it into the bank above the pass on the other.
+export function passShoulder(x,z){
+ if(x>=-34||x<=-52||z<=5||z>=27)return 0
+ const toe=26.3+.56*cos(.64*x)+.12*sin(1.81*x)
+ return smooth(34,40,-x)*smooth(52,47,-x)*smooth(5,9,z)*smooth(toe,18.8,z)
+}
+
+export function limestone(x,z,depth){
+ // Broad grass banks climb into alternating saddles and short scarps.
+ // Let one course of stone run out before the next one breaks through.
+ const saddle=sin(.071*x+.8*cos(.043*x))+.55*cos(.153*x)+.27*sin(.278*x)
+ const shelf=3.05+1.22*sin(.103*x)+.63*sin(.26*x)
+ const bank=shelf*smooth(-24+4*cos(.125*x),3,depth)
+ const seam=.91*sin(.45*x)+.46*cos(1.14*x)+.21*sin(2.35*x)
+ const first=smooth(-2.5+1.6*sin(.14*x)+seam,5.7+.5*seam,depth)
+ const second=smooth(6+1.8*cos(.22*x)-seam,15+seam,depth)
+ const grit=.18*sin(x*1.65+z*.45)+.23*cos(x*.72-z*.65)
+ const shoulder=3.8+1.93*cos(.116*x)+.78*sin(.36*x)
+ const crown=4.4+2.54*saddle+.63*cos(.64*x)
+ const lip=.53*smooth(1.1,2.2,depth-seam)*smooth(7,3.4,depth-seam)
+ const ledge=.67*smooth(10,11.6,depth+.8*seam)*smooth(16,12,depth+.8*seam)
+ return bank+first*(shoulder+grit)+second*crown+lip+ledge
+}
+
+// Shade the exposed seams between grassy shelves. Use the mesh slope
+// for the stone itself, including the far side at the waterline.
+export function exposure(x,z){
+ if(z>30&&x< -35&&x> -811){
+   const depth=channelDepth(x,z)
+   return seams(x-63,-z,depth)*channelWeight(-x)
  }
- for(const row of [rows[0],rows[rows.length-1]]){
-   const c=mix(row[0],row[6],.52)
-   for(let i=0;i<row.length;i++)tri(c,row[i],row[(i+1)%row.length],0x827869,.74,.84,1)
- }
- trace([...rows.map(r=>r[8]),...rows.reverse().map(r=>r[0])])
- finish()
+ const seam=x> -44?0:seams(x,z,escarpment(x)-z)*smooth(660,560,-x)
+ return max(seam,passShoulder(x,z))
+}
+export function seams(x,z,depth){
+ if(depth< -6||depth>19)return 0
+ const band=.48*cos(.117*x)+.31*sin(.33*x)+.22*cos(x*1.037+z*.24)
+ const face=depth+1.44*sin(x*.4)+.6*cos(x*1.22)
+ const low=smooth(-4,1,face)*smooth(8,4,face)*smooth(-.66,.28,band)
+ const high=smooth(3,9,face)*smooth(18,12,face)*smooth(-.86,.34,sin(.071*x+.8*cos(.043*x))+.62*cos(.153*x)+.44*band)
+ return max(low,high)
+}
+
+// Positive survey Z faces the stadium. Make room for the slopes on
+// this side of the trail, including the narrow stretch behind the barns.
+// The first stretch below the stairs keeps the original beach contour.
+export function channelShore(x){
+ const s=-x,d=s-25
+ const beach=69+32*smooth(18,0,d)+smooth(13,94,d)*(6+6*cos(d*.091)+3*sin(d*.18)+1.31*cos(.45*d))
+ if(s<=32||s>=816)return beach
+ const coast=80+3.2*cos(.075*d)+2.1*sin(.142*d)+1.3*cos(.246*d)
+ const room=max(smooth(32,48,s)*smooth(93,68,s),smooth(121,147,s)*smooth(191,164,s),smooth(346,394,s)*smooth(565,533,s))
+ const bay=coast+(88+1.65*sin(.11*s)+.96*cos(.227*s)-coast)*room
+ return beach+(bay-beach)*smooth(32,50,s)*smooth(816,766,s)
+}
+
+const channelWeight=s=>smooth(34,53,s)*smooth(811,730,s)
+function channelDepth(x,z,shore=channelShore(x)){
+ const s=-x
+ const clear=max(smooth(75,52,s),smooth(122,146,s)*smooth(191,166,s),
+   smooth(341,390,s)*smooth(573,536,s))
+ const apron=42.5+1.85*cos(.057*s)
+ const start=apron+(56.5-apron)*clear
+ return 30*(z-start)/(shore-10.5-start)-14
+}
+
+// Use the same two limestone courses as the Water Gate bank, offset
+// along the trail so the saddles and seams don't mirror one another.
+export function channelHill(x,z,base,shore){
+ if(z<37||x>=-35||x<=-811)return base
+ const depth=channelDepth(x,z,shore)
+ if(depth<=-14)return base
+ const bed=8.6+1.3*smooth(67,104,-x)
+ const lift=max(0,bed-base)*smooth(-12,14,depth)
+ const stand=smooth(152,196,-x)*smooth(382,337,-x)
+ const screen=(19.25+.63*cos(x*.24)+.31*sin(x*.61)-base)*smooth(-13,15,depth)*stand
+ const relief=max(limestone(x-63,-z,depth)+lift,screen)
+ // Round the higher tufts of grass into the skyline.
+ const shoulder=21.1+.63*cos(x*.21+z*.33)-base
+ const rise=relief<shoulder?relief:shoulder+3*(1-Math.exp((shoulder-relief)/3))
+ return base+rise*smooth(-14,-3,depth)*channelWeight(-x)
 }

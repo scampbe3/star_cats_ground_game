@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {patch} from './botany.js'
+import {agedPaint,damage,drift,ruinCollision} from './dial-wreckage.js'
 
 const {sin,cos,PI,abs,hypot}=Math
 const chalk=0xffefcf,concrete=0xc7bda8,red=0xcd4f31,teal=0x296266,
@@ -9,13 +10,17 @@ const axis=4.45,radius=1.055
 const rim=a=>[radius*cos(a),axis+radius*sin(a)]
 
 // The local front faces +X. Turning a post rotates the dial and hoop,
-// but the telltales on all three hills stream in the same direction.
+// but all surviving telltales stream in the same direction.
 export function windVanes(solid,k,scene,sites){
  const ivy=k&&patch(),tails=[]
- if(k)k.group('plainVanes')
- for(const [site,[x,y,z,angle=0,s=1]] of sites.entries()){
+ for(const [site,[x,y,z,angle=0,s=1,age=0]] of sites.entries()){
+   if(k)k.group(age?'plainOldDial'+age:'plainVanes')
    const u=cos(angle),v=sin(angle)
-   const point=(a,h,d=0)=>[x+s*(a*v+d*u),y+h*s,z+s*(d*v-a*u)]
+   const lean=[0,.034,-.127,.158,-.155][age]
+   const point=(a,h,d=0)=>{
+     a+=lean*Math.max(0,h-.22)
+     return [x+s*(a*v+d*u),y+h*s,z+s*(d*v-a*u)]
+   }
    if(solid){
      const box=(w,b,h,d,flags)=>{
        const a=s*(w*abs(v)+d*abs(u)),c=s*(w*abs(u)+d*abs(v))
@@ -24,6 +29,10 @@ export function windVanes(solid,k,scene,sites){
      // Match the clipped corners of the plinth as it turns on the hill.
      const toe=s*(.74*Math.max(abs(u),abs(v))+.43*Math.min(abs(u),abs(v)))
      solid(x-toe,x+toe,y-1.2*s,y+.22*s,z-toe,z+toe,{step:true})
+     if(age){
+       ruinCollision(solid,point,s,age)
+       continue
+     }
      box(.399,.22,2.12,.34)
      box(.27,2.12,3.46,.21)
      // The camera can see through the hoop. Only its rim and axle
@@ -36,8 +45,9 @@ export function windVanes(solid,k,scene,sites){
      box(.048,5.49,5.98,.048)
      continue
    }
-   const face=(p,col,m='iron')=>k.face(p.map(q=>point(...q)),col,m)
-   const rod=(a,b,r,c,n=6)=>k.beam(point(...a),point(...b),s*r,c,'iron',n,true)
+   const paint=agedPaint(age)
+   const face=(p,col,m='iron')=>k.face(p.map(q=>point(...q)),m==='lit'?col:paint(col),m)
+   const rod=(a,b,r,c,n=6)=>k.beam(point(...a),point(...b),s*r,paint(c),'iron',n,true)
    // Counterclockwise profiles, extruded towards the viewer.
    function panel(shape,d,D,c,m){
      const lo=shape.map(([a,h])=>[a,h,d]),hi=shape.map(([a,h])=>[a,h,D])
@@ -54,6 +64,7 @@ export function windVanes(solid,k,scene,sites){
    // The same clipped casting runs through the foot, painted band and
    // shoulder, with a pair of narrow reveals for the enamel end caps.
    let prev
+   const breakAt=age===4?.61:age===3?2.59:Infinity
    for(const [h,w,d,e,c,m] of [
      [-1.2,.765,.765,.29],[.164,.765,.765,.29,concrete,'wall'],
      [.22,.71,.71,.28,chalk,'wall'],[.22,.472,.39,.124,concrete,'wall'],
@@ -64,14 +75,19 @@ export function windVanes(solid,k,scene,sites){
      [3.23,.242,.216,.062,teal],[3.26,.221,.19,.06,jade],
      [3.26,.131,.13,.046,iron],[3.441,.131,.13,.046,bronze]
    ]){
+     if(h>breakAt)break
      const ring=[[-w+e,-d],[w-e,-d],[w,-d+e],[w,d-e],[w-e,d],[-w+e,d],[-w,d-e],[-w,-d+e]].map(([a,b])=>[a,h,b])
+     if(h===breakAt)for(const [j,q] of ring.entries())
+       q[1]+=(age===4?.21:.012)+.16*sin(j*2.4+age)+.07*cos(j*4.4)
      if(prev)for(let j=0;j<8;j++){
        const n=(j+1)%8
        face([prev[j],ring[j],ring[n],prev[n]],c,m)
      }
      prev=ring
    }
-   face(prev.reverse(),gold)
+   face(prev.reverse(),age>=3?0x6c5745:gold,age>=3?'wall':'iron')
+   if(age)damage(age,face,rod,plate,point,s)
+   if(age===4){drift(k,point,s);continue}
    // The green box is proud of the casting. A porcelain meter and the
    // last few live lights sit above the horizontal louvres.
    plate(-.32,.32,.715,2.02,.296,.33,iron)
@@ -79,37 +95,43 @@ export function windVanes(solid,k,scene,sites){
    plate(-.347,.347,1.975,2.038,.302,.487,jade)
    plate(-.225,.225,.867,1.233,.362,.383,ink)
    for(let i=0;i<5;i++){
+     if(age===2&&i===2||age===3&&i%2===0)continue
      const h=.893+i*.07
      plate(-.211,.211,h,h+.032,.38,.426,i===1?patina:jade)
    }
    for(let i=0;i<4;i++){
      const a=i*.104-.199
-     plate(a,a+.081,1.3,1.366,.368,.387,i<3-site%2?amber:iron,'lit')
+     const powered=i<(age?age===1?1:0:3-site%2)
+     plate(a,a+.081,1.3,1.366,.368,.387,powered?amber:iron,age&&!powered?'iron':'lit')
    }
    const dial=(r,b,t,c,n=18)=>rod([0,1.675,b],[0,1.675,t],r,c,n)
    dial(.243,.366,.435,ink)
    dial(.221,.431,.454,bronze)
-   dial(.19,.451,.462,chalk)
-   for(let j=-5;j<=5;j++){
+   dial(.19,.451,.462,age===3?ink:chalk)
+   for(let j=-5;age<3&&j<=5;j++){
      const a=j*.409,len=j%2?.12:.143
      rod([len*sin(a),1.675+len*cos(a),.464],[.168*sin(a),1.675+.168*cos(a),.464],.009,j>3?red:ink,4)
    }
-   const reading=.87-site*.52
-   rod([0,1.675,.471],[.139*sin(reading),1.675+.139*cos(reading),.471],.011,red)
-   dial(.035,.463,.493,ink,8)
+   const reading=age===2?2.83:.87-site*.52
+   if(age<3){
+     rod([0,1.675,.471],[.139*sin(reading),1.675+.139*cos(reading),.471],.011,red)
+     dial(.035,.463,.493,ink,8)
+   }
    for(const a of [-.266,.266])for(const h of [.793,1.919])
      rod([a,h,.365],[a,h,.387],.02,gold)
    // Two inset channels and copper feeds run up the rear casting.
    for(const side of [-1,1]){
      const a=side*.145
      rod([a,.37,-.317],[a,2.1,-.317],.042,teal)
-     rod([a,2.09,-.317],[a*.49,2.62,-.222],.034,bronze)
+     rod([a,2.09,-.317],[age===3?a*1.68:a*.49,age===3?2.43:2.62,-.222],.034,bronze)
    }
    for(const h of [.59,1.64,2.01])plate(-.27,.27,h,h+.069,-.368,-.292,iron)
+   if(age===3)continue
    // An annulus with shared faces at each bend. Rounded brass lips and
    // a dark inner edge keep it legible both against sky and against grass.
    const loop=(i,r,d)=>[r*cos(i*PI/18),axis+r*sin(i*PI/18),d]
    for(let i=0;i<36;i++){
+     if(age===2&&i>=1&&i<8)continue
      const brass=i%9===0?teal:i===7||i===20||i===31?patina:bronze
      const band=[[1,.048],[1,-.048],[1.083,-.048],[1.116,-.021],[1.116,.021],[1.083,.048]]
      for(let j=0;j<band.length;j++){
@@ -119,7 +141,8 @@ export function windVanes(solid,k,scene,sites){
    }
    rod([0,3.317,0],[0,axis,0],.058,teal)
    // A long red needle and short gold counterweight on the same spindle.
-   const needle=(p,c)=>panel(p.map(([w,h])=>[w*.84+.543*h,axis+h*.84-.543*w]),-.039,.039,c)
+   const ca=age===2?-.78:.84,sa=age===2?-.626:.543
+   const needle=(p,c)=>panel(p.map(([w,h])=>[w*ca+sa*h,axis+h*ca-sa*w]),-.039,.039,c)
    needle([[-.093,0],[.093,0],[0,.963]],red)
    needle([[-.075,-.48],[.075,-.48],[.095,.005],[-.095,.005]],gold)
    rod([0,axis,-.133],[0,axis,.133],.181,teal,14)
@@ -129,8 +152,11 @@ export function windVanes(solid,k,scene,sites){
    rod([0,5.972],[0,6.059],.067,gold)
    for(const [j,h] of [5.876,5.657].entries()){
      rod([0,h-.093],[0,h+.093],.051,bronze)
-     tails.push({x,y:y+h*s,z,scale:s,j,phase:site*2.44+.39*j})
+     if(age===2&&!j)continue
+     const [tx,ty,tz]=point(0,h)
+     tails.push({x:tx,y:ty,z:tz,scale:s,age,j,phase:site*2.44+.39*j})
    }
+   if(age)continue
    for(const side of [-1,1]){
      const a=side*.44
      ivy.tuft(...point(a,.098,.335),.69*s,.5*s,angle+side*.67,8,.92)
@@ -148,8 +174,8 @@ export function windVanes(solid,k,scene,sites){
  const strips=telltales(scene,tails)
  return (t,cam)=>{
    const {x,z}=cam.position
-   growth.visible=sites.some(([a,,b])=>hypot(x-a,z-b)<91)
-   strips(t,sites.some(([a,,b])=>hypot(x-a,z-b)<395))
+   growth.visible=sites.some(([a,,b,,,age])=>!age&&hypot(x-a,z-b)<91)
+   strips(t,tails.some(q=>hypot(x-q.x,z-q.z)<395))
  }
 }
 
@@ -159,8 +185,8 @@ function telltales(scene,tails){
  const n=25,index=[],color=[]
  const position=new T.BufferAttribute(new Float32Array(tails.length*(n+1)*9),3)
  const geo=new T.BufferGeometry()
- for(const {j} of tails)for(let i=0;i<=n;i++){
-   const dye=new T.Color(i===3||i===4?0xffd89a:j?0xde582e:0xf0763f)
+ for(const {j,age} of tails)for(let i=0;i<=n;i++){
+   const dye=new T.Color(i===3||i===4?0xffd89a:age===2?0xb76032:age?(j?0xc8582c:0xe76f35):j?0xde582e:0xf0763f)
    for(let h=0;h<3;h++){
      const a=color.length/3
      color.push(...dye.clone().multiplyScalar([.64,.96,1.18][h]).toArray())
@@ -178,15 +204,16 @@ function telltales(scene,tails){
    mesh.visible=visible
    if(!visible)return
    let i=0
-   for(const {x,y,z,j,scale,phase} of tails){
-     const reach=j?2.36:3.48
+   for(const {x,y,z,j,scale,age,phase} of tails){
+     const reach=age===2?.82:age===1?(j?1.26:2.61):j?2.36:3.48
      for(let k=0;k<=n;k++){
        // Double the edges of the cream cloth band for a crisp seam.
        const u=(k-(k>=3?1:0)-(k>=5?1:0))/(n-2),r=u*scale,p=phase+t*5.2-u*reach*3.31
        const dx=r*(.34*sin(1.28*t)+.14*cos(p*.68)+.08*sin(p*1.74))
        const dy=r*(-.26-.29*j+.17*sin(p)+.074*cos(1.42*p)+.21*sin(t*1.49))
        for(let h=-1;h<=1;h++){
-         const fold=h*scale*(1-.34*u),cut=k===n&&h===0?.116:0
+         const tear=age&&u>.52?.44*(1+sin(3.82*k+h))*.5:0
+         const fold=h*scale*(1-.34*u-tear),cut=k===n&&h===0?(age?.28:.116):0
          position.setXYZ(i++,x+dx+fold*.049*u*sin(p),y+dy+fold*.079,z+r*reach-cut*scale)
        }
      }

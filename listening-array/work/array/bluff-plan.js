@@ -169,6 +169,15 @@ export const archiveShore=[
  [89.1,-379.8,4.4,5.2,-6.3],[92.3,-375.6,4.8,4.9,-1.1],
  [85.2,-379,3.4,3.6,-9.6],[85.8,-375.1,2.1,2.7,-12.6]
 ]
+// The archive lawn turns north here. Wrap the bedding around that
+// return, with a few low, wave-cut shelves at the foot of the bluff.
+export const archiveReturn=[
+ [25.03,-398.29,4.62,4.1,-1.54],[24.86,-403.84,4.78,5.12,.42],
+ [25.92,-409.77,4.65,5.17,-.29],[25.15,-415.13,5.62,5.4,-.91],
+ [22.83,-420.52,4.85,4.95,.19],[22.72,-425.64,3.9,4.17,-2.07],
+ [20.37,-401.54,3.7,4.39,-7.61],[20.88,-407.77,2.98,3.56,-10.57],
+ [20.72,-416.93,3.63,3.76,-5.94],[17.99,-419.46,2.39,3.14,-10.72]
+]
 // A block fallen from the ridge into the narrow cleft behind the nursery.
 // The edges are chipped back toward its flat upper face.
 export const nurseryRock=[
@@ -222,7 +231,7 @@ export function bluffSolids(solid){
    [26,34,-268,7.7],[34,44,-269,9.5]])solid(a,b,-17,h,n,-258)
  for(let j=0;j<13;j++)toe(80+j*6.5,-274+sin(j*.51)*5,6.94,6.8,10+6*sin(j*.67))
  for(const [x,z,w,d,h] of spillwaySpurs)toe(x,z,w,d,h)
- for(const [x,z,w,d,h] of archiveShore)toe(x,z,w*.74,d*.74,h)
+ for(const [x,z,w,d,h] of [...archiveShore,...archiveReturn])toe(x,z,w*.74,d*.74,h)
  // Fit the collision to the same broken perimeter as the cap.
  const zs=nurseryRock.map(p=>p[1]),end=max(...zs)
  for(let z=min(...zs);z<end;z+=.36){

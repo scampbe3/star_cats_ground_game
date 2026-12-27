@@ -3,6 +3,9 @@ import {random} from './highland-stone.js'
 import {homes} from './common-plan.js'
 import {commonHome} from './common-home.js'
 import {commonPump} from './common-pump.js'
+import {commonDew} from './common-dew.js'
+import {commonClinic} from './common-clinic.js'
+import {commonGarage} from './common-garage.js'
 import {commonMarket} from './common-market.js'
 
 const floor=7.45
@@ -160,6 +163,9 @@ function fragments(k){
 export function longCommon(solid,k,ivy,scene){
  for(const house of homes)commonHome(solid,k,ivy,...house)
  commonMarket(solid,k,ivy)
+ const dew=commonDew(solid,k,ivy,scene)
+ commonClinic(solid,k,ivy,scene)
+ commonGarage(solid,k,ivy,scene)
  const pump=commonPump(solid,k,ivy,scene)
  if(solid){
    for(const [x,z] of lights)solid(x-.154,x+.154,floor,floor+5.14,z-.154,z+.154)
@@ -196,5 +202,6 @@ export function longCommon(solid,k,ivy,scene){
  return (t,cam)=>{
    for(const m of lamps)m.visible=cam.position.distanceToSquared(m.position)<180**2
    pump(t,cam)
+   dew(t,cam)
  }
 }

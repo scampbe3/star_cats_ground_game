@@ -1,3 +1,8 @@
+import {bedsGround} from './sheer-beds.js'
+import {insideGuardCut} from './guard-cut.js'
+import {terraceY} from './wastes-land.js'
+import {turnedCell} from './plains-bend.js'
+import {makeCove,makeChannel} from './plains-cove.js'
 import {makePlains} from './plains-plan.js'
 // The last twelve columns follow the curved cliff lip. The same triangulation is
 // used for the land, Rose's contact point and the bases of the grass clumps.
@@ -53,7 +58,7 @@ export function bankZ(x){
  return bank[i]+(bank[i+1]-bank[i])*(u-i)
 }
 export function flippedCell(i,j){
- return j< -167&&j>=z0&&i>=x0&&i<5&&bankZ(i)===j&&bankZ(i+1)===j+1
+ return turnedCell(i,j)||j< -167&&j>=z0&&i>=x0&&i<5&&bankZ(i)===j&&bankZ(i+1)===j+1
 }
 const W=x1-x0+1,H=z1-z0+1
 const rim=new Float32Array(H),height=new Float32Array(W*H)
@@ -135,14 +140,16 @@ for(let z=z0;z<=z1;z++){
   }
  }
 }
-const plains=makePlains(z=>gridY(x0,z))
+export const plains=makePlains(z=>gridY(x0,z),gridY)
+export const cove=makeCove(plains),channel=makeChannel(cove.ground)
 function row(z){return min(z1-1,max(z0,floor(z)))}
 export function coastEdge(z){
  const j=row(z),t=min(1,max(0,z-j))
  return rim[j-z0]*(1-t)+rim[j+1-z0]*t-.75
 }
 export function ground(x,z){
- if(x<x0)return plains(x,z)
+ if(z>=332)return insideGuardCut(x,z)?terraceY:bedsGround(x,z,plains(x,z))
+ if(x<x0)return bedsGround(x,z,channel.ground(x,z))
  if(z<z0||z>z1||z< -167&&z<bankZ(x))return -14
  const j=row(z),v=min(1,max(0,z-j))
  const ax=gridX(x1,j)-12,bx=gridX(x1,j+1)-12

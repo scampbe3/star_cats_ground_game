@@ -168,20 +168,6 @@ function primaryWeapon(pistol,cell=0xffbe58){
 }
 const templates=[],guns=[]
 let scabbard
-function weaponDock(){
- const dock=new T.Group(),{put,block,tube,finish}=parts()
- dock.name='Magnetic latch'
- const shell=new RoundedBoxGeometry(1,1,1,1,.17)
- put(shell,-.052,-.091,-.191,.134,.141,.177,0x191c2a)
- put(shell,-.052,-.091,-.258,.15,.129,.05,0x394456)
- for(const s of [-1,1]){
-   tube(-.052+s*.077,-.091,-.248,.033,.012,.033,0xce4b20,0,0,0,Math.PI/2)
-   tube(-.052+s*.085,-.091,-.248,.02,.006,.02,0x151c2a,0,0,0,Math.PI/2)
- }
- block(-.052,-.091,-.281,.102,.115,.016,0x13192a)
- finish(dock)
- return dock
-}
 export async function assets(withShip=false){
  const files=['cat','jackal','brute']
  // The stride probes inject just the first three rigs. The game includes
@@ -200,43 +186,41 @@ export async function assets(withShip=false){
  }))
  window.payload=null
 }
-function dockWeapon(mount,i){
- if(i){
-   mount.position.set(-.072,-.162,-.332)
-   mount.rotation.set(0,Math.PI/2,.805,'ZXY')
- }else{
-   mount.position.set(.249,.235,-.301)
-   mount.rotation.set(0,Math.PI/2,Math.PI-.73,'ZXY')
- }
-}
-// The gameplay meshes switch slots immediately. During the brief handoff,
-// draw both sets on the moving grip and chest, sharing the original buffers.
-function drawLayers(gun,back,loadout,sheath){
- const layers=loadout.map((held,i)=>{
-   const hand=new T.Group(),rack=new T.Group()
-   hand.add(...held.map(m=>m.clone()))
-   rack.add(...(i?loadout[0]:sheath).map(m=>m.clone()))
-   dockWeapon(rack,i)
-   gun.parent.add(hand);back.add(rack)
-   const materials=[]
-   for(const mount of [hand,rack])mount.traverse(m=>{
-     if(!m.isMesh)return
-     m.material=m.material.clone()
-     m.material.transparent=true
-     materials.push(m.material)
-   })
-   return {hand,rack,materials}
- })
- return weight=>layers.forEach(({hand,rack,materials},i)=>{
-   const alpha=i?weight:1-weight
-   hand.visible=rack.visible=weight!==null&&alpha>.001
-   if(!hand.visible)return
-   hand.position.copy(gun.position);hand.quaternion.copy(gun.quaternion)
-   for(const m of materials){
-     if(m.uniforms?.intensity)m.uniforms.intensity.value=alpha
-     else m.opacity=alpha
+// One physical copy per weapon. The scabbard stays on the chest bone
+// while the grip moves to the right palm and the energy edge extends.
+function fitRack(back,gun,loadout){
+ const sheath=scabbard.clone(),sling=new T.Group()
+ const [grip,beam]=loadout[1]
+ sheath.name='Back weapon'
+ sheath.position.set(-.31,.228,-.18)
+ const angle=1.01
+ sheath.rotation.set(0,-Math.PI/2,Math.PI+angle,'ZXY')
+ // Take the round hilt from the shoulder side. Turn the grip frame
+ // about its axis while keeping the curved scabbard flat on the back.
+ const grasp=-1.8
+ sheath.rotateY(grasp)
+ for(const mesh of sheath.children)mesh.rotateY(-grasp)
+ sling.name='Shotgun sling'
+ // Local +Z on the shotgun follows the scabbard's +Y. Offset the
+ // sights just below the collar, with both pieces on the same plane.
+ const s=Math.sin(angle),c=Math.cos(angle),along=.2,below=.252
+ sling.position.set(sheath.position.x+along*s-below*c,sheath.position.y-along*c-below*s,-.19)
+ sling.rotation.set(0,Math.PI/2,angle-Math.PI/2,'ZXY')
+ back.add(sheath,sling)
+ gun.add(beam)
+ let held
+ return index=>{
+   if(held!==index){
+     held=index
+     const stock=index===0?gun:sling
+     stock.add(...loadout[0])
+     const mount=index===1?gun:sheath
+     mount.add(grip)
    }
- })
+   const length=gun.userData.edgeLength??1
+   beam.visible=index===1&&length>.001
+   beam.scale.set(1,length,length)
+ }
 }
 export function makeActor(cat,brute=false,vex=false,reserve=null){
  const unit=reserve?specialists.findIndex(s=>s.name===reserve):-1
@@ -249,14 +233,9 @@ export function makeActor(cat,brute=false,vex=false,reserve=null){
  const tail=vex?rig.getObjectByName('vexTail'):null
  // Carry the spare on the chest bone so it follows spine twist, climbing,
  // tumbles and ragdoll motion without having to solve a second hand pose.
- const back=cat?weaponDock():null
- const holster=cat?new T.Group():null
- const sheath=cat?scabbard.children.map(m=>m.clone()):null
- if(back){
-   holster.name='Back weapon'
-   back.add(holster)
-   rig.getObjectByName('chest').add(back)
- }
+ const back=cat?new T.Group():null
+ const equip=cat?fitRack(back,gun,loadout):null
+ if(back)rig.getObjectByName('chest').add(back)
  const muzzle=new T.Object3D()
  muzzle.name='Muzzle'
  gun.add(muzzle)
@@ -291,15 +270,11 @@ export function makeActor(cat,brute=false,vex=false,reserve=null){
   const last=gun.userData.primary
   if(last===i)return
   // Keep the gun pivot, tracks and muzzle object stable for IK and export.
-  if(last!==undefined)gun.remove(...loadout[last])
-  gun.add(...loadout[i])
   gun.userData.primary=i
-  if(back){
-    holster.clear()
-    // Point the grip and double bore over the off shoulder, leaving the
-    // reticle clear even with the camera tight to Rose's firing shoulder.
-    holster.add(...(i?loadout[0]:sheath))
-    dockWeapon(holster,i)
+  if(cat)finishDraw()
+  else{
+    if(last!==undefined)gun.remove(...loadout[last])
+    gun.add(...loadout[i])
   }
   if(unit>=0)muzzle.position.fromArray(guns[type][0].userData.bore)
   else if(i&&cat)muzzle.position.set(...bladeTip)
@@ -321,15 +296,15 @@ export function makeActor(cat,brute=false,vex=false,reserve=null){
  // Match the officer's ivory armor to the armory model.
  if(reserve==='Gallows')skin.material.metalness=.68
  const solve=unit>=0?reserveMotion(rig,gun,unit):motion(rig,cat,gun,back,offhand)
- let layers,changing=false
  function finishDraw(){
-   if(!changing)return
-   changing=false;layers(null)
-   for(const mesh of [...loadout.flat(),...sheath])mesh.visible=true
+   if(!cat)return
+   gun.userData.edgeLength=1
+   equip(gun.userData.primary)
  }
  function pose(options){
    if(vex)wieldPair(gun.userData.primary,options?.vex)
-   solve(options)
+   const held=solve(options)
+   if(cat)equip(gun.visible?held:-1)
    if(tail){
      const {t=0,phase=0,move=0,air=0,turn=0,loop=null,roll=0}=options||{}
      const idle=loop===null?t*2.9:loop*2*Math.PI
@@ -340,14 +315,6 @@ export function makeActor(cat,brute=false,vex=false,reserve=null){
        (1-tuck)*(-.12*move+.14*move*Math.cos(stride-.44)-.23*turn)+.95*tuck,
        (1-tuck)*(.068*Math.sin(idle+.6)-.105*move*Math.cos(stride*2)))
    }
-   const draw=options?.draw
-   if(!cat||!(draw>0&&draw<1)){finishDraw();return}
-   layers??=drawLayers(gun,back,loadout,sheath)
-   if(!changing){
-     changing=true
-     for(const mesh of [...loadout.flat(),...sheath])mesh.visible=false
-   }
-   layers(T.MathUtils.smoothstep(draw,.31,.69))
  }
  pose()
  const actor={root,rig,gun,offhand,back,muzzle,offMuzzle,skin,pose,finishDraw,cat,brute,vex,setPrimary,get primary(){return gun.userData.primary}}

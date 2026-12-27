@@ -181,6 +181,7 @@ function material(scene){
     #endif
     uniform float clock;
     attribute vec3 habit;
+    attribute float fieldEnd;
     varying vec3 tint;
     varying vec2 tex;
     void main(){
@@ -208,9 +209,10 @@ function material(scene){
         tint*=mix(vec3(1.),vec3(1.08,1.05,.93)*(.9+.25*smoothstep(-.4,.91,gust)),e);
       }
       float d=length(cameraPosition-p);
-      // Taper low meadow growth into the painted ground past the second
-      // bay. Taller hanging foliage and the flowers keep their silhouette.
-      p.y-=habit.z*1.14*(smoothstep(48.,94.,d)+1.-smoothstep(.91,1.95,d));
+      // The fields thin out in overlapping bands. Keep the original fade
+      // on other ground cover, and the same close-camera clearance everywhere.
+      float retreat=fieldEnd>0.?smoothstep(.65*fieldEnd,fieldEnd,d):smoothstep(48.,94.,d);
+      p.y-=habit.z*1.14*(retreat+1.-smoothstep(.91,1.95,d));
       vec4 mvPosition=modelViewMatrix*vec4(p,1.);
       gl_Position=projectionMatrix*mvPosition;
       #include <fog_vertex>
@@ -233,6 +235,7 @@ function material(scene){
  // of the colour shader. Keep the shadow silhouette thin in the distance.
  mat.map=mat.uniforms.sheet.value
  mat.alphaTest=.76
+ mat.defaultAttributeValues.fieldEnd=[0]
  foliage.set(scene,mat)
  return mat
 }
@@ -425,6 +428,7 @@ export function vines(scene,groups,flowers=[]){
  const garden=random(1143),sway=random(8251),pack=patch(),city=patch()
  for(const [x,y,z,width,drop,axis,rise,facing,site] of groups){
    const patchForWall=z< -89?city:pack
+   const shade=site?.shade??1
    // Independently seeded colonies leave adjoining facades unchanged.
    const rnd=site?random(site.seed):garden,spray=site?random(site.seed+7108):sway
    const front=axis==='x'
@@ -445,7 +449,7 @@ export function vines(scene,groups,flowers=[]){
          const h=split?rise*t+a:a,r=nodes(.37,.71)*(1.2-.63*t)
          const u=split?width*.18*sign+.24*sin(5*t):s,d=nodes(.062,.13)
          patchForWall.card(point(u-r,h-.68*r,d),point(u+r,h-.92*r,d+.057),
-           point(u+r*.82,h+.65*r,d),point(u-r*.65,h+r,d+.03),8,.008,nodes(.52,.91))
+           point(u+r*.82,h+.65*r,d),point(u-r*.65,h+r,d+.03),8,.008,shade*nodes(.52,.91))
        }
      }
    }
@@ -462,21 +466,21 @@ export function vines(scene,groups,flowers=[]){
        patchForWall.card(point(b-.011,l+.045,out),point(b+.011,l+.045,out),
          point(a+.011,h+.04,depth),point(a-.011,h+.04,depth),15,.007,.65)
        patchForWall.card(point(b-w,l,out+.02),point(b+w,l,out),point(a+w,h+overlap,depth+.01),
-         point(a-w,h+overlap,depth),i===0?12:rnd()<.57?13:14,.012,rnd(.82,1.08))
+         point(a-w,h+overlap,depth),i===0?12:rnd()<.57?13:14,.012,shade*rnd(.82,1.08))
        // Cross the hanging sprays at an angle so a side view still
        // shows leaves and the growing tips bow away from the facade.
        if(j===peak||spray()<.54){
          const t=spray(-.19,.19),u=spray(.16,.29)
          patchForWall.card(point(b-t,l-.05,out-u),point(b+t,l-.05,out+u),
-           point(a+t,h+.08,depth+u),point(a-t,h+.08,depth-u),i?14:13,.018,spray(.69,.99))
+           point(a+t,h+.08,depth+u),point(a-t,h+.08,depth-u),i?14:13,.018,shade*spray(.69,.99))
        }
        a=b;depth=out
      }
      const r=rnd(.29,.55),offset=rnd(.13,.32),crown=rnd(.12,.53)
      patchForWall.card(point(s-r,-.31,offset),point(s+r,-.31,offset+.04),
-       point(s+r,crown,0),point(s-r,crown,-.062),8,.014,rnd(.93,1.15))
+       point(s+r,crown,0),point(s-r,crown,-.062),8,.014,shade*rnd(.93,1.15))
      patchForWall.card(point(s-.11,-.24,.37),point(s+.16,-.24,-.22),
-       point(s+.19,crown+.14,-.37),point(s-.08,crown,.31),8,.023,spray(.81,1.06))
+       point(s+.19,crown+.14,-.37),point(s-.08,crown,.31),8,.023,shade*spray(.81,1.06))
    }
  }
  const rnd=garden
@@ -492,19 +496,19 @@ export function vines(scene,groups,flowers=[]){
  }
  // Wind-blown seeds catch in the joints and at the foot of the broken
  // ramp. Keep the middle of the plaza open. Reuse the ivy atlas and draw.
- for(const [x,z,w,d,h] of [
+ for(const [x,z,w,d,h,y=4] of [
    [-12,-239,3,1,.48],[-7.7,-247,3.3,1.1,.7],[-25,-240,2.8,.9,.6],
    [-25,-224,2,.38,.39],[-16.8,-191.2,1.7,.72,.58],[-16.9,-205.55,1.24,.68,.45],
    [-29,-188.8,4,.35,.62],[-40,-181,3,.42,.85],[.14,-230,2.2,1.8,.47],
    [23,-206,1.3,.53,.56],[1,-239.8,1.8,.28,.45],[25.6,-239.77,2,.23,.64],
    [-150,-208,2.4,.52,.74],[-185,-207.8,3,.45,.77],[-147,-235.23,1.45,.41,.59],
-   [-46.76,-108,.61,2,.56],[-46.75,-161,.57,2.1,.55],[-57.93,-118,.56,1.4,.62],
+   [-46.76,-108,.61,2,.56],[-46.75,-161,.57,2.1,.55],[-64.55,-112.23,.69,.89,.4,3.89],
    [-64.04,-147.75,.45,2,.64],[-51,-95.09,2.2,.41,.63],[-46.69,-171,.47,2,.61],
    [-38.14,-103.38,1.69,.34,.44],[-28.29,-96.68,1.8,.34,.56]
  ]){
    for(let i=0;i<49;i++){
      const u=rnd(-1,1),v=rnd(-1,1)*(1-u*u)
-     pack.tuft(x+u*w,3.97,z+v*d,rnd(.32,.77),h*rnd(.28,1.05)*(1-.62*u*u),rnd(0,6.28),i%4?6:8,rnd(.73,1.15))
+     pack.tuft(x+u*w,y-.03,z+v*d,rnd(.32,.77),h*rnd(.28,1.05)*(1-.62*u*u),rnd(0,6.28),i%4?6:8,rnd(.73,1.15))
    }
  }
  return [pack.finish(scene,'Array · wild ivy and flowers'),city.finish(scene,'Court · hanging ivy')]

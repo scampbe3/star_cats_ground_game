@@ -1,14 +1,26 @@
-import {farX} from './plains-plan.js'
+import {poolY,inSump} from './quay-plan.js'
+import {craterFloor,inBasin} from './wastes-land.js'
+import {farX,north,south as endOfFields} from './plains-plan.js'
 import {ground as land,coastEdge as lip,flippedCell} from './heights.js'
 import {stadiumHeight} from './tide-stadium.js'
 import {botanicalWater} from './botanical.js'
 import {bluffHeight} from './bluff-plan.js'
 import {riverWater} from './river-plan.js'
 import {highlandGround,highlandWater} from './highland-plan.js'
-export const ground=(x,z)=>z<=-500?Math.max(bluffHeight(x,z),highlandGround(x,z)):z<=-268?bluffHeight(x,z):z< -259&&x> -45?-18.6:z>=112?stadiumHeight(x,z):land(x,z)
+// The lagoon and its fields share a walk surface with the rendered grid.
+export function ground(x,z){
+ if(z<=-500)return Math.max(bluffHeight(x,z),highlandGround(x,z))
+ if(z<=-268)return bluffHeight(x,z)
+ if(z< -259&&x> -45)return -18.6
+ if(z>=112&&z<940&&x> -110&&Math.hypot(x,z-224)<119)return stadiumHeight(x,z)
+ if(z>93&&z<332&&x>=-25)return -18
+ return land(x,z)
+}
 ground.flippedCell=flippedCell
-export const south=333,westLimit=z=>z> -76&&z<93?1-farX:z>=94?111:z<=-188?190:z<=-94?75:21
+export const south=endOfFields,westLimit=z=>z>north?1-farX:z<=-188?190:z<=-94?75:21
 export function waterAt(x,z){
+ if(inSump(x,z))return poolY
+ if(inBasin(x,z))return craterFloor-20
  if(z< -348){
    if(x>=40.1&&x<=77.8&&z>=-428.9&&z<=-405.1)return .42
    const bath=botanicalWater(x,z)
@@ -27,6 +39,7 @@ export function waterAt(x,z){
  return x>=-22&&x<=-11&&z>=-201.5&&z<=-195.5?3.88:-14
 }
 export function coastEdge(z,y){
+ if(z>=332)return 629
  if(z>=94)return 111
  if(z<=-258)return z<=-479?472:255
  if(z<=-188)return 44
@@ -38,7 +51,7 @@ export function slope(x,z,out){
  return out.set(ground(x-h,z)-ground(x+h,z),h*2,ground(x,z-h)-ground(x,z+h)).normalize()
 }
 export function groundRange(p,d,len,pad=0){
- if(Math.min(p.y,p.y+len*d.y)>18+pad&&Math.min(p.z,p.z+len*d.z)>-500)return len
+ if(Math.min(p.y,p.y+len*d.y)>134+pad&&Math.min(p.z,p.z+len*d.z)>-500)return len
  let u=0,a=p.y-pad-ground(p.x,p.z)
  if(a<-.0001)return 0
  while(u<len){
@@ -48,3 +61,4 @@ export function groundRange(p,d,len,pad=0){
  }
  return len
 }
+

@@ -1,3 +1,13 @@
+import {quayEntry} from './quay-plan.js'
+import {onPlains,onTown,survey,turn} from './plains-bend.js'
+import {avenue} from './plains-plan.js'
+import {junction,roadZ} from './common-bend.js'
+import {wash,extension} from './badlands-plan.js'
+import {bridgeControl} from './bridge-control.js'
+import {captainSwitch} from './badlands-sites.js'
+import {mineLift} from './mine-lift.js'
+import {roadBike} from './badlands-bridges.js'
+import {campLane,craterLane,gateS,farmPoint,farmYaw,westFork,eastFork} from './wastes-land.js'
 import * as T from 'three'
 import {pressBlade,advanceBlade,bladeCombat,interruptBlade,bladeMotion,breakerVelocity} from '../melee.js'
 import {blockTime} from '../blade.js'
@@ -17,22 +27,41 @@ import {buildScene} from './scene.js'
 import {gateMotion} from './gate-motion.js'
 import {constrainSeats} from './tide-stadium.js'
 import {slideOnBridge} from './district.js'
+import {inclineRange} from './incline.js'
 import {glassRange} from './cloud-glass.js'
 import {follow,renderView} from './shoulder.js'
 import {engage,climb,recover,home} from './climb-route.js'
+import {fieldBike,garageEntry} from './hover.js'
 const $=id=>document.getElementById(id),V=(...a)=>new T.Vector3(...a)
 const {min,max,hypot,sin,cos,abs,PI,atan2,random,sqrt}=Math
 const clamp=(v,lo=0,hi=1)=>max(lo,min(hi,v)),damp=(a,b,s,dt)=>a+(b-a)*(1-Math.exp(-s*dt))
 const canvas=$('game'),audio=new AudioFX()
 const opts=new URLSearchParams(location.search)
 let scene,renderer,cam,animate,doors,player,mode='title',g={},keys={},fire=false,aim=false,clock=0
-let eq,jets,chargeFx,fx=[],flashLight,bladeTick,perfScale=1,muted=false,drop=0
+let bridge,lift,eq,jets,chargeFx,fx=[],flashLight,bladeTick,bike,perfScale=1,muted=false,drop=0
 const foes=[], damageEnemy=()=>{}, damagePlayer=()=>{}, deflectGrenade=()=>null
 
 /*PLAYER*/
 
 const ladderHint=$('ladder')
 function camera(){follow(cam,player,g,range,dashTime)}
+function bikeFrame(dt){
+ const b=bike.state,wet=b.splash
+ bike.ride(g,keys,dt)
+ camera()
+ if(b.splash&&!wet){
+   wade(player,2.2)
+   burst(player.root.position,0xc4ffff,26,1.25)
+ }
+ if(b.splash||b.returned||g.drying){
+   g.drying=b.returned?.36:max(0,(g.drying||0)-dt)
+   canvas.style.opacity=b.splash?clamp(b.splash/.32):g.drying?1-g.drying/.36:''
+ }
+ if(g.riding)player.shadow.visible=false
+ else updateShadow(player)
+ bladeTick(g,foes,eq)
+ equipmentTick(dt)
+}
 function ladderFrame(dt){
  g.sighted=null;g.canClimb=false
  g.stamina=min(100,g.stamina+dt*8)
@@ -44,7 +73,22 @@ function atCharger(p){
  return Math.abs(p.x+37.5)<1.43&&p.z>-243.42&&p.z<-241.35&&Math.abs(p.y-8)<.12&&
    g.grounded&&!g.ladder&&!g.climb&&!g.roll&&!g.dash&&!g.slash&&!eq.throwing
 }
+// Resolve the prompt and the E key together when the bike and lift
+// are both in reach. Keep the panel usable even with a bike beside it.
+function service(p){
+ if(bridge.at(p,g))return {target:bridge,message:bridge.prompt()}
+ const message=lift.prompt(p,g)
+ const notice=!eq.throwing&&bike.prompt(g)
+ if(notice){
+   if(!message)return {target:bike,message:notice}
+   if(lift.atPanel(p,g))return {target:lift,message:message+'   ·   Step away from panel to mount'}
+   return {target:bike,message:notice+'   ·   '+(lift.moving?message:'Use lift at yellow panel')}
+ }
+ if(message)return {target:lift,message}
+}
 function serviceMessage(p){
+ const current=service(p)
+ if(current)return current.message
  if(g.time<g.cellUntil)return g.cellText
  if(!atCharger(p))return ''
  return g.spareCell?'Spare cell fitted   ·   Refills low stamina once':'E   Take spare cell   ·   Refills low stamina once'
@@ -52,6 +96,10 @@ function serviceMessage(p){
 function movePlayer(dt){
  const p=player.root.position
  doors.advance(dt,p)
+ bridge.advance(dt)
+ lift.advance(dt,p,g,bike)
+ if(g.riding){stepPlayer(dt);return}
+ bike.idle(dt)
  const reset=recover(g,p)
  const before=g.ladder
  engage(g,p,keys,player,eq,ladderHint,serviceMessage(p))
@@ -77,6 +125,7 @@ function resize(){
 }
 function screen(next){
  mode=next
+ if(mode!=='play')$('drive').hidden=true
  if(mode!=='play'){ladderHint.hidden=true;ladderHint.textContent=''}
  $('intro').hidden=mode!=='title';$('pause').hidden=mode!=='pause'
  keys={};fire=aim=false;clear()
@@ -92,7 +141,12 @@ function resume(){
  if(!document.pointerLockElement)canvas.requestPointerLock?.()?.catch(()=>{})
 }
 function start(where=0){
+ canvas.style.opacity=''
  drop=where
+ const [forkX,forkZ]=onPlains(-1120,wash(1120))
+ bike.reset(where===33?roadBike:where===37?{x:forkX,z:forkZ,y:ground(forkX,forkZ),yaw:0}:null)
+ bridge.reset(where===35||where===36)
+ lift.reset()
  doors.reset()
  eq.clear();jets(0,0);bladeTick()
  for(let a of fx)discard(a.a)
@@ -101,6 +155,10 @@ function start(where=0){
  g.plainSafe=null
  g.spareCell=false;g.cellUntil=0;g.cellText=''
  g.explore=true;g.tier=g.wave=1
+ const [rimStation,rimOffset]=craterLane(219)
+ // Face down the trail at each approach, including the turn beneath the stadium.
+ const approach=([x,z],[a,b],pitch)=>[x,z,atan2(x-a,z-b),pitch]
+ const washPoint=s=>onPlains(-s,wash(s))
  const [x,z,yaw,pitch,height]=[
    [5.66,27.7,.241,.103],[1.13,-6.55,.134,.089],[-1.5,-49.5,.066,.215],[5.35,-104,.32,.207],
    [-9.4,-204,-.18,.18],[-7.8,-192,.88,.36],[-50,-217,1.205,.401],[-141,-222,1.91,.19],
@@ -113,10 +171,16 @@ function start(where=0){
    [180,-395,-1.55,.06,0],[193.6,-463,-.229,.16,ground(193.6,-463)],[75.05,-413.18,1.405,.114,1.05],
    [185.5,-526.3,-1.16,.13,17.56],[238,-527,-PI/2,.06,ground(238,-527)],
    [262,-701,PI/2,.105,ground(262,-701)],[202,-704,PI,.095,ground(202,-704)],
-   [-24.3,42,1.47,.115,ground(-24.3,42)],[-323,30.5,1.30,.102,ground(-323,30.5)],
-   [-434.5,11.8,1.394,.085,ground(-434.5,11.8)]
+   [-24.3,42,1.47,.115,ground(-24.3,42)],approach([avenue(211),211],[avenue(231),231],.102),
+   [...onTown(-434.5,11.8),1.394+PI/2,.085],
+   approach([0,junction],[24,roadZ(24)],.023),
+   approach(washPoint(774+extension),washPoint(794+extension),.105),
+   garageEntry,[roadBike.x+1.45,roadBike.z-.68,PI-.14,.325],
+   [...onPlains(7-gateS,campLane(gateS-7)),PI+.045,.065],
+   [...farmPoint(8,-44),PI+farmYaw-.17,-.047],[...onPlains(-rimStation,rimOffset),PI-.32,-.32],
+   [forkX+1.42,forkZ-.7,PI-.14,.075],[...onPlains(-1450,-62),PI-.26,.044],quayEntry
  ][where]
- g.floor=height??(where>=4?4:where===1||where===2?1.4:ground(x,z))
+ g.floor=height??(where>=27?ground(x,z):where>=4?4:where===1||where===2?1.4:ground(x,z))
  g.yaw=yaw;g.pitch=pitch
  player.root.position.set(x,g.floor,z);player.root.rotation.set(0,yaw+PI,0)
  player.root.visible=player.shadow.visible=true
@@ -125,6 +189,8 @@ function start(where=0){
  resume()
 }
 function title(){
+ canvas.style.opacity=''
+ bike.reset()
  doors.reset()
  screen('title')
  eq.clear();jets(0,0);bladeTick()
@@ -134,11 +200,14 @@ function title(){
  cam.fov=48;cam.updateProjectionMatrix()
 }
 function events(){
+ $('quay').onclick=()=>start(39)
+ $('garage').onclick=()=>start(32)
+ for(const [i,id] of ['freight','bandits','homesteads','crater','gullies','mine'].entries())$(id).onclick=()=>start(i+33)
  $('coast').onclick=()=>start()
  $('inside').onclick=()=>start(1)
  $('witness').onclick=()=>start(2)
  $('cloudbank').onclick=()=>start(3)
- for(const [i,id] of ['cable','tap','rain','lantern','lens','arena','cut','exchange','climb','home','bluff','cove','sunhouse','island','nursery','fork','bath','falls','vault','dam','trail','boulders','grotto','plains','fields','common'].entries())$(id).onclick=()=>start(i+4)
+ for(const [i,id] of ['cable','tap','rain','lantern','lens','arena','cut','exchange','climb','home','bluff','cove','sunhouse','island','nursery','fork','bath','falls','vault','dam','trail','boulders','grotto','plains','fields','common','pasture','badlands'].entries())$(id).onclick=()=>start(i+4)
  $('resume').onclick=resume
  $('entry').onclick=()=>start(drop)
  $('back').onclick=title
@@ -158,6 +227,34 @@ function events(){
      return
    }
    if(e.code==='Escape'||e.code==='KeyP'){screen('pause');return}
+   if(g.riding){
+     e.preventDefault()
+     keys[e.code]=true
+     bike.control(e.code,g)
+     if(e.code==='KeyH')g.hideHero=!g.hideHero
+     if(e.code==='KeyM')$('sound').click()
+     return
+   }
+   const target=e.code==='KeyE'&&!eq.throwing&&service(player.root.position)?.target
+   if(target===lift&&lift.use(player.root.position,g)){
+     e.preventDefault()
+     return
+   }
+   if(target===bridge){
+     e.preventDefault()
+     bridge.pull(player.root.position,g)
+     return
+   }
+   if(target===bike){
+     e.preventDefault()
+     if(!bike.state.covered){
+       fire=aim=false;interruptGuard();interruptBlade(g);cancelCharge()
+       keys.climbPressed=false
+       clear()
+     }
+     bike.use(g)
+     return
+   }
    if(g.ladder){
      e.preventDefault()
      keys[e.code]=true
@@ -217,10 +314,12 @@ function frame(ms){
      cam.position.set(15.55+.44*sin(clock*.16),3.75+.1*cos(clock*.26),28.23+shift*21+.34*cos(clock*.13))
      cam.lookAt(7.5-shift*2,6.57+shift,-8)
    }else{
-     movePlayer(dt);effects(dt);exploreCharge(g)
+     movePlayer(dt);effects(dt)
+     if(!g.riding)exploreCharge(g)
    }
+   const fade=mode==='play'?bridge.overlook(cam,player.root.position,g):0
    animate(clock,cam,doors,g.spareCell)
-   renderView(renderer,scene,cam,player,g.heroOpacity)
+   renderView(renderer,scene,cam,player,fade?{heroOpacity:(1-fade)*g.heroOpacity}:g)
    if(clock>.68&&raw<.4){sum+=raw;count++}
    if(sum>1.2){
      const fps=count/sum
@@ -244,12 +343,15 @@ async function init(){
  const actor=assets()
  const coast=buildScene(scene,renderer)
  animate=coast.animate
+ bridge=bridgeControl(scene,obstacles,walls,audio)
+ lift=mineLift(coast.runs,collisionShapes,obstacles,walls,audio)
  doors=gateMotion(coast.runs,collisionShapes,obstacles,walls,audio)
  await actor
  flashLight=new T.PointLight(0x57cfff,0,3);scene.add(flashLight)
  player=makeActor(true);scene.add(player.root);shade(player)
  player.root.traverse(o=>{o.castShadow=false})
  player.skin.material.emissive.setHex(0x34201a)
+ bike=fieldBike(scene,player,audio,glowTex,obstacles,walls,range,ladderHint)
  bladeTick=bladeCombat(scene,player,clearLine,damageEnemy,burst,audio)
  jets=createJets(scene,player)
  chargeFx=chargingEffect(scene,player,glowTex)
@@ -259,7 +361,7 @@ async function init(){
  renderer.render(scene,cam)
  await checkRefresh()
  title()
- if(TEST)window.qa={get state(){return {g,player,cam,renderer,scene,mode,perfScale}},get keys(){return keys},start,movePlayer,frame,ground,waterAt,animate,camera,screen,collide,doors,range}
+ if(TEST)window.qa={eq,bridge,captainSwitch,lift,nearby,onPlains,onTown,avenue,survey,turn,wash,westFork,eastFork,campLane,craterLane,bike,get state(){return {g,player,cam,renderer,scene,mode,perfScale}},get keys(){return keys},start,movePlayer,frame,ground,waterAt,animate,camera,screen,collide,doors,range}
  window.ok=true
  $('loading').hidden=true
  requestAnimationFrame(frame)

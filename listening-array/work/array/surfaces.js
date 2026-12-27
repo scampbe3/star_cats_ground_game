@@ -194,3 +194,70 @@ let maps
 export function surfaces(){
   return maps??={shell:painted('shell',741),floor:painted('floor',2252),wall:painted('wall',3046)}
 }
+
+// One periodic mask shared by the old mine, the fort and the moving rig.
+// Red is flaked enamel, green is vertical runoff, blue is a broad wash.
+// Project in part space so the chips move with the cutter and its grab.
+let wear
+function wearMask(){
+ const r=stream(4047),chip=new Float32Array(N*N),stain=new Float32Array(N*N),wash=new Float32Array(N*N)
+ for(const [n,s] of [[64,.48],[24,.4],[8,.35],[3,.28],[1,.17]])octave(chip,r,n,n,s)
+ for(const [w,h,s] of [[32,192,.56],[8,96,.41],[2,48,.24]])octave(stain,r,w,h,s)
+ octave(wash,r,128,128,.88)
+ octave(wash,r,32,32,.34)
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=N
+ const ctx=canvas.getContext('2d'),im=ctx.createImageData(N,N)
+ for(let i=0,j=0;i<chip.length;i++,j+=4){
+   im.data[j]=255*(.5+chip[i])
+   im.data[j+1]=255*(.5+stain[i])
+   im.data[j+2]=255*(.5+wash[i])
+   im.data[j+3]=255
+ }
+ ctx.putImageData(im,0,0)
+ const tex=new CanvasTexture(canvas)
+ tex.wrapS=tex.wrapT=RepeatWrapping
+ return tex
+}
+export function weathered(material,paint=true,porchY=null){
+ wear??=wearMask()
+ const key=paint?'worn-paint':'worn-cast'
+ material.customProgramCacheKey=()=>porchY==null?key:key+'-rain'
+ material.onBeforeCompile=shader=>{
+   shader.uniforms.wearMap={value:wear}
+   const attr='varying vec4 vWear;\n'
+   shader.vertexShader=attr+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     vec3 a=abs(normal);
+     vWear=vec4(a.y>max(a.x,a.z)?position.xz:a.x>a.z?position.zy:position.xy, max(normal.y,0.),position.y);
+   `)
+   shader.fragmentShader=attr+'uniform sampler2D wearMap;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+     #include <map_fragment>
+     vec3 wear=texture2D(wearMap,vWear.xy/6.9).rgb;
+     float soot=texture2D(wearMap,vWear.xy/17.4).b;
+     float streak=smoothstep(.51,.88,wear.g)*(1.-vWear.z);
+     vec3 body=diffuseColor.rgb;
+     float chip=wear.r+.22*(streak+soot-.65);
+     body*=.94+.25*(wear.b-.5)+.21*(soot-.5)-.32*streak;
+     vec3 oxide=mix(vec3(.22,.075,.028),vec3(.052,.034,.025),smoothstep(.68,.87,chip));
+     body=mix(body,oxide,${paint?'0.69':'0.22'}*smoothstep(.64,.72,chip));
+     float sand=vWear.z*smoothstep(.27,.94,soot+.38*(wear.b-.5));
+     diffuseColor.rgb=mix(body,vec3(.44,.305,.172),.27*sand);
+   `)
+   if(porchY!=null){
+     // Runoff on upright panels, with mottled damp and moss rising from
+     // the plinth. Keep the horizontal walking surfaces clear.
+     shader.uniforms.porchY={value:porchY}
+     shader.fragmentShader='uniform float porchY;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`
+       float foot=vWear.w-porchY+.52*(wear.b-.5)+.25*(wear.r-.5);
+       float damp=(1.-smoothstep(-.5,.22,foot))*(1.-vWear.z);
+       float runoff=smoothstep(.49,.79,wear.g+.28*(soot-.5))*(1.-vWear.z);
+       diffuseColor.rgb*=1.-.37*damp-runoff*vec3(.24,.32,.4);
+       float moss=smoothstep(.46,.65,wear.r+.55*(wear.b-.5))*damp;
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.127,.041),.83*moss);
+       #include <alphamap_fragment>
+     `)
+   }
+ }
+ return material
+}

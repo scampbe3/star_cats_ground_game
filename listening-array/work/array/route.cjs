@@ -3,6 +3,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--enable-unsafe-swiftshader','--mute-audio']})
  try{
   const page=await b.newPage({viewport:{width:1366,height:768},offline:true}),errors=[]
+  page.setDefaultNavigationTimeout(30000)
   page.setDefaultTimeout(6000)
   page.on('pageerror',e=>errors.push(e.message.slice(0,240)))
   page.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,240))})

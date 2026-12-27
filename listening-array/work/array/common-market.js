@@ -11,7 +11,7 @@ const racks=[-464.44,-461.93,-459.42,-456.14,-453.63,-450.61,-448.1]
 const shelves=[[-464.8,-460.4],[-456.61,-451.36]]
 const tables=[[-462.1,-1.27,5.3],[-451.43,-1.24,4.25],[-448.67,-6.61,3.71,true]]
 const crates=[[-465.32,-1.47,2],[-458.84,-1.11,1],[-452.94,-.27,1],[-448.62,-1.48,1],
- [-447.75,-7.92,1],[-458.32,-8.65,2],[-464.66,-8.93,1]]
+ [-447.75,-7.92,1],[-450.74,-8.72,2],[-464.66,-8.93,1]]
 
 export function commonMarket(solid,k,ivy){
  k?.group('plainMarket')
@@ -29,10 +29,13 @@ export function commonMarket(solid,k,ivy){
    block(x-.32,x+.32,deck,11.1,-4.41,-3.59,ivory,'wall')
    solid?.(x-.34,x+.34,11.1,12.63,-4.56,-3.44)
  }
- // A partly shuttered row of storerooms. The ends and both aisles
- // remain open, including the shortcut behind the produce stalls.
- block(-466.42,-445.58,deck,10.01,-10.35,-10,teal,'wall')
- solid?.(-466.42,-445.58,10,lip(-10),-10.27,-10.04)
+ // The raised shutter spans three glazing modules between the shelves.
+ for(const [l,r] of [[-466.42,-460.168],[-457.042,-445.58]]){
+   block(l,r,deck,10.01,-10.35,-10,teal,'wall')
+   solid?.(l,r,10,11.16,-10.27,-10.04)
+ }
+ tradingHall(solid,k,ivy,block)
+ solid?.(-466.42,-445.58,11.16,lip(-10),-10.27,-10.04)
  for(const [x,z,w,side] of tables){
    const a=side?.457:w/2,b=side?w/2:.457
    k?.slab(x-a,x+a,deck+.816,deck+.924,z-b,z+b,0xa27c51,'wall')
@@ -60,6 +63,7 @@ export function commonMarket(solid,k,ivy){
    }
  }
  stockroom(k)
+ stallFittings(k)
  for(let i=0;i<tables.length;i++)stall(k,i,...tables[i])
  for(const [x,z,n] of crates)for(let i=0;i<n;i++){
    basket(k,x,deck+i*.48,z,.72,.72,.48,i===n-1?(n===2?1:2):null)
@@ -73,6 +77,163 @@ export function commonMarket(solid,k,ivy){
  }
 }
 
+// Behind the raised shutter the exchange still weighs and bottles the
+// harvest. A clear aisle doubles as a shortcut to the loading steps.
+function tradingHall(solid,k,ivy,block){
+ const step={step:true}
+ block(west,east,7.19,deck,-16.73,-10.7,sand,'floor',step)
+ block(west-.15,east+.15,12.16,12.58,-16.84,-10.69,ivory,'wall')
+ for(const [a,b] of [[west,-460.2],[-456.91,east]]){
+   block(a,b,deck,12.16,-16.48,-16.18,sand,'wall')
+ }
+ block(-460.2,-456.91,11.27,12.16,-16.48,-16.18,teal,'wall')
+ for(let i=0;i<3;i++){
+   block(-461,-456,7.21,7.9-.15*i,-17.12-.39*i,-16.73-.39*i,sand,'floor',step)
+ }
+ for(const a of [west+.22,east-.46]){
+   block(a,a+.24,deck,12.16,-16.18,-10.23,teal,'wall')
+ }
+ const bays=[[-465.88,-461.68],[-455.2,-451.1],[-450.8,-446.38]]
+ for(const [l,r] of bays)solid?.(l,r,deck,10.76,-16.18,-15.49)
+ for(const [l,r] of [[-465,-461.9],[-454.92,-450.18]])block(l,r,deck,9.09,-13.86,-12.76,teal,'wall')
+ for(const x of [-449.4,-448.21,-447.02])solid?.(x-.45,x+.45,deck,9.68,-11.74,-10.82)
+ if(!k)return
+ const {slab,beam,face}=k
+ // Double guides, folded slat shutters, copper kick plates.
+ for(const z of [-10.14,-16.35]){
+   for(const x of [-460.13,-457.08]){
+     slab(x-.09,x+.09,deck,11.27,z-.28,z+.28,soot,'iron')
+     slab(x-.116,x+.116,deck,deck+.43,z-.298,z+.298,brass,'iron')
+     beam([x,8.76,z+.29],[x,9.65,z+.29],.039,cream)
+   }
+   for(let j=0;j<6;j++){
+     const y=11.09+.158*j
+     slab(-460.08,-457.13,y,y+.15,z-.27,z+.27,j?teal:red,'wall')
+   }
+   slab(-460.17,-457.02,deck,deck+.014,z-.35,z+.35,brass,'iron')
+ }
+ slab(west-.16,east+.16,12.23,12.41,-16.855,-16.83,red,'wall')
+ for(const x of [-465.9,-461.1,-456.25,-451.31,-446.25]){
+   slab(x-.11,x+.11,7.41,12.24,-16.74,-16.43,ivory,'wall')
+   slab(x-.13,x+.13,7.44,7.88,-16.76,-16.43,ash,'wall')
+   slab(x-.111,x+.111,11.91,12.16,-16.45,-10.41,soot,'iron')
+ }
+ // Louvred condenser panels and aged amber panes along the loading yard.
+ for(const [l,r] of bays){
+   slab(l,r,8.84,11.52,-16.559,-16.48,soot,'iron')
+   for(let j=0;j<4;j++){
+     const a=l+.09+j*(r-l-.09)/4,b=a+(r-l-.09)/4-.09
+     slab(a,b,9.01,11.4,-16.58,-16.55,j===2?teal:0x967149,'wall')
+     for(let i=0;i<(j===2?13:3);i++){
+       const y=9.05+(j===2?.17:.76)*i
+       slab(a,b,y,y+.051,-16.65,-16.55,soot,'iron')
+     }
+   }
+   for(const x of [l+.04,r-.04,(l+r)*.5])beam([x,deck,-15.55],[x,10.78,-15.55],.064,soot)
+   for(let j=0;j<4;j++){
+     const y=8.18+j*.83
+     slab(l,r,y-.076,y,-16.16,-15.48,ash,'wall')
+     if(j===3)continue
+     for(let i=0;i<5;i++){
+       const x=l+.437+(r-l-.89)*i/4
+       if((i+j)%3===1)basket(k,x,y,-15.85,.685,.6,.4,null)
+       else for(let t=0;t<3;t++)jar(k,x+.209*(t-1),y,-15.8+.108*cos(t*4),.77+.2*sin(x+j+t),i+j)
+     }
+   }
+ }
+ for(const [l,r] of [[-465,-461.9],[-454.92,-450.18]]){
+   slab(l-.05,r+.05,9.09,9.19,-13.91,-12.71,ivory,'wall')
+   slab(l+.044,r-.044,8.12,8.26,-13.9,-12.72,soot,'iron')
+   for(let x=l+.13;x<r-.63;x+=.76){
+     slab(x,x+.69,8.32,8.98,-12.77,-12.73,0x48817d,'wall')
+     slab(x+.17,x+.53,8.83,8.88,-12.73,-12.669,brass,'iron')
+   }
+   basket(k,l+.6,9.19,-13.3,.96,.71,.29,l===-465?2:1)
+   for(let i=0;i<7;i++)jar(k,r-.28-.33*(i%4),9.19,-13.54+.42*(i>>2),1+.16*cos(i*4),i)
+ }
+ // Filter drums at the packing bench. Conduit feeds the pendant lights.
+ for(const x of [-449.4,-448.21,-447.02]){
+   solidDrum(k,x,-11.28)
+ }
+ for(const z of [-14.79,-11.85]){
+   beam([-466.3,11.8,z],[-445.7,11.8,z],.069,brass)
+   for(const x of [-463.7,-458.6,-453.74,-448.4])pendant(k,x,z,10.98,11.83)
+ }
+ for(const x of [-462.7,-454.2]){
+   ivy.push([x,12.56,-16.87,1.52,1.71,'x',0,-1,{seed:Math.round(-x*11)}])
+ }
+}
+function solidDrum({beam},x,z){
+ for(const [y,t,r,c] of [[deck,9.48,.45,slate],[8.19,8.28,.489,brass],[9.32,9.41,.489,brass],
+    [9.48,9.57,.428,teal],[9.57,9.68,.17,soot],[9.68,10.17,.05,brass]])
+   beam([x,y,z],[x,t,z],r,c,'iron',12,true)
+ beam([x,10.16,z],[x,10.16,-10.3],.05,brass)
+}
+function jar({beam},x,y,z,s,i){
+ const c=[0x91712a,0x8e3521,0x46684f,0x265257][i%4]
+ for(const [a,b,r,t] of [[0,.41,.121,c],[.076,.244,.124,cream],[.116,.15,.126,i%2?teal:red],
+   [.41,.45,.097,c],[.45,.53,.064,c],[.53,.58,.079,brass]]){
+   beam([x,y+a*s,z],[x,y+b*s,z],r*s,t,'iron',7,true)
+ }
+}
+function pendant({beam},x,z,y,top){
+ for(const [a,b,r,c] of [[.32,top-y,.022,soot],[.28,.38,.113,brass],[.22,.29,.284,teal],[.17,.22,.356,brass],
+   [-.09,.17,.19,0xffda81],[-.102,-.06,.196,brass]]){
+   beam([x,y+a,z],[x,y+b,z],r,c,c===0xffda81?'lit':'iron',12,true)
+ }
+ for(let i=0;i<6;i++){
+   const a=x+.191*cos(PI*i/3),b=z+.191*sin(PI*i/3)
+   beam([a,y-.11,b],[a,y+.18,b],.015,soot)
+ }
+}
+
+// A pair of patched sun blinds under the high concrete wings. Tie the
+// lamps and fabric to the same poles, leaving the central aisle open.
+function stallFittings({slab,beam,mul,face,line}){
+ for(const [x,z,w] of tables.slice(0,2)){
+   const left=x-w/2+.12,right=x+w/2-.12
+   const tint=x< -460?0xe9a137:0x489189
+   for(const a of [left,right]){
+     for(const d of [-.38,.38]){
+       beam([a,8.84,z+d],[a,10.93,z+d],.042,soot)
+       beam([a,9.59,z+d],[a,9.68,z+d],.061,brass)
+     }
+     line([[a,10.75,z-.97],[a,11.24,z-.25],[a,10.8,z+.78]],.038,brass)
+   }
+   for(const [d,h] of [[-.97,10.75],[-.25,11.24],[.78,10.8]])
+     beam([left-.31,h,z+d],[right+.31,h,z+d],.043,brass)
+   for(const s of [-.278,.278]){
+     pendant({beam},x+w*s,z-.25,10.2,11.23)
+   }
+   for(let j=0;j<17;j++){
+     const c=j%4===0?ivory:mul(tint,1+.092*sin(j*1.85))
+     const hem=10.55+.057*cos(j*1.8)
+     const points=i=>{
+       const X=left-.26+(w+.28)*i/34,t=sin(PI*i/34)
+       return [[X,10.75,z-.97],[X,11.24,z-.25],[X,10.89-.123*t,z+.37],[X,10.8,z+.78],
+         [X,hem-.07*(i%2),z+.84+.045*sin(i)]]
+     }
+     for(let i=2*j;i<2*j+2;i++){
+       const a=points(i),b=points(i+1)
+       for(let m=1;m<a.length;m++){
+         const q=[a[m-1],b[m-1],b[m],a[m]]
+         face(q,c,'wall');face(q.reverse(),c,'wall')
+       }
+     }
+   }
+   // Reused cooler cabinets still have a brass pull and an enamel tag.
+   for(let i=0;i<5;i++){
+     const q=left+i*(right-left)/5,r=q+(right-left)/5-.058
+     slab(q,r,8.18,8.86,z-.31,z+.32,i%3?teal:0x34615d,'wall')
+     slab(q+.12,r-.12,8.692,8.746,z+.32,z+.395,brass,'iron')
+     for(let j=0;j<4;j++)slab(q+.11,r-.11,8.26+j*.076,8.29+j*.076,z+.32,z+.349,soot,'iron')
+     slab(q+.04,q+.38,8.78,8.954,z+.461,z+.493,soot,'iron')
+     slab(q+.082,q+.119,8.815,8.923,z+.49,z+.501,tint,'iron')
+     for(let j=0;j<2;j++)slab(q+.15,q+.31-.04*j,8.89-.066*j,8.915-.066*j,z+.49,z+.501,ivory,'iron')
+   }
+ }
+}
+
 function stockroom(k){
  const {slab,face,beam,mul}=k
  const w=20.84/5
@@ -80,14 +241,16 @@ function stockroom(k){
    const l=-466.42+i*w,r=l+w
    slab(l,r,12.57,12.93,-10.34,-9.95,sand,'wall')
    slab(l,r,12.63,12.84,-10.356,-10.31,red,'wall')
-   slab(l,r,9.88,10.03,-10.39,-9.89,soot,'iron')
+   const J=i===2?l+w/4:l
+   slab(J,i===1?l+w/2:r,9.88,10.03,-10.39,-9.89,soot,'iron')
    slab(l,r,11.12,11.19,-10.21,-10.01,soot,'iron')
-   slab(l-.076,l+.076,deck,12.68,-10.41,-9.89,soot,'iron')
+   slab(l-.076,l+.076,i===2?11.16:deck,12.68,-10.41,-9.89,soot,'iron')
    for(let j=0;j<4;j++){
      const a=l+w*j/4,b=a+w/4
-     if(j)slab(a-.029,a+.029,10,12.62,-10.23,-10.05,soot,'iron')
-     slab(a,a+.07,deck+.04,9.89,-10.386,-9.964,0x264345,'iron')
-     for(let row=0;row<2;row++){
+     const pass=i===1&&j>=2||i===2&&j===0
+     if(j)slab(a-.029,a+.029,i===1&&j===3?11.16:10,12.62,-10.23,-10.05,soot,'iron')
+     if(!pass)slab(a,a+.07,deck+.04,9.89,-10.386,-9.964,0x264345,'iron')
+     for(let row=pass?1:0;row<2;row++){
        const y=row?11.16:10,Y=row?12.6:11.16
        const id=i*8+j*2+row
        const glass=mul(0x3f6472,.7+.29*cos(id*1.71))
@@ -118,10 +281,10 @@ function stockroom(k){
      const n=[4,0,13,0,7][i]
      for(let j=0;j<n;j++){
        const h=12.58-j*.186
-       slab(l+.085,r-.085,h-.183,h,-10,-9.935,j%3===1?0x3f5855:0x526862,'wall')
+       slab(J+.085,r-.085,h-.183,h,-10,-9.935,j%3===1?0x3f5855:0x526862,'wall')
      }
      const h=12.58-n*.186
-     slab(l+.09,r-.09,h-.107,h,-10.03,-9.9,i===2?red:ash,'iron')
+     slab(J+.09,r-.09,h-.107,h,-10.03,-9.9,i===2?red:ash,'iron')
    }
    if(i===1||i===4){
      for(let j=0;j<7;j++){
@@ -203,18 +366,29 @@ function basket(k,x,y,z,w,d,h,type){
    const u=i===9?x-.048:a,v=i===9?z+.076:b
    const Y=t+.022+(i===9?.163:.045*cos(x*7+i)),size=.121+.011*sin(i*2.4+z)
    const c=mul(colour,.84+.24*sin(i*3.93+x))
-   const apex=[u,Y+size,v],low=[u,Y-size,v]
-   let last
-   for(let j=0;j<=5;j++){
-     const angle=j*2*PI/5+i
-     const p=[u+size*cos(angle),Y,v+size*sin(angle)]
-     if(last){
-       face([p,last,apex],c,'iron')
-       face([last,p,low],c,'iron')
+   const point=(j,r,h)=>[u+size*r*cos(j*PI/3+i),Y+h*size,v+size*r*sin(j*PI/3+i)]
+   if(type===2){
+     // Folded leaves around a pale heart of cabbage.
+     for(let j=0;j<7;j++){
+       const q=[point(j,.57,-.75),point(j-.96,1,.26),point(j,1.16,.99),point(j+.92,.91,.25)]
+       face(q,j%2?c:0x629134,'iron');face(q.reverse(),0xa9c645,'iron')
      }
-     last=p
+     beam([u,Y,v],[u,Y+size*.74,v],size*.62,0xbec954,'iron',6,true)
+     continue
    }
-   if(i%2)face([apex,[u+.118,Y+.17,v+.046],[u+.066,Y+.168,v-.05]],0x628326,'iron')
+   for(let j=0;j<6;j++){
+     const p=point(j,.97,.14),q=point(j+1,.97,.14),h=point(j,.51,.85),g=point(j+1,.51,.85)
+     const shade=j%2?c:mul(c,.89)
+     face([p,q,[u,Y-size,v]],shade,'iron')
+     face([p,h,g,q],shade,'iron')
+     face([h,[u,Y+size*.79,v],g],shade,'iron')
+   }
+   const apex=[u,Y+size*.73,v]
+   beam(apex,[u+.039,Y+.17,v],.017,0x795131)
+   if(i%2){
+     const leaf=[apex,[u+.118,Y+.17,v+.046],[u+.066,Y+.168,v-.05]]
+     face(leaf,0x628326,'iron');face(leaf.reverse(),0x728f28,'iron')
+   }
  }
 }
 
@@ -366,8 +540,8 @@ function roof(solid,k,ivy){
  for(const [x,z,w,h,axis,slope,dir] of [[-464.32,2.47,2.11,1.74,'x',0,1],
   [-450.1,2.46,1.23,1.36,'x',0,1],[-446.18,2.46,1.7,2.87,'x',0,1],
   [r,-3.89,1.22,2.23,'z',0,1],[r,-8.98,1.85,1.57,'z',-.127,1],
-  [l,-.72,1.44,1.74,'z',.254,-1],[-452.2,-10.74,2.09,2.37,'x',0,-1]]){
-   ivy?.push([x,lip(z)-.13,z,w,h,axis,slope,dir,{seed:Math.abs(Math.round(x*213+z*53))}])
+  [l,-.72,1.44,1.74,'z',.254,-1],[-452.2,-16.86,2.09,2.37,'x',0,-1]]){
+   ivy?.push([x,z< -14?12.44:lip(z)-.13,z,w,h,axis,slope,dir,{seed:Math.abs(Math.round(x*213+z*53))}])
  }
  for(let i=0;i<24;i++){
    const x=-465.94+i*.883,z=1.96+.13*sin(i)

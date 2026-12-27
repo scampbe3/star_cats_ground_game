@@ -22,7 +22,7 @@ function percentiles(values){
 async function run({drop,warmup,duration}){
   const {qa}=window
   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
-  qa.start(drop===34?29:drop===33?28:drop===32?27:drop===31?17:drop>=19?drop-4:drop===15?12:drop===16?13:drop===17?3:drop===18?14:drop===14?3:drop>=6?drop-2:drop===4?3:drop>=3?0:drop)
+  qa.start(drop>=32?drop-5:drop===31?17:drop>=19?drop-4:drop===15?12:drop===16?13:drop===17?3:drop===18?14:drop===14?3:drop>=6?drop-2:drop===4?3:drop>=3?0:drop)
   const {renderer,player,g}=qa.state
   if(drop===6)g.yaw=.22
   if(drop===7)g.yaw=-.07
@@ -134,7 +134,7 @@ async function main(){
     args:['--enable-gpu','--enable-unsafe-swiftshader','--mute-audio','--allow-file-access-from-files']})
   try{
     console.log(JSON.stringify({chrome:browser.version(),viewport:[width,height],warmupMs:warmup,sampleMs:duration}))
-    for(const drop of [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34]){
+    for(const drop of [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36]){
       // Separate pages prevent adaptive scale from carrying into the next run.
       const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,offline:true})
       const errors=[]
@@ -145,7 +145,7 @@ async function main(){
         const {adapter,dt,calls,triangles,scales,buffers,from,to}=await page.evaluate(run,{drop,warmup,duration})
         const total=dt.reduce((sum,t)=>sum+t,0)
         console.log(JSON.stringify({
-          route:['Listening Array','Harmonic Hall','Witness Chamber','Seaward facade','Cloudbank','North entrance','Cableway Court','The Last Tap','Rain Gate','Lantern Court','Tide Lens','Arena Stadium','Skimmer Cut','Drowned Exchange','West promenade','Rain Gate climb','Weather Room','Patchwork Arcade','Bluff Path','Cracked Cove','Solar Kitchen','Research Island','Seed Bank','Resonator Hall','Thermal Baths','Spillway','Flooded Archive','Dam crest','Fern Trail','Boulder climb','Mountain grotto','Stream crossing','Rolling Plains','Outer Fields','Long Common'][drop],adapter,from,to,
+          route:['Listening Array','Harmonic Hall','Witness Chamber','Seaward facade','Cloudbank','North entrance','Cableway Court','The Last Tap','Rain Gate','Lantern Court','Tide Lens','Arena Stadium','Skimmer Cut','Drowned Exchange','West promenade','Rain Gate climb','Weather Room','Patchwork Arcade','Bluff Path','Cracked Cove','Solar Kitchen','Research Island','Seed Bank','Resonator Hall','Thermal Baths','Spillway','Flooded Archive','Dam crest','Fern Trail','Boulder climb','Mountain grotto','Stream crossing','Rolling Plains','Outer Fields','Long Common','Far Pasture','Badlands'][drop],adapter,from,to,
           frames:dt.length,elapsedMs:round(total),frameMs:percentiles(dt),
           fps:{mean:round(1000*dt.length/total),...percentiles(dt.map(t=>1000/t))},
           drawSizeFrames:buffers,scale:stats(scales),triangles:stats(triangles),drawCalls:stats(calls)

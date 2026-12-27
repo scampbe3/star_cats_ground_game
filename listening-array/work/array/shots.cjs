@@ -10,11 +10,34 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
    await p.evaluate(()=>{qa.start(0);qa.state.g.hideHero=true;window.requestAnimationFrame=()=>{}})
    await p.waitForTimeout(165)
    for(const [name,position,look,fov,trigger] of [
+     ["Headland - Turn",[-69,89,25],[-171,5,192],67],
+     ["Headland - Channel",[-111,16,152],[-156,8,285],62],
+     ["Headland - Abutments",[-74,5,-150],[-134,1,-200],31],
+     ["Long Common - Dew",[-430,12.5,-7.2],[-418,12.86,-20],59],
+     ["Long Common - Drop",[-417.29,8.75,-13.51],[-416.79,8.24,-16.19],53],
+     ["Long Common - Filters",[-421.35,9.15,-16],[-422,8.94,-25],56],
+     ["Long Common - Clinic",[-503,10.45,-4.5],[-496,10.2,-21.4],45],
+     ["Long Common - Garden",[-498,10,-25],[-503,9.85,-23],70],
+     ["Long Common - Ward",[-495,10,-24],[-489,9.3,-22],70],
+     ["Long Common - Tarp",[-498.45,9.19,37.98],[-499.45,8.25,41.69],55],
+     ["Long Common - Garage",[-516,13.5,20],[-510,11.4,42],43],
+     ["Long Common - Hoist",[-515.53,9.97,33.44],[-512,9.14,42],63],
+     ["Long Common - Produce",[-459.1,9.76,0.82],[-462.3,9.53,-1.31],61],
+     ["Long Common - Packing",[-459.87,9.7,-11],[-453.41,9.3,-14.13],69],
+     ["Long Common - Shutter",[-459.5,9.51,-6.5],[-458,9.4,-12],61],
+     ["Dry Season - Pasture",[-670,13.2,12],[-742,7,8],58],
+     ["Dry Season - Ochre",[-746,15.5,18],[-791,8,19],57],
+     ["Dry Season - Wash",null,null,56,[-894,13.951,0.6192]],
+     ["Dry Season - Basin",[-951,41,14],[-1030,6,0],62],
+     ["Dry Season - Cape",[-1070,16,6],[-1006,9,17],58],
+     ["Long Common - Steps",[-404,13,-9],[-415,11.2,-21],62],
+     ["Headland - Promenade",[-57.7,6.08,-114],[-89,6.6,-37],60],
+     ["Headland - Hilltop",[-118,19,28],[-155,8,121],63],
      ["Outer Fields - lived",[-427,9.62,14],[-456,9.8,5],59],
-     ["Outer Fields - Water Gate",[-233,15,-23],[-180,12,-38],60],
-     ["Outer Fields - pillar",null,null,58,[-188.25,-24.5,1.026]],
-     ["Outer Fields - Stadium",[-68,12,60],[20,5,110],57],
-     ["Outer Fields - Open Water",[-116,16,55],[-72,5,145],57],
+     ["Outer Fields - Water Gate",[-289,22,-37],[-221,11,-77],56],
+     ["Outer Fields - pillar",null,null,52,[-233,-31,.24]],
+     ["Outer Fields - Stadium",null,null,53,[-148.5,44,-2.52]],
+     ["Outer Fields - Open Water",[-264,18,166],[-218.156,6,104.797],67],
      ["Outer Fields - Saddle",[-306,46,44],[-234,10,-29],55],
      ["Outer Fields - trail",null,null,54,[-323,30.5,1.3]],
      ["Outer Fields - sky",[-334,28,14],[-449,5,7],55],
@@ -34,10 +57,10 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
      ["Rolling Plains - The Way Home",[-115,15,37],[-54,7,33],56],
      ["Rolling Plains - Open Country",[-119,20.3,59.4],[-201,5,12],54],
      ["Rolling Plains - South Ridge",[-146.5,12.4,46.1],[-164,9.7,55],58],
-     ["Rolling Plains - The Lens",[-167,21,70],[-30,3,103],62],
+     ["Rolling Plains - The Lens",[-152,28,80],[-22,2,102],56],
      ["Rolling Plains - Long Shadows",[-238,14.2,30],[-281,10,-6],53],
      ["Rolling Plains - Afterglow",[-321,14.2,30.8],[-401,7,11],54],
-     ["Rolling Plains - The Sound",[-547,13.2,24],[-607,7,-8],54],
+     ["Rolling Plains - The Sound",[-535,11,31],[-622,10,80],58],
      ["Open Grotto - The Fig",[201.83,85.91,-706.63],[201.6,93.25,-681],64,"springWalk"],
      ["Open Grotto - Crescent",[200,143,-706],[201,89,-687],51],
      ["Open Grotto - Grove",[219,87,-703],[209,91,-687],74],
@@ -270,7 +293,8 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
      ["Witness Chamber - Ivy",[1.7,3.84,-77.23],[-2.85,4.1,-72.41],72,-77],
      ["The Listening Array - Fins",[12.73,2.4,-20.2],[10,11,-29.6],67],
      ['West Cut',[-3.3,4.18,-99.3],[-23,6.64,-100.3],60],
-     ['West Cut - Promenade',[-56.15,6.08,-114.85],[-72.4,11.7,-151],69],
+     ['West Cut - Promenade',[-56.34,6.81,-105.13],[-65.93,2.89,-132.62],50],
+     ['West Cut - Courtyard',[-50.5,6.21,-120.99],[-68.12,6.63,-120.99],47],
      ['West Cut - Return',[-56.95,6.25,-159.3],[-48,9,-134],65],
      ['Coastal Paving',[-1.5,2.67,3.56],[3,3.25,24],62],
      ['Lantern Court - Quay',[-162,6,-215],[-182,11,-229],64],
@@ -296,7 +320,15 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
      ['Witness Chamber - Inner Doors',[-1.5,3.34,-59.8],[-1.5,5,-67.99],63],
      ['Witness Chamber - Through the Doors',[-1.5,3.18,-75.85],[-1.5,3.8,-68],65,-72]
    ]){
-     await p.evaluate(({position,look,fov,trigger})=>{
+     await p.evaluate(({name,position,look,fov,trigger})=>{
+       if(/^(Outer Fields|Rolling Plains|Long Common|Dry Season)/.test(name)){
+         const point=([u,y,v])=>{const [x,z]=qa.onPlains(u,v);return [x,y,z]}
+         if(position){position=point(position);look=point(look)}
+         if(Array.isArray(trigger)){
+           const [x,z,yaw]=trigger
+           trigger=[...qa.onPlains(x,z),yaw+qa.turn(x)]
+         }
+       }
        const {cam,renderer,scene,player}=qa.state
        qa.doors.reset()
        document.getElementById('ladder').hidden=true
@@ -414,9 +446,9 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
        }
        renderer.setPixelRatio(1);cam.position.set(...position);cam.lookAt(...look)
        cam.fov=fov;cam.updateProjectionMatrix();cam.updateMatrixWorld()
-       qa.animate(1,cam,qa.doors)
+       qa.animate(name==='Long Common - Drop'?.773:1,cam,qa.doors)
        renderer.render(scene,cam)
-     },{position,look,fov,trigger})
+     },{name,position,look,fov,trigger})
      await p.screenshot({path:path.resolve(__dirname,'../../outputs/'+name+' - In Game.jpg'),quality:95})
    }
  }finally{await b.close()}

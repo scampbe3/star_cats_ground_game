@@ -74,7 +74,8 @@ export function tumble({B,P,D,put,ik,gun,cat},u){
  if(cat){
    put('mane',q(-.49*tuck,.14*tuck,.12*tuck))
    put('locks',q(-.51*tuck,.24*tuck,.12*tuck))
-   put('tail0',q(.096+.29*tuck,-.81*tuck,.09*tuck))
+   // Fold beside the hip, clear of the stowed blade as the hips turn.
+   put('tail0',q(.096+.29*tuck,-.81*tuck,.09*tuck-.86))
    put('tail1',q(.28,-.415*tuck,.35*tuck))
    put('tail2',q(-.22,.055,.68*tuck))
    put('tail3',q(-.23,.14,.512*tuck))

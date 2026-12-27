@@ -1,14 +1,19 @@
+import {shoreRidge} from './shore-ridge.js'
+import {rim,weight,pastureHeight,pastureEast,bendDistance} from './common-bend.js'
+import {townX,townZ} from './plains-bend.js'
 // West of the Tide Lens. The mesh and the walk solver share a metre grid
 // and the same diagonal, including the last row of the old headland.
+import {smooth,ridge,escarpment,channelShore,channelHill,passShoulder} from './plains-cliff.js'
+import {survey,turnedCell,downstream} from './plains-bend.js'
+import {pasture,wash,badlands} from './badlands-plan.js'
+import {margin,basin} from './wastes-land.js'
+export {smooth}
 const {sin,cos,min,max,exp,floor,abs}=Math
-export const passN=23,lipX=-25,farX=-607,north=-73,south=93
+export const crestMargin=7.3
+export const passN=23,lipX=-25,farX=-667,north=-136,south=basin.z+332
 export const vanes=[[-66,27,-.20,1.12],[-154,51.2,.34,.98],[-259,2.6,-.39,1.07]]
-export function smooth(a,b,x){
- const t=min(1,max(0,(x-a)/(b-a)))
- return t*t*(3-2*t)
-}
 const bell=(x,z)=>exp(-x*x-z*z)
-const width=lipX-farX+1
+const width=pastureEast-farX+1
 // A wind-scoured track wanders from the stairhead past the three dials.
 // Its edges are picked out in short grass instead of paving.
 const bends=[[1,49],[9,47],[19,41],[32,43],[46,36],[55,37],[67,29.8],
@@ -22,32 +27,39 @@ export function track(x){
  const t=max(0,min(1,(-x-x0)/(x1-x0)))
  return z0+(z1-z0)*t*t*(3-2*t)+(x1-x0)*t*(1-t)*((1-t)*(z1-b)/(x1-a)-t*(d-z0)/(c-x0))
 }
+// Match the two original routes at the ends of the new town approach.
+export function avenue(Z){
+ const dx=-240+track(-112-Z)
+ const u=townX+track(townZ-Z)
+ return dx+(u-dx)*smooth(171,352,Z)
+}
+export function plainRoad(X,Z){
+ const turn=bendDistance(X,Z)
+ const north=Z<=474?abs(X-avenue(Z)):1e3
+ return min(turn,north)
+}
 export function tread(x,z){
- if(x>0||x< -570||z< -10||z>55)return 0
+ if(x< -540){
+   const r=abs(z-wash(-x))
+   return smooth(868,697,-x)*smooth(2.05,.4,r)
+ }
+ if(x>0||z< -10||z>55)return 0
  return smooth(0,-5,x)*smooth(-570,-515,x)*smooth(2.1,.34,abs(track(x)-z)+.19*sin(x*1.69+z*.48)+.14*cos(z*3-x))
 }
-// The toe of the Water Gate cliffs runs along the old northern shore.
-export function escarpment(x){
- const d=-x-44
- const entry=smooth(0,75,d)
- return 22.72-63*entry+entry*(3.5*sin(.090*d)+3.1*cos(.056*d)+1.6*sin(.183*d))+
-   smooth(257,347,d)*(-6+4.7*sin(.044*d))+.39*sin(.61*d)+.18*sin(1.57*d)
-}
-export function inland(x,z){
- const d=lipX-x,open=smooth(13,94,d)
- const a=escarpment(x)-11
- // Curve the shore into the stair beach. Keep the entire shared column
- // above the sea cut so it meets the old headland at the exact same grade.
- const b=69+32*smooth(18,0,d)+open*(6+6*cos(d*.091)+3*sin(d*.18)+1.31*cos(.45*d))
+export function inland(x,z,toe=escarpment(x),b=channelShore(x)){
+ const d=lipX-x
+ const a=toe-11-17*smooth(41,54,-x)
  // Measure the margin across the bend, not down the z axis. A constant
  // strip of rock needs more rows where the shore turns south.
- const t=d/18,slope=max(0,32*6*t*(1-t)/18)
- const cape=559+9*sin(z*.073)+4*cos(z*.2)+1.4*sin(.84*z)
- return min(z-a,(b-z)/Math.sqrt(1+slope*slope),cape-d)
+ const t=d/18,slope=max(0,32*6*t*(1-t)/18)*smooth(43,34,-x)
+ const old=min(z-a,(b-z)/Math.sqrt(1+slope*slope),93-z+8*smooth(20,0,d))
+ return x< -1068?margin(-x,z,old):old
 }
 function height(x,z,edge){
- const d=lipX-x,margin=inland(x,z)
- if(margin<0)return -18
+ const d=lipX-x,toe=escarpment(x),shore=channelShore(x),margin=inland(x,z,toe,shore)
+ const join=passShoulder(x,z)
+ if(margin<0&&!join)return -18
+ if(x<=-865)return -18+(18+badlands(-x,z))*smooth(.4,crestMargin,margin)
  // Looking through the gap, the foreground falls away into a swale.
  // The first wind station is on its right shoulder. A higher series of
  // ridges weave past one another all the way to the western point.
@@ -65,21 +77,62 @@ function height(x,z,edge){
  const fields=7.45+.19*sin(.024*x-.017*z)+.11*cos(.053*z+.016*x)+.036*sin(.12*x+.095*z)
  const low=fields+(1-smooth(311,397,-x))*(1.53+folds)
  const meadow=old+(low-old)*smooth(269,326,-x)
- const common=smooth(392,412,-x)*smooth(536,513,-x)*smooth(-41,-30,z)*smooth(63,50,z)
- const y=meadow+(7.45-meadow)*common
- const t=smooth(0,31,d)
- return -18+(18+edge*(1-t)+y*t)*smooth(.4,7.3,margin)
-}
-export function makePlains(edgeHeight){
- const field=new Float32Array(width*(south-north+1))
- for(let j=north;j<=south;j++){
-   const edge=edgeHeight(max(16,j))
-   for(let i=farX;i<=lipX;i++)field[(j-north)*width+i-farX]=height(i,j,edge)
+ const common=smooth(388,404,-x)*smooth(538,525,-x)*smooth(-46,-33,z)*smooth(66,52,z)
+ // Unfold the old shore into low pasture. Let the higher hills peter
+ // out before adding the two courses of limestone on the new coast.
+ const apron=smooth(-26,-61,z)
+ const bank=6.3+folds+.53*cos(.09*x+.04*z)+.32*sin(.135*z-.11*x)+ripple*.44
+ const turf=meadow+(7.45-meadow)*common+(bank-meadow)*apron*(1-common)
+ let y=min(25,turf+ridge(x,z,toe))
+ if(x< -543){
+   const low=pasture(-x,z)+ridge(x,z,toe)*smooth(663,550,-x)
+   y+=(low-y)*smooth(543,596,-x)
+   if(x< -680)y+=(badlands(-x,z)-y)*smooth(680,865,-x)
  }
+ y=channelHill(x,z,y,shore)
+ const t=smooth(0,31,d)
+ const land=-18+(18+edge*(1-t)+y*t)*smooth(.4,crestMargin,margin)
+ if(!join)return land
+ // Span the former sea cut after the shoreline falloff. The shoulder
+ // shares the walk mesh and meets the sloping end of the grey cliff.
+ const shoulder=10.35+.71*(21-z)-7.8*smooth(14,7,z)+.37*sin(x*.87+z*.39)+ripple
+ return land+max(0,shoulder-land)*join
+}
+export function makePlains(edgeHeight,landing){
+ const field=new Float32Array(width*(south-north+1))
+ // Rasterize the bend once on the world metre grid, including both
+ // shorelines. The walking solver and renderer use the same samples.
+ for(let j=north;j<=south;j++){
+   for(let i=farX;i<=pastureEast;i++){
+     const n=(j-north)*width+i-farX
+     const lower=downstream(i,j)
+     if(!lower&&(i>lipX&&j<332||j>=684)||lower&&j<332){field[n]=-18;continue}
+     const w=weight(i,j)
+     if(lower&&(w>0||j<721&&i>=32&&i<446)){
+       // Interpolate shore distances, not water heights. This keeps the
+       // shelf continuous where the two branches of the coast meet.
+       const [x,z]=survey(i,j),m=w===1?rim(i,j):w*rim(i,j)+(1-w)*inland(x,z)
+       if(m< -5){field[n]=-18;continue}
+       const flat=pastureHeight(i,j,m,landing)
+       if(w===1){field[n]=flat;continue}
+       const dry=-18+(18+badlands(-x,z))*smooth(.4,crestMargin,m)
+       field[n]=flat+(dry-flat)*(1-w)
+       continue
+     }
+     let old=-18
+     if(w<1){
+       const [x,z]=survey(i,j)
+       if(z<=93||x< -1068)old=height(x,z,x< -56?0:edgeHeight(max(16,j)))
+     }
+     field[n]=w?old+(pastureHeight(i,j,rim(i,j),landing)-old)*w:old
+   }
+ }
+ shoreRidge(field,width,farX,north)
  return function sample(x,z){
-   if(z<north||z>south||x<farX)return -14
-   const i=min(lipX-1,floor(x)),j=min(south-1,floor(z)),u=x-i,v=z-j
+   if(z<north||z>south||x<farX||x>pastureEast)return -14
+   const i=min(pastureEast-1,floor(x)),j=min(south-1,floor(z)),u=x-i,v=z-j
    const n=(j-north)*width+i-farX,a=field[n],b=field[n+1],c=field[n+width],d=field[n+width+1]
+   if(turnedCell(i,j))return u<=v?a+(c-a)*v+(d-c)*u:a+(b-a)*u+(d-b)*v
    return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v)
  }
 }

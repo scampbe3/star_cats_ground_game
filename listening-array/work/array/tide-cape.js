@@ -8,10 +8,10 @@ const pines=[[-8.65,56.7,4.7,116],[7.8,68.3,4.12,97]]
 const step={step:true}
 
 // The high path becomes an embankment, then a narrow aqueduct out to the Lens.
-export function cape(solid,k,ivy){
+export function cape(solid,k,ivy,south=false){
  if(solid){
    const guard=incline('z',55,82,7.56,-4.44)
-   for(const [x,z,h] of pines)solid(x-.22,x+.22,ground(x,z)-.4,ground(x,z)+h*.68,z-.22,z+.22,{tree:true})
+   if(!south)for(const [x,z,h] of pines)solid(x-.22,x+.22,ground(x,z)-.4,ground(x,z)+h*.68,z-.22,z+.22,{tree:true})
    for(let i=0;i<60;i++){
      const z=55+i*.45,h=6.6-i*.2
      solid(-3.4,3.4,-15,h,z,z+.45,step)
@@ -24,14 +24,16 @@ export function cape(solid,k,ivy){
    for(const x of [-4.38,3.98])solid(x,x+.4,-16,12,82,112,{safety:true})
    // Close the shoulders where the causeway widens into the gate stair.
    for(const x of [-5.18,3.25])solid(x,x+1.93,-16,12,111.52,112)
-   solid(-24,-3.98,-16,12,92,93)
-   solid(3.98,24,-16,12,92,93)
+   if(!south){
+     solid(-24,-3.98,-16,12,92,93)
+     solid(3.98,24,-16,12,92,93)
+   }
  }
  if(!k)return
- k.group('cape')
+ k.group(south?'southCape':'cape')
  const {slab,beam,face,profile}=k
  const grove={...k,group:()=>{},rootGround:ground}
- for(const [x,z,h,seed] of pines)cloudPine(grove,x,ground(x,z),z,h,seed)
+ if(!south)for(const [x,z,h,seed] of pines)cloudPine(grove,x,ground(x,z),z,h,seed)
 
  // Extrude the sloping cheek blocks to a flat buried base. The joints
  // break up the long grade while leaving the walking surface continuous.
@@ -89,4 +91,23 @@ export function cape(solid,k,ivy){
    beam([x,-4.83,82],[x,-4.83,112],.034,rust)
    for(const y of [-5.98,-6.19])beam([x,y,82],[x,y,112],.109,y<-6?rust:copper,'iron',6)
  }
+}
+
+// A half turn keeps all cheek triangles and the rails aligned with the
+// opposite end of the stadium. The mainland's north beach stops stay put.
+export function southCape(solid,k,ivy){
+ const pt=([x,y,z])=>[-x,y,448-z]
+ const other=solid&&((l,r,b,h,n,s,flags)=>{
+   const slope=flags?.incline
+   if(slope)flags={...flags,incline:(x,z)=>slope(-x,448-z)}
+   solid(-r,-l,b,h,448-s,448-n,flags)
+ })
+ const kit=k&&{...k,
+   slab:(l,r,b,h,n,s,...args)=>k.slab(-r,-l,b,h,448-s,448-n,...args),
+   beam:(p,q,...args)=>k.beam(pt(p),pt(q),...args),
+   profile:(p,n,s,...args)=>k.profile(p.map(([x,y])=>[-x,y]),448-s,448-n,...args),
+   face:(p,...args)=>k.face(p.map(pt),...args)
+ }
+ cape(other,kit,ivy&&{push:([x,y,z,w,h,axis,rise,dir])=>
+   ivy.push([-x,y,448-z,w,h,axis,-rise,-dir])},true)
 }

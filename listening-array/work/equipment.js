@@ -10,7 +10,7 @@ const {sin,cos,min,max,abs,atan2,PI,hypot}=Math
 const {clamp,smoothstep,damp}=T.MathUtils
 const dark=0x172537,blue=0x405770,cream=0xdee2dc,orange=0xe45125,cyan=0x58f6ff,gold=0xffae38
 const bevel=new RoundedBoxGeometry(1,1,1,1,.13)
-const radius=.083,release=.5,throwTime=.82,life=60,waterDelay=.06
+const radius=.083,clearance=.0002,release=.5,throwTime=.82,life=60,waterDelay=.06
 const warning=0xff304d,blastRadius=4.3,rocketSpeed=18
 const firesRocket=e=>!!e.brute||e.loadout?.secondary.kind==='rocket'
 export const secondaryCooldowns=[3,10] // grenade, turret deployment (seconds)
@@ -161,19 +161,19 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
  damageEnemy,damagePlayer,deflectGrenade,getFoes,getState}){
  const hand=player.skin.skeleton.getBoneByName('handL')
  const template=grenadeMesh(),enemyTemplate=grenadeMesh(true),rocketTemplate=wristRocket(),machine=sentry(),waves=[]
- const ray=new T.Ray(),hit=V()
+ const ray=new T.Ray(),relativeRay=new T.Ray(),hit=V()
  const foot=new T.Sphere(V(),.235),head=new T.Sphere(V(),.293),hulls=[foot,head]
  const grenades=[],windups=new Map()
  let turret=null,held=null,time=0,throwing=false
  const nextToss=dt=>throwing?min(1,(time+dt)/throwTime):0
- function wave(origin,color,size,time,shell=false){
+ function wave(origin,color,size,time,shell=false,support=null){
    const mat=new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:shell?T.FrontSide:T.DoubleSide})
    const mesh=new T.Mesh(shell?shellGeometry:ringGeometry,mat)
    mesh.position.copy(origin)
    mesh.rotation.x=-PI/2
    mesh.scale.setScalar(.001)
    scene.add(mesh)
-   waves.push({mesh,size,time,left:time,shell})
+   waves.push({mesh,size,time,left:time,shell,support})
  }
  function removeWave(w){
    w.mesh.removeFromParent();w.mesh.material.dispose()
@@ -249,9 +249,9 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
        if(!g.rocket||e.brute)e.pose(pose)
        scene.attach(g.halo)
        scene.attach(g.root)
+       g.remainder=max(0,t-release)
        if(g.rocket)launchRocket(g)
        else launch(g,solution.yaw+PI,solution.pitch,0)
-       g.remainder=max(0,t-release)
      }
    }
  }
@@ -263,8 +263,10 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
    if(held)removeGrenade(held)
    held=null;time=0;throwing=false
  }
- function impact(g,n,predict=false){
+ function impact(g,{normal:n,surface,speedY},predict=false){
    const p=g.root.position,v=g.velocity
+   // Bounce in the frame of the face that was struck.
+   v.y-=speedY
    // A second ricochet changes course without restarting the fuse.
    if(g.bounces<2){
      if(g.fuse===null)g.fuse=1
@@ -276,47 +278,67 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
      }
    }else{
      v.set(0,min(0,v.y),0)
-     if(n.y>.5){g.rest=true;v.setScalar(0)}
+     if(n.y>.5){g.rest=true;g.support=surface;v.setScalar(0)}
    }
+   if(!g.rest)v.y+=speedY
  }
  // Ray sweeps use the projectile radius and stop at the first face. The
  // same sweep keeps the throw from starting inside cover beside the hand.
- function sweep(p,move){
-   let d=move.length()
-   if(d<1e-10)return null
-   const dir=move.clone().divideScalar(d)
-   ray.set(p,dir)
-   let normal=null
+ function sweep(p,move,from=0,to=0){
+   const length=move.length(),dir=ray.set(p,move).direction.normalize()
+   let fraction=1,normal=null,surface=null,shift=0
    for(const item of nearby(p)){
      const box=padded[item.id]
-     if(!ray.intersectBox(box,hit))continue
-     const t=hit.distanceTo(p)
-     if(t>d)continue
+     // The lift has already advanced to the end of the frame. Sweep
+     // against its position at the start of this projectile substep.
+     let dy=0,test=ray,span=length
+     if(item.topAt){
+       const y=item.topAt(from)
+       box.min.y=y-(item.h-item.base)-radius
+       box.max.y=y+radius
+       dy=item.topAt(to)-y
+       if(dy){
+         test=relativeRay.set(p,move)
+         test.direction.y-=dy
+         span=test.direction.length()
+         if(span)test.direction.divideScalar(span)
+       }
+     }
+     if(span<1e-10||!test.intersectBox(box,hit))continue
+     const t=hit.distanceTo(p)/span
+     if(t>fraction)continue
      for(const axis of axes){
-       const sign=dir[axis]<0?1:-1
+       const sign=test.direction[axis]<0?1:-1
        const plane=sign===1?box.max[axis]:box.min[axis]
-       if(abs(hit[axis]-plane)<1e-5&&dir[axis]*sign<0){
-         d=t;normal=V();normal[axis]=sign;break
+       if(abs(hit[axis]-plane)<1e-5&&test.direction[axis]*sign<0){
+         fraction=t;normal=V();normal[axis]=sign
+         surface=item.topAt?item:null;shift=dy
+         break
        }
      }
    }
+   let d=length*fraction
    const at=groundRange(p,dir,d,radius)
-   if(at<d){d=at;normal=slope(p.x+dir.x*d,p.z+dir.z*d,V())}
+   if(at<d){d=at;surface=null;normal=slope(p.x+dir.x*d,p.z+dir.z*d,V())}
    // Low perimeter rails deflect a low throw. A high arc may leave the deck.
    for(const axis of ['x','z']){
      const sign=Math.sign(dir[axis]),bound=(axis==='x'?(sign<0?westLimit(p.z):X):sign>0?south:Z)+.48
      if(!sign)continue
      const t=(sign*bound-p[axis])/dir[axis]
      if(t>=0&&t<=d&&p.y+dir.y*t<ground(p.x+dir.x*t,p.z+dir.z*t)+.92){
-       d=t;normal=V();normal[axis]=-sign
+       d=t;surface=null;normal=V();normal[axis]=-sign
      }
    }
-   p.addScaledVector(dir,max(0,d-(normal?.0002:0)))
-   return normal
+   if(surface){
+     // Keep the shell outside the moving face for the rest of the step.
+     p.addScaledVector(move,fraction).addScaledVector(normal,clearance)
+     p.y+=shift*(1-fraction)
+   }else p.addScaledVector(dir,max(0,d-(normal?clearance:0)))
+   return normal?{normal,surface,speedY:surface&&to>from?shift/(to-from):0}:null
  }
  // The prediction and real projectile use the same sweep, gravity and
  // bounce limit. Only the live projectile produces sounds and particles.
- function advance(g,h,predict=false){
+ function advance(g,h,predict=false,from=0){
    const p=g.root.position,v=g.velocity
    const move=v.clone().multiplyScalar(h)
    if(!g.rocket){
@@ -341,8 +363,8 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
      }
      move.multiplyScalar(t)
    }
-   const n=sweep(p,move)
-   if(wet&&!n&&ground(p.x,p.z)<waterAt(p.x,p.z)){
+   const contact=sweep(p,move,from,from+h)
+   if(wet&&!contact&&ground(p.x,p.z)<waterAt(p.x,p.z)){
      // Let the splash read before the blast, even on a bounce or return.
      // A rocket's impact fuse still fires at the instant it hits water.
      g.water=true
@@ -351,30 +373,34 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
      return true
    }
    if(p.x< -westLimit(p.z)-.69||p.x>X+.69||p.z>south+.69||p.z< -Z-.69)return false
-   if(n){
+   if(contact){
      if(g.reflected||g.rocket)g.fuse=0
-     else impact(g,n,predict)
+     else impact(g,contact,predict)
    }
    return true
  }
- function forecast(start,velocity,fuse=null,bounces=0,reflected=false,rocket=false){
+ const restingY=(g,at)=>g.support.topAt(at)+radius+clearance
+ function forecast(start,velocity,fuse=null,bounces=0,reflected=false,rocket=false,from=0){
    const p=start.clone()
    const g={root:{position:p},velocity:velocity.clone(),fuse,bounces,reflected,rocket}
    for(let t=0;t<3;){
      const h=reflected?min(1/120,g.fuse):1/120
      if(g.fuse!==null){
-       if(g.rest||!reflected&&g.fuse<=h+1e-8)return {impact:p,time:t+g.fuse}
+       if(g.rest||!reflected&&g.fuse<=h+1e-8){
+         if(g.support)p.y=restingY(g,from+t+g.fuse)
+         return {impact:p,time:t+g.fuse}
+       }
        g.fuse-=h
      }
-     if(!advance(g,h,true))return null
+     if(!advance(g,h,true,from+t))return null
      t+=h
      if(g.water)return {impact:p,time:t+g.fuse}
      if(reflected&&g.fuse<=1e-8)return {impact:p,time:t}
    }
    return null
  }
- function predictFlight(g){
-   const sol=forecast(g.root.position,g.velocity,g.fuse,g.bounces,!!g.reflected,g.rocket)
+ function predictFlight(g,from=0){
+   const sol=forecast(g.root.position,g.velocity,g.fuse,g.bounces,!!g.reflected,g.rocket,from)
    g.impact=sol?.impact??null
    g.timeLeft=sol?.time??Infinity
  }
@@ -427,11 +453,11 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
    g.held=false
    const scale=g.owner.loadout?g.owner.root.scale.y/1.06:1
    const origin=g.owner.root.position.clone().add(V(0,(1.37-.47*crouch)*scale,0))
-   const n=sweep(origin,g.root.position.clone().sub(origin))
+   const contact=sweep(origin,g.root.position.clone().sub(origin))
    g.root.position.copy(origin)
    audio.play('toss')
-   if(n&&g.velocity.dot(n)<0)impact(g,n)
-   predictFlight(g)
+   if(contact&&g.velocity.dot(contact.normal)<0)impact(g,contact)
+   predictFlight(g,-g.remainder)
  }
  // Commit to a single point at windup. Airburst at the aimed range or
  // hit the first obstacle. The rocket never follows a dodging player.
@@ -508,6 +534,7 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
      const h=min(left,1/120,timed?g.fuse:Infinity)
      left-=h
      g.timeLeft=max(0,g.timeLeft-h)
+     if(g.support)p.y=restingY(g,-left)
      if(g.fuse!==null){
        g.fuse-=h
        if((!timed||g.rest)&&g.fuse<1e-8){g.fuse=0;return detonate(g)}
@@ -517,9 +544,9 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
      if(g.rocket&&g.hostile&&turret){
        const dir=g.velocity.clone().normalize()
        const d=turretHit(p,dir,rocketSpeed*h)
-       if(d<Infinity){advance(g,d/rocketSpeed);return detonate(g)}
+       if(d<Infinity){advance(g,d/rocketSpeed,false,-left-h);return detonate(g)}
      }
-     if(!advance(g,h)){removeGrenade(g);return}
+     if(!advance(g,h,false,-left-h)){removeGrenade(g);return}
      if(g.water){
        audio.play('splash',0,1.5)
        burst(p,0x98f8ff,14,1.38)
@@ -536,8 +563,11 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
        }
        continue
      }
-     if(before!==g.bounces)predictFlight(g)
-     if(g.rest){g.impact=p.clone();g.timeLeft=g.fuse}
+     if(before!==g.bounces)predictFlight(g,-left)
+     if(g.rest){
+       g.impact=p.clone();g.timeLeft=g.fuse
+       if(g.support)g.impact.y=restingY(g,g.fuse-left)
+     }
      g.root.rotateX(8*h);g.root.rotateZ(5*h)
    }
    g.trail-=dt
@@ -592,16 +622,21 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
  }
  function placement(p,a){
    if(a.x<.43-westLimit(a.z)||a.x>X-.43||a.z>south-.43||a.z< -Z+.43)return null
-   const foot=ground(a.x,a.z)
+   // A docked car sits just above the terrain. Test the actual footprint
+   // before the ordinary slope allowance can snap the base below the deck.
+   const shapes=nearby(a)
+   const support=shapes.find(b=>b.topAt&&b.step&&abs(a.y-b.h)<.01&&
+     abs(a.x-b.x)<=b.w*.5-.375&&abs(a.z-b.z)<=b.d*.5-.375)
+   const foot=support?support.h:ground(a.x,a.z)
    let supported=abs(a.y-foot)<.43,blocked=false
    if(supported)a.y=foot
-   for(const b of nearby(a)){
+   for(const b of shapes){
      const x=abs(a.x-b.x)-b.w*.5,z=abs(a.z-b.z)-b.d*.5
      if(abs(a.y-b.h)<.01&&x<=-.375&&z<=-.375)supported=true
      if(b.base<a.y+.81&&b.h>a.y+.01&&x<.47&&z<.47)blocked=true
    }
    if(!supported||blocked||!clearLine(p.clone().add(V(0,.36,0)),a.clone().add(V(0,.36,0))))return null
-   if(!getFoes().some(e=>e.life>0&&a.distanceTo(e.root.position)<.79))return a
+   if(!getFoes().some(e=>e.life>0&&a.distanceTo(e.root.position)<.79))return {point:a,support}
    return null
  }
  function spot(lead){
@@ -643,17 +678,17 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
    return false
  }
  function deploy(){
-   const p=spot()
-   if(!p)return blockedDrop()
+   const target=spot()
+   if(!target)return blockedDrop()
    if(turret)burst(turret.root.position.clone().add(V(0,.22,0)),cyan,8,.58)
    const {root,fork,gun}=machine
-   root.position.copy(p)
+   root.position.copy(target.point)
    fork.rotation.set(0,getState().yaw+PI,0)
    gun.rotation.set(-.22,0,0)
    gun.position.set(0,0,0)
    placeSentry(machine,0,hand)
    scene.add(root)
-   turret={root,hp:100,max:100,age:0,ttl:life,target:null,cooldown:.6,lastShot:-Infinity,round:0,kick:0,flash:0,dropping:true,previous:player.root.position.clone()}
+   turret={root,support:target.support,hp:100,max:100,age:0,ttl:life,target:null,cooldown:.6,lastShot:-Infinity,round:0,kick:0,flash:0,dropping:true,previous:player.root.position.clone()}
    return true
  }
  function nextDrop(dt){
@@ -679,10 +714,11 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
          // Rebase the remaining arc from the last visible position.
          // Steering changes the destination without snapping the capsule.
          const remaining=(touchdown-t.age)/(touchdown-dropRelease)
-         delta.add(t.root.position).sub(target)
+         delta.add(t.root.position).sub(target.point)
          machine.offset.addScaledVector(delta,1/remaining)
        }
-       t.root.position.copy(target)
+       t.root.position.copy(target.point)
+       t.support=target.support
      }else if(elapsed>=touchdown-1e-8){
        // A wall or a ledge can enter the way after the initial click.
        t.root.removeFromParent();turret=null
@@ -693,7 +729,7 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
    placeSentry(machine,elapsed,!interrupted&&t.age<dropRelease-1e-8?hand:null)
    if(t.age<touchdown-1e-8&&elapsed>=touchdown-1e-8){
      t.planted=true
-     wave(t.root.position.clone().add(V(0,.025,0)),cyan,.86,.4)
+     wave(t.root.position.clone().add(V(0,.025,0)),cyan,.86,.4,false,t.support)
      audio.play('deploy')
    }
    if(elapsed>=dropTime-1e-8)t.dropping=false
@@ -799,8 +835,11 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
    waves.length=0
  }
  function update(dt){
+   // Move the shared scene / targeting anchor before resolving any hits.
+   if(turret?.support)turret.root.position.y=turret.support.h
    for(let i=waves.length-1;i>=0;i--){
      const w=waves[i]
+     if(w.support)w.mesh.position.y=w.support.h+.025
      w.left-=dt
      if(w.left<=0){removeWave(w);waves.splice(i,1);continue}
      const u=w.left/w.time
@@ -815,8 +854,8 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
        held.halo.position.copy(held.root.position)
        if(time>=release-1e-8){
          const state=getState()
-         launch(held,state.yaw,state.pitch,state.crouch||0)
          held.remainder=max(0,time-release)
+         launch(held,state.yaw,state.pitch,state.crouch||0)
          held=null
        }
      }

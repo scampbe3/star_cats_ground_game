@@ -47,25 +47,35 @@ function corona(){
 }
 
 export function makeBlade(parts,sheathed=false){
- const root=new T.Group(),{put,block,tube,finish}=parts()
+ const root=new T.Group()
+ let {put,block,tube,finish}=parts()
  const black=0x101726,gunmetal=0x384456,copper=0xdc4719,gold=0xffba54,plasma=0x28dfff
- tube(0,-.054,0,.031,.413,.031,black)
- for(let i=0;i<12;i++){
-   const y=-.218+i*.03
-   tube(0,y,0,.033,.019,.033,gunmetal,0,.265*(i%2?1:-1))
-   if(i%3===0)tube(0,y+.015,0,.032,.005,.032,copper)
- }
- for(const y of [-.254,.137]){
-   tube(0,y,0,.037,.026,.037,copper)
-   tube(0,y+.01,0,.038,.006,.038,gold)
- }
- tube(0,-.27,0,.026,.008,.026,black)
- tube(0,-.276,0,.016,.005,.016,plasma,1)
- tube(0,.184,0,.036,.079,.043,black)
- tube(0,.215,0,.034,.024,.039,plasma,1)
- for(let s of [-1,1]){
-   block(.032*s,.193,0,.012,.082,.048,copper)
-   block(.039*s,.191,0,.004,.042,.013,plasma,1)
+ if(!sheathed){
+   // The grip moves between the mouth of the scabbard and the hand.
+   // Keep the live edge separate so it can extend from the emitter.
+   const grip=new T.Group()
+   grip.name='Katana grip'
+   tube(0,-.054,0,.031,.413,.031,black)
+   for(let i=0;i<12;i++){
+     const y=-.218+i*.03
+     tube(0,y,0,.033,.019,.033,gunmetal,0,.265*(i%2?1:-1))
+     if(i%3===0)tube(0,y+.015,0,.032,.005,.032,copper)
+   }
+   for(const y of [-.254,.137]){
+     tube(0,y,0,.037,.026,.037,copper)
+     tube(0,y+.01,0,.038,.006,.038,gold)
+   }
+   tube(0,-.27,0,.026,.008,.026,black)
+   tube(0,-.276,0,.016,.005,.016,plasma,1)
+   tube(0,.184,0,.036,.079,.043,black)
+   tube(0,.215,0,.034,.024,.039,plasma,1)
+   for(let s of [-1,1]){
+     block(.032*s,.193,0,.012,.082,.048,copper)
+     block(.039*s,.191,0,.004,.042,.013,plasma,1)
+   }
+   finish(grip)
+   root.add(grip)
+   ;({put,block,tube,finish}=parts())
  }
  function edge(width,col,lit,coords){
    const shape=new T.Shape(coords.map(([y,z])=>new T.Vector2(-z,y)))
@@ -75,8 +85,9 @@ export function makeBlade(parts,sheathed=false){
    mesh.dispose()
  }
  if(sheathed){
-   // A dark scabbard keeps the same swept profile and emitter as the
-   // drawn blade. A narrow inlay marks it in the over-shoulder camera.
+   // A narrow collar with a dark opening remains when the grip lifts free.
+   block(0,.236,0,.069,.019,.094,gunmetal)
+   block(0,.225,0,.042,.005,.071,0x040812)
    edge(.054,black,0,[[.226,-.042],[.66,-.05],[.995,-.067],[1.176,-.09],[1.307,-.112],[1.317,-.066],[1.208,-.012],[.995,.005],[.66,.029],[.226,.042]])
    edge(.056,gunmetal,0,[[.246,-.042],[.66,-.05],[.995,-.067],[1.176,-.09],[1.303,-.108],[1.303,-.092],[1.176,-.075],[.995,-.05],[.66,-.033],[.246,-.025]])
    edge(.057,plasma,1,[[.25,-.005],[.66,-.016],[.995,-.035],[1.176,-.055],[1.264,-.07],[1.176,-.048],[.995,-.027],[.66,-.006],[.25,.005]])
@@ -89,8 +100,16 @@ export function makeBlade(parts,sheathed=false){
    edge(.021,0x00bfff,1,[[.222,-.034],[.66,-.042],[.995,-.058],[1.176,-.078],bladeTip.slice(1),[1.201,-.021],[.995,.005],[.66,.025],[.222,.035]])
    edge(.023,0xf6ffff,1,[[.225,-.02],[.66,-.028],[.995,-.044],[1.176,-.063],[1.273,-.084],[1.197,-.034],[.995,-.008],[.66,.012],[.225,.021]])
  }
- finish(root)
- if(!sheathed)root.children[1].add(corona())
+ if(sheathed)finish(root)
+ else{
+   const beam=new T.Group()
+   beam.name='Katana edge'
+   finish(beam)
+   beam.add(corona())
+   beam.position.y=.222
+   for(const mesh of beam.children)mesh.position.y=-.222
+   root.add(beam)
+ }
  return root
 }
 
@@ -157,8 +176,10 @@ export function bladePose(slash,sprint,dash,air,swing,relax,block=0,blockHit=0,m
  const trail=lerp(walk,1,race)
  const idle=relax*(1-trail)*(1-strength)
  const mix=(from,step,run)=>lerp(from,lerp(step,run,race),trail*(1-strength))
- a=mix(a-.045*idle,-1.95+.075*swing,-2.27+.055*swing)
- b=mix(b-.047*idle,-.246+.06*swing,-.13+.045*swing)
+ // Open the resting guard toward Rose's right. Keep the authored
+ // direction through the moving carry and the active part of a cut.
+ a=mix(a-.33*(1-strength)-.045*idle,-1.95+.075*swing,-2.27+.055*swing)
+ b=mix(b-.03*(1-strength)-.047*idle,-.246+.06*swing,-.13+.045*swing)
  roll=mix(roll,.195,.245)
  if(block)turn=lerp(guard[6],turn,trail)
  turn=mix(turn,-.075,-.025)
