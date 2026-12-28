@@ -1,5 +1,7 @@
 import * as T from 'three'
-import {coastAir,weatherTexture,rockGrain,SEA} from './coast-air.js'
+import {fernStone} from './coast-rock.js'
+import {trailBeds} from './highland-beds.js'
+import {coastAir,weatherTexture,rockGrain,SEA,shoreOffset} from './coast-air.js'
 import {bluff} from './bluff.js'
 import {hallRidge,weatherCrest} from './hall-ridge.js'
 import {drawBeds} from './sheer-beds.js'
@@ -14,6 +16,7 @@ const at=(i,j)=>[gridX(i,j),gridY(i,j),j]
 // Vertices outside the walkable area have their own sun and occlusion
 // baked into them. This avoids paying for rock normals or shadow maps.
 function batch(scene,name,weather,project=name==='Cracked Cove'){
+ const fractured=project==='fern'
  const position=[],rgb=[],planes=project?[]:null
  const cache=new Map()
  function point(p,c,k){
@@ -41,9 +44,21 @@ function batch(scene,name,weather,project=name==='Cracked Cove'){
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
   if(planes)g.setAttribute('uv',new T.Float32BufferAttribute(planes,2))
   const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=>planes?'bluffStone':'coastStone'
+  mat.customProgramCacheKey=()=>fractured?'fernStone':planes?'bluffStone':'coastStone'
   if(weather)mat.onBeforeCompile=shader=>{
    shader.uniforms.grain={value:weather}
+   if(fractured){
+     shader.vertexShader='varying vec3 cliffSite; varying vec2 stoneUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+       #include <begin_vertex>
+       cliffSite=position;
+       stoneUV=uv;
+     `)
+     shader.fragmentShader=fernStone+'uniform sampler2D grain; varying vec3 cliffSite; varying vec2 stoneUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+       #include <color_fragment>
+       diffuseColor.rgb*=fernStone(grain,cliffSite,stoneUV);
+     `)
+     return
+   }
    shader.vertexShader='varying vec2 stoneUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     stoneUV=vec2(position.x*.123+position.z*.155+position.y*.021,position.y*.034+position.x*.011);
@@ -71,23 +86,25 @@ function batch(scene,name,weather,project=name==='Cracked Cove'){
   const mesh=new T.Mesh(g,mat)
   if(name==='Cracked Cove')mesh.castShadow=true
   mesh.name='Headlands • '+name;scene.add(mesh)
+  return mesh
  }
  return {tri,face,finish}
 }
 
 function shoreMap(){
  const c=document.createElement('canvas')
- c.width=1536;c.height=south+720
+ // Include the high coast north of the cabin in the waterline mask.
+ c.width=1536;c.height=south+shoreOffset+121
  const ctx=c.getContext('2d')
  ctx.fillStyle='#000';ctx.fillRect(0,0,c.width,c.height)
- ctx.translate(768,599)
+ ctx.translate(768,shoreOffset)
  ctx.lineJoin='round'
- const trace=points=>{
+ const trace=(points,scale=1)=>{
   ctx.beginPath()
   for(const p of points)ctx.lineTo(p[0],p[2])
   ctx.closePath()
   for(const [w,col] of [[13,'#171717'],[9,'#383838'],[5,'#767676'],[2,'#c8c8c8']]){
-   ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke()
+   ctx.strokeStyle=col;ctx.lineWidth=w*scale;ctx.stroke()
   }
   ctx.fillStyle='#fff';ctx.fill()
  }
@@ -391,7 +408,7 @@ function pine(tri,r,x,y,z,h,near=false){
    }
   }
 }
-function outcrops(scene,r,trace,weather){
+function outcrops(scene,r,trace,weather,reefs){
  const {tri,face,finish}=batch(scene,'Sea stacks and promontories',weather)
  function rock(x,z,rx,rz,h,n=10,plateau=false,trees=0){
   const h0=SEA+h
@@ -431,6 +448,9 @@ function outcrops(scene,r,trace,weather){
     tri(lift(c),lift(lerp(c,C,.13+r()*.33)),lift(lerp(c,m,.2+r()*.8)),side>0?0xf6d8aa:0x9ca8a4)
    }
   }
+  // Keep the actual submerged contour for the skimmer. These stacks
+  // are drawn separately from the terrain grid used by walking actors.
+  if(x< -100&&z< -70)reefs.push({x,z,rx:rx*1.23,rz:rz*1.23,ring:rings[0]})
   trace(rings[0])
   for(let i=0;i<trees;i++){
    const p=lerp(peak,rings[4][Math.floor(n*r())],.24+.45*r())
@@ -459,8 +479,9 @@ function outcrops(scene,r,trace,weather){
   [44,109,8,7,6,13],[-38,109,6,7,5,15],[-52,117,11,8,7,11],[27,102,5,5,4,12],
   [-8,100,2,3,1.8,9],[11,114,3,2,2.3,11],[-18,121,7,5,3.4,15],[73,124,7,6,4,10],
   [-2,-459,16,14,14,24,true,3],[-73,-387,37,31,31,32,true,5],[-159,-343,35,30,28,28,true,3],
-  [-212,-160,42,35,29,33,true,4],[-252,-158,36,26,27,34,true,4],[-292,-336,38,35,36,29,true,5],
-  [-221,-301,13,12,16,22,true,3],[-283,-190,25,24,27,21,true,4],[-194,-315,11,13,14,23,true,2]
+  // Leave open water around both dock extensions. Keep each stack's seed.
+  [-212,-129,42,35,29,33,true,4],[-252,-140,36,26,27,34,true,4],[-292,-336,38,35,36,29,true,5],
+  [-226,-328,13,12,16,22,true,3],[-283,-190,25,24,27,21,true,4],[-196,-333,11,13,14,23,true,2]
  ]){
    // Preserve the shapes of later stacks without drawing retired ones
    // or tracing foam around them.
@@ -518,13 +539,13 @@ function pebbles(scene,r,weather){
  finish()
 }
 
-export function coast(scene){
+export function coast(scene,sky){
  let seed=61407
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const weather=weatherTexture(random)
  const {trace,texture}=shoreMap()
  const join=hillside(scene,random,weather)
- plainsLand(scene,weather,trace,join)
+ plainsLand(scene,weather,trace,join,sky.lampPower)
  // Keep the established shoreline independent of trail artwork.
  seed=1019678853
  cliffs(scene,random,trace,weather)
@@ -535,9 +556,22 @@ export function coast(scene){
  channel.draw(rim.tri,trace)
  drawBeds(rim.tri,trace)
  rim.finish()
- outcrops(scene,random,trace,weather)
+ const rock=batch(scene,'Fern Trail cliffs',weather,'fern')
+ trailBeds.draw(rock.tri,trace)
+ const mountain=rock.finish()
+ const reefs=[]
+ outcrops(scene,random,trace,weather,reefs)
+ // Use the coast's foam atlas along the new tide line too.
+ for(const [x,X,n,s] of [
+   [-231,-198,-289,-286],[-218,-198,-300,-289],[-231,-198,-264,-256],
+   [-198,-190,-300,-256],[-200,-190,-236,-192],
+   [-231,-200,-236,-228],[-231,-200,-216,-212],[-231,-200,-200,-192]
+ ])trace([[x,0,n],[X,0,n],[X,0,s],[x,0,s]],.51)
  pebbles(scene,random,weather)
  const spray=bluff(scene,batch,weather,trace)
- const sky=coastAir(scene,weather,texture)
- return {rockMap:weather,weather:(t,cam,dusk)=>{sky(t,cam,dusk);spray(t,cam)}}
+ const waves=coastAir(scene,weather,texture,sky)
+ return {reefs,rockMap:weather,weather:(t,cam)=>{
+   mountain.visible=Math.hypot(cam.position.x-294,cam.position.z+610)<356
+   waves(t);spray(t,cam)
+ }}
 }

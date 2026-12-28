@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
 import {incline} from './incline.js'
 
@@ -39,19 +40,23 @@ export function commonDew(solid,k,ivy,scene){
  block(-6.08,-5.6,deck,3.62,1.22,3.85,chalk)
  block(-6.08,-5.6,deck,3.62,-4.97,-1.22,chalk)
  // The old side bay has lost its panels. Keep a cross-passage to it.
- for(const x of [-11.21,-8.79]){
-   for(const z of [-4.69,3.48])block(x-.24,x+.24,deck,3.65,z-.26,z+.26,x<-10?cast:sand)
- }
+ foreground(()=>{
+   for(const x of [-11.21,-8.79]){
+     for(const z of [-4.69,3.48])block(x-.24,x+.24,deck,3.65,z-.26,z+.26,x<-10?cast:sand)
+   }
+ })
  block(-11.37,-6.06,deck,1.39,-4.8,-4.46,sand)
  block(-6.05,-.83,3.18,3.65,3.39,3.92,chalk)
  block(-5.41,-.97,.17,.38,-4.69,-2.65,cast,'floor',step)
- solid?.(...corners(-5.33,-1.07,.38,2.84,-4.24,-2.91))
+ foreground(()=>solid?.(...corners(-5.33,-1.07,.38,2.84,-4.24,-2.91)))
  block(1.74,4.03,deck,1.12,2.71,3.58,cast)
  block(-.83,1.42,deck,1.17,3.8,4.61,chalk)
- for(const [x,z,r,h] of [[-10.47,.42,.56,1.57],[-9.01,.25,.62,.89],[-7.92,.76,.5,.69],[-10.1,-3.2,.69,.8]]){
-   block(x-r,x+r,deck,h,z-r,z+r,iron)
-   if(k)for(let j=0;j<=3;j++)box(x-r,x+r,h-.54+j*.151,h-.455+j*.151,z+r,z+r+.065,j===2?red:steel)
- }
+ foreground(()=>{
+   for(const [x,z,r,h] of [[-10.47,.42,.56,1.57],[-9.01,.25,.62,.89],[-7.92,.76,.5,.69],[-10.1,-3.2,.69,.8]]){
+     block(x-r,x+r,deck,h,z-r,z+r,iron)
+     if(k)for(let j=0;j<=3;j++)box(x-r,x+r,h-.54+j*.151,h-.455+j*.151,z+r,z+r+.065,j===2?red:steel)
+   }
+ })
  collectors(tools)
  cistern(tools)
  gardens(tools)
@@ -359,43 +364,45 @@ function fittings({k,box,bar,face,cloth,vine}){
  for(const [x,y,z] of [[-5.89,2.61,4.14],[1.24,2.72,4.21],[4.23,2.59,3.97]]){
    bar([x,y-.28,z],[x,3.68,z],.045,bronze)
    bar([x,y,z-.28],[x,y,z+.072],.342,brass,16)
-   bar([x,y,z+.071],[x,y,z+.16],.295,lamp,16,'lit')
+   bar([x,y,z+.071],[x,y,z+.16],.295,lamp,16,'lamp')
    for(const d of [-1,1])bar([x+d*.139,y-.27,z+.168],[x+d*.139,y+.27,z+.168],.021,bronze)
    bar([x-.32,y,z+.174],[x+.32,y,z+.174],.025,bronze)
  }
  // Broken piping and a detached louvre panel in the disused bay.
- for(const x of [-11.21,-8.79,-5.83]){
-   box(x-.245,x+.245,2.11,2.42,3.73,3.787,red,'wall')
-   box(x-.27,x+.27,deck,.42,3.18,3.79,sand,'wall')
- }
- for(let j=0;j<14;j++){
-   const p=j/13
-   bar([-9.52,.28+p*1.3,.87-p*.68],[-8.5,.28+p*1.3,.87-p*.68],.057,j%4?teal:bronze,4)
- }
- for(const x of [-10.82,-10.32,-9.82]){
-   pipe([[x,deck,-1.11],[x,2.07,-1.11],[x,2.24,-1.28],[x,2.24,-3.52],[x,2.09,-3.72],[x,.84,-3.72]],.128,bronze)
-   bar([x,1.67,-1.11],[x,1.84,-1.11],.163,teal)
- }
- // Cartridge vessels, inspection glasses, pressure dials and manifold.
- for(const x of [-4.56,-3.18,-1.8]){
-   for(const [y,h,r,c] of [[.38,.63,.42,iron],[.63,.72,.5,bronze],[.72,2.13,.515,chalk],
-     [2.13,2.32,.535,brass],[2.32,2.41,.44,iron],[2.41,2.52,.33,bronze]]){
-     bar([x,y,-3.59],[x,h,-3.59],r,c,16,'wall')
+ foreground(()=>{
+   for(const x of [-11.21,-8.79,-5.83]){
+     box(x-.245,x+.245,2.11,2.42,3.73,3.787,red,'wall')
+     box(x-.27,x+.27,deck,.42,3.18,3.79,sand,'wall')
    }
-   for(const y of [.93,1.88])bar([x,y,-3.59],[x,y+.06,-3.59],.54,brass,16)
-   box(x-.21,x+.21,1.16,1.69,-3.117,-3.04,petrol)
-   for(const h of [1.34,1.49])box(x-.11,x+.11,h,h+.048,-3.047,-3.018,h<1.4?lamp:0x76d6bc,'lit')
-   bar([x,2.53,-3.51],[x,2.53,-3.04],.174,brass,12)
-   bar([x,2.53,-3.05],[x,2.53,-3.015],.133,chalk,12)
-   bar([x,2.53,-3],[x+.082,2.56,-3],.016,red)
-   bar([x,2.42,-3.59],[x,3.02,-3.59],.094,bronze)
-   bar([x,.55,-3.59],[x,.55,-2.83],.091,teal)
- }
- pipe([[-5.66,3.04,-3.59],[-1.04,3.04,-3.59],[-1.04,3.04,2.86],[-1.04,1.07,2.86]],.107,brass)
- bar([-5.63,.55,-2.81],[-.89,.55,-2.81],.094,teal)
+   for(let j=0;j<14;j++){
+     const p=j/13
+     bar([-9.52,.28+p*1.3,.87-p*.68],[-8.5,.28+p*1.3,.87-p*.68],.057,j%4?teal:bronze,4)
+   }
+   for(const x of [-10.82,-10.32,-9.82]){
+     pipe([[x,deck,-1.11],[x,2.07,-1.11],[x,2.24,-1.28],[x,2.24,-3.52],[x,2.09,-3.72],[x,.84,-3.72]],.128,bronze)
+     bar([x,1.67,-1.11],[x,1.84,-1.11],.163,teal)
+   }
+   // Cartridge vessels, inspection glasses, pressure dials and manifold.
+   for(const x of [-4.56,-3.18,-1.8]){
+     for(const [y,h,r,c] of [[.38,.63,.42,iron],[.63,.72,.5,bronze],[.72,2.13,.515,chalk],
+       [2.13,2.32,.535,brass],[2.32,2.41,.44,iron],[2.41,2.52,.33,bronze]]){
+       bar([x,y,-3.59],[x,h,-3.59],r,c,16,'wall')
+     }
+     for(const y of [.93,1.88])bar([x,y,-3.59],[x,y+.06,-3.59],.54,brass,16)
+     box(x-.21,x+.21,1.16,1.69,-3.117,-3.04,petrol)
+     for(const h of [1.34,1.49])box(x-.11,x+.11,h,h+.048,-3.047,-3.018,h<1.4?lamp:0x76d6bc,'lit')
+     bar([x,2.53,-3.51],[x,2.53,-3.04],.174,brass,12)
+     bar([x,2.53,-3.05],[x,2.53,-3.015],.133,chalk,12)
+     bar([x,2.53,-3],[x+.082,2.56,-3],.016,red)
+     bar([x,2.42,-3.59],[x,3.02,-3.59],.094,bronze)
+     bar([x,.55,-3.59],[x,.55,-2.83],.091,teal)
+   }
+   pipe([[-5.66,3.04,-3.59],[-1.04,3.04,-3.59],[-1.04,3.04,2.86],[-1.04,1.07,2.86]],.107,brass)
+   bar([-5.63,.55,-2.81],[-.89,.55,-2.81],.094,teal)
+ })
  for(const z of [-2.04,2.47]){
    box(-4.46,-2.39,3.46,3.62,z-.18,z+.18,ink)
-   box(-4.31,-2.54,3.4,3.46,z-.12,z+.12,lamp,'lit')
+   box(-4.31,-2.54,3.4,3.46,z-.12,z+.12,lamp,'lamp')
  }
  // Brass feed in the near reveal, left open to reach the bypass wheel.
  pipe([[-1.18,3.04,2.83],[-1.18,2.92,3.11],[-1.18,1.16,3.11],[-.93,1.06,3.11]],.105,teal)

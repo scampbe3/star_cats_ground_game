@@ -74,7 +74,7 @@ function facade(kit,ivy){
  slab(C-2.62,C+2.62,6.86,7.38,-81.72,-81.69,ink)
  for(let i=-15;i<=15;i++){
    const x=C+.161*i
-   if(i!==7&&i!==8&&i!==-11)slab(x-.032,x+.032,6.938,7.3,-81.741,-81.72,i%5?0x815f47:light,'lit')
+   if(i!==7&&i!==8&&i!==-11)slab(x-.032,x+.032,6.938,7.3,-81.741,-81.72,i%5?0x815f47:light,i%5?'lit':'lamp')
  }
  for(const s of [-1,1]){
    const x=u=>C+s*u
@@ -131,7 +131,7 @@ function facade(kit,ivy){
    part([[2.95,1.4],[5.58,1.4],[5.58,6.67],[7.6,11.59],[6.42,11.28],[3.82,6.55],[2.95,5.76]],-81.43,-80.12,bone)
    part([[3.44,1.44],[4.85,1.44],[4.85,6.4],[4.22,6.4],[3.44,5.54]],-81.49,-81.43,slate,'wall')
    part([[3.66,1.44],[4.73,1.44],[4.73,6.23],[4.31,6.23],[3.66,5.48]],-81.51,-81.49,ink)
-   bar(3.93,4.12,2.33,5.54,-81.53,-81.51,s>0?0x54453b:light,'lit')
+   bar(3.93,4.12,2.33,5.54,-81.53,-81.51,s>0?0x54453b:light,s>0?'lit':'lamp')
    for(let i=0;i<10;i++)bar(4.37,4.61,2.1+i*.352,2.195+i*.352,-81.57,-81.51,s>0&&i<7?0x4e463d:i%3?copper:brass,'lit')
    bar(3.19,5.32,1.4,1.99,-81.58,-81.43,limestone)
    // Thin stepped light tracks pick out the opening inside the overhang.
@@ -140,7 +140,7 @@ function facade(kit,ivy){
    bar(2.55,2.81,1.4,6.55,-80.55,-80.52,red)
    for(const {a,y} of steps){
      bar(.01,4.5,y-.047,y,-.031+a,a+.008,0x705e4c,'wall')
-     bar(3.89,4.21,y-.078,y-.009,a-.043,a-.03,light,'lit')
+     bar(3.89,4.21,y-.078,y-.009,a-.043,a-.03,light,'lamp')
    }
    bar(4.5,6.83,1.86,1.96,-83.27,-80.15,bone)
    bar(4.51,6.78,.82,1.02,-83.235,-83.21,copper)
@@ -208,8 +208,8 @@ function vestibule(kit,ivy){
      coat(0,w,h,h+.56,.21,slate,'wall')
      coat(w+.62,w+.81,1.4,h+.81,.23,copper)
      coat(0,w+.62,h+.59,h+.81,.23,copper)
-     coat(w+.082,w+.163,1.4,h+.19,.225,light,'lit')
-     coat(0,w+.082,h+.105,h+.19,.225,light,'lit')
+     coat(w+.082,w+.163,1.4,h+.19,.225,light,'lamp')
+     coat(0,w+.082,h+.105,h+.19,.225,light,'lamp')
      coat(w+.87,4.37,1.8,5.76,.106,ink)
      for(let j=0;j<9;j++){
        const u=w+.94+j*(3.32-w)/9
@@ -223,7 +223,7 @@ function vestibule(kit,ivy){
    bar(4.79,4.91,2.07,2.2,-77.59,-70.94,ink)
    bar(4.78,4.8,2.12,2.161,-77.53,-71,brass,'lit')
    bar(4.68,4.84,6.25,6.58,-77.57,-70.94,slate)
-   bar(4.65,4.69,6.29,6.38,-77.51,-71,light,'lit')
+   bar(4.65,4.69,6.29,6.38,-77.51,-71,light,'lamp')
    for(let i=0;i<5;i++){
      const z=-77.32+i*1.53
      profile([[x(3.33),7.62],[x(4.68),6.4],[x(4.84),6.4],[x(4.84),7.62]],z-.11,z+.11,0xc39463)
@@ -241,10 +241,10 @@ function vestibule(kit,ivy){
  band(3.51,3.53,7.46,7.62,limestone)
  band(3.14,3.51,7.37,7.46,slate)
  band(3,3.14,7.33,7.37,copper)
- band(2.95,3,7.34,7.33,light,'lit')
+ band(2.95,3,7.34,7.33,light,'lamp')
  band(1.41,2.95,7.12,7.34,0x2e353b)
  band(1.23,1.41,6.98,7.12,brass)
- band(.035,1.23,6.95,6.98,0xffd78b,'lit')
+ band(.035,1.23,6.95,6.98,0xffd78b,'lamp')
  for(let i=0;i<8;i++){
    beam(point(i,1.28,6.94),point(i,3.36,7.35),.075,0x92755a)
    beam(point(i,.12,6.91),point(i,1.22,6.95),.036,ink)
@@ -272,7 +272,7 @@ export function entrance(kit,ivy){
 
 // The ceiling lantern, wall resonators and recess lighting are fixed. Shade
 // only the entrance batches, without a shadow pass or extra scene lights.
-export function entranceLight(runs){
+export function entranceLight(runs,lampPower){
  const cache=new Map(),tile=saltAir()
  for(const [mesh,key] of runs){
    const material=mesh.material
@@ -282,6 +282,7 @@ export function entranceLight(runs){
      const m=material.clone()
      m.onBeforeCompile=shader=>{
        shader.uniforms.saltAir={value:tile}
+       shader.uniforms.lampPower=lampPower
        shader.vertexShader='varying vec3 foyer; varying vec2 stoneCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
          #include <begin_vertex>
          foyer=(modelMatrix*vec4(position,1.)).xyz;
@@ -292,7 +293,7 @@ export function entranceLight(runs){
          #endif
          stoneCoord*=.229;
        `)
-       shader.fragmentShader='varying vec3 foyer; varying vec2 stoneCoord; uniform sampler2D saltAir;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+       shader.fragmentShader='varying vec3 foyer; varying vec2 stoneCoord; uniform sampler2D saltAir; uniform float lampPower;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
          #ifdef LAMBERT
          vec3 q=abs(foyer-vec3(-1.5,4.22,-74.27));
          float oct=max(max(q.x,q.z),.7071*(q.x+q.z));
@@ -302,7 +303,7 @@ export function entranceLight(runs){
          float doorGlow=.58*exp(-1.9*abs(q.z-5.28))*(1.-smoothstep(.6,3.2,q.y))*(1.-smoothstep(1.,3.,q.x));
          vec3 port=vec3((q.x-4.)*.9,max(0.,q.y-1.5),foyer.z+81.62);
          float amber=pool*.85+wallGlow+doorGlow+.63*exp(-dot(port,port))*smoothstep(-1.,1.,-foyer.x-1.5);
-         outgoingLight+=amber*vec3(1.,.51,.125)*(diffuseColor.rgb+vec3(.028));
+         outgoingLight+=lampPower*amber*vec3(1.,.51,.125)*(diffuseColor.rgb+vec3(.028));
          #endif
          ${patina}
          #include <opaque_fragment>

@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
 import {patch} from './botany.js'
 import {agedPaint,damage,drift,ruinCollision} from './dial-wreckage.js'
@@ -29,25 +30,24 @@ export function windVanes(solid,k,scene,sites){
      // Match the clipped corners of the plinth as it turns on the hill.
      const toe=s*(.74*Math.max(abs(u),abs(v))+.43*Math.min(abs(u),abs(v)))
      solid(x-toe,x+toe,y-1.2*s,y+.22*s,z-toe,z+toe,{step:true})
-     if(age){
-       ruinCollision(solid,point,s,age)
-       continue
-     }
-     box(.399,.22,2.12,.34)
-     box(.27,2.12,3.46,.21)
-     // The camera can see through the hoop. Only its rim and axle
-     // interrupt the view, including from the backs of the hills.
-     for(let i=0;i<20;i++){
-       const [X,Y,Z]=point(...rim((i+.5)*PI/10)),r=.165*s
-       solid(X-r,X+r,Y-r,Y+r,Z-r,Z+r)
-     }
-     box(.14,3.46,axis+.15,.172)
-     box(.048,5.49,5.98,.048)
+     foreground(()=>{
+       if(age)return ruinCollision(solid,point,s,age)
+       box(.399,.22,2.12,.34)
+       box(.27,2.12,3.46,.21)
+       // Leave the opening between the rim and axle clear for movement.
+       for(let i=0;i<20;i++){
+         const [X,Y,Z]=point(...rim((i+.5)*PI/10)),r=.165*s
+         solid(X-r,X+r,Y-r,Y+r,Z-r,Z+r)
+       }
+       box(.14,3.46,axis+.15,.172)
+       box(.048,5.49,5.98,.048)
+     })
      continue
    }
    const paint=agedPaint(age)
-   const face=(p,col,m='iron')=>k.face(p.map(q=>point(...q)),m==='lit'?col:paint(col),m)
-   const rod=(a,b,r,c,n=6)=>k.beam(point(...a),point(...b),s*r,paint(c),'iron',n,true)
+   const surface=(p,col,m='iron')=>k.face(p.map(q=>point(...q)),m==='lit'?col:paint(col),m)
+   const face=(p,c,m)=>foreground(()=>surface(p,c,m))
+   const rod=(a,b,r,c,n=6)=>foreground(()=>k.beam(point(...a),point(...b),s*r,paint(c),'iron',n,true))
    // Counterclockwise profiles, extruded towards the viewer.
    function panel(shape,d,D,c,m){
      const lo=shape.map(([a,h])=>[a,h,d]),hi=shape.map(([a,h])=>[a,h,D])
@@ -81,7 +81,9 @@ export function windVanes(solid,k,scene,sites){
        q[1]+=(age===4?.21:.012)+.16*sin(j*2.4+age)+.07*cos(j*4.4)
      if(prev)for(let j=0;j<8;j++){
        const n=(j+1)%8
-       face([prev[j],ring[j],ring[n],prev[n]],c,m)
+       // The step at the base is still solid to the camera.
+       const draw=h<=.22?surface:face
+       draw([prev[j],ring[j],ring[n],prev[n]],c,m)
      }
      prev=ring
    }

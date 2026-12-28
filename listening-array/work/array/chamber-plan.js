@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 // One set of tread dimensions for the visible auditorium and the movement
 // solver. The banks have two transverse aisles to reach the west gallery.
 export const banks=[]
@@ -53,7 +54,7 @@ export function chamberSolids(solid){
  for(const z of pilasters)solid(11,12.16,-3,7.48,z-.64,z+.64)
  for(const {l,r,a,b,h} of banks)solid(l,r,1.38,h,a,b,step)
  solid(-9.96,-9.5,4.4,4.94,-62.5,-51.5)
- for(const z of consoles)solid(-10.96,-9.96,4.4,5.72,z-.65,z+.65)
+ for(const z of consoles)foreground(()=>solid(-10.96,-9.96,4.4,5.72,z-.65,z+.65))
  solid(-3.6,.6,1.4,1.7,-57.94,-56.06,step)
  for(const s of [-1,1])for(let j=0;j<5;j++){
    const half=2.1-(j+.5)*.232

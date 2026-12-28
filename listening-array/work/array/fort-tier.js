@@ -22,7 +22,7 @@ function bendLight(solid,k){
  const {block,box}=site(solid,k,x,ground(x,z),z)
  block(-.19,.19,-.69,1.39,-.19,.19,iron,'iron',rail)
  box(-.21,.21,1.03,1.24,-.21,.21,red)
- box(-.18,.18,1.39,1.53,-.18,.18,lamp,'lit')
+ box(-.18,.18,1.39,1.53,-.18,.18,lamp,'lamp')
 }
 
 // Follow the grey shoulder round the last bend. The middle pair of
@@ -106,7 +106,7 @@ function stair(a){
  for(const v of [z-2.78,z+2.78]){
    block(head-.7,head-.2,rise-.1,rise+1.35,v-.27,v+.27,iron,'iron',rail)
    box(head-.73,head-.17,rise+.94,rise+1.14,v-.29,v+.29,amber)
-   box(head-.65,head-.25,rise+1.35,rise+1.46,v-.17,v+.17,lamp,'lit')
+   box(head-.65,head-.25,rise+1.35,rise+1.46,v-.17,v+.17,lamp,'lamp')
  }
  // The landing opens onto the old watch bay beyond the outer rail.
  railRun(a,foot,-18.42,high,z-2.78)
@@ -122,7 +122,7 @@ function stair(a){
  post.box(-.69,.68,2.33,2.78,-1.38,.06,red,'wall')
  post.box(-.74,.74,6.71,6.92,-1.43,.1,iron)
  post.box(-.39,.39,3.39,3.78,-.11,.3,iron)
- post.box(-.29,.29,3.5,3.66,.26,.33,lamp,'lit')
+ post.box(-.29,.29,3.5,3.66,.26,.33,lamp,'lamp')
  for(const i of [0,1,2,3,4,5]){
    const u=-16.94+.82*i
    box(u,u+.56,.016,.038,end+.16,end+.34,amber)
@@ -173,26 +173,59 @@ function watchBay(a){
  rod([-2.95,1.73,-5.2],[-2.95,1.1,-3.07],.137,rust)
  wire([-2.82,1.64,-5.04],[-2.81,1.14,-2.76],.61,.037)
  // Short, wide yoke with a dark lens, rusty hood and snapped cable.
- const x=1.84,z=-4.68
- solid?.(...bounds(x-.52,x+.52,0,1.91,z-.71,z+.46),rail)
- rod([x,0,z],[x,.22,z],.5,iron,8)
- rod([x,.21,z],[x,.94,z],.229,rust,8)
- for(const d of [-1,1]){
-   rod([x,.8,z],[x+.48*d,.92,z],.112,iron)
-   rod([x+.48*d,.92,z],[x+.48*d,1.43,z],.11,iron)
- }
- rod([x-.61,1.43,z],[x+.61,1.43,z],.145,rust,8)
- const axis=t=>[x,1.43-.44*t,z-.90*t]
- rod(axis(-.46),axis(.38),.426,iron,10)
- rod(axis(-.51),axis(-.34),.33,ink,10)
- rod(axis(.24),axis(.47),.471,rust,10)
- rod(axis(.46),axis(.5),.386,ink,10)
- rod(axis(.49),axis(.524),.309,0x536260,10)
- wire(axis(-.49),[x-.41,.024,z+.58],.31,.03)
- rod([x-.41,.024,z+.58],[x-.7,.023,z+.79],.033,ink,5)
+ a.foreground(({solid,bounds,rod,wire})=>{
+   const x=1.84,z=-4.68
+   solid?.(...bounds(x-.52,x+.52,0,1.91,z-.71,z+.46))
+   rod([x,0,z],[x,.22,z],.5,iron,8)
+   rod([x,.21,z],[x,.94,z],.229,rust,8)
+   for(const d of [-1,1]){
+     rod([x,.8,z],[x+.48*d,.92,z],.112,iron)
+     rod([x+.48*d,.92,z],[x+.48*d,1.43,z],.11,iron)
+   }
+   rod([x-.61,1.43,z],[x+.61,1.43,z],.145,rust,8)
+   const axis=t=>[x,1.43-.44*t,z-.90*t]
+   rod(axis(-.46),axis(.38),.426,iron,10)
+   rod(axis(-.51),axis(-.34),.33,ink,10)
+   rod(axis(.24),axis(.47),.471,rust,10)
+   rod(axis(.46),axis(.5),.386,ink,10)
+   rod(axis(.49),axis(.524),.309,0x536260,10)
+   wire(axis(-.49),[x-.41,.024,z+.58],.31,.03)
+   rod([x-.41,.024,z+.58],[x-.7,.023,z+.79],.033,ink,5)
+ })
  for(let i=0;i<13;i++){
    const u=-2.51+.53*(1+sin(i*2.2)),v=-3.62+1.08*cos(i*3.71)
    rod([u,-.09,v],[u+.04,.07+.05*cos(i),v+.05],.071+.061*(1+sin(i)),i%4?stone:rust,5,'wall')
+ }
+}
+
+// The two missing low panels landed face up either side of the runout.
+// Tilt each fractured slab with the wash and let its lower edge bury.
+function fallenPanel(solid,k,[x,,z],angle,w,tilt){
+ const u=cos(angle),v=sin(angle),y=ground(x,z)+.44
+ const slope=(ground(x+u,z+v)-ground(x-u,z-v))*.5
+ const surface=(X,Z)=>y+slope*((X-x)*u+(Z-z)*v)+tilt*((X-x)*v-(Z-z)*u)
+ const at=(s,d,h=0)=>[x+s*u+d*v,y+s*slope+d*tilt+h,z+s*v-d*u]
+ const rim=[at(-w,-.21),at(-w+.32,-.53),at(w-.16,-.53),at(w,.11),
+   at(w-.28,.49),at(-w+.47,.49),at(-w+.12,.28)]
+ if(solid)stripCollider(solid,rim,y-1,max(...rim.map(p=>p[1])),.16,{...rail,step:true,incline:surface})
+ if(!k)return
+ const base=rim.map(([X,Y,Z])=>[X,Y-.81,Z])
+ k.face(rim,stone,'wall')
+ for(let i=0;i<rim.length;i++){
+   const j=(i+1)%rim.length
+   k.face([base[i],base[j],rim[j],rim[i]],i===1||i===4?stone:cast,'wall')
+ }
+ // Keep the red facing strip, with a buckled end and torn reinforcing bars.
+ k.beam(at(-w+.16,0,.015),at(w-.19,0,.015),.104,red,'iron',4,true)
+ k.beam(at(w-.19,0,.015),at(w+.21,-.13,tilt>0?.16:-.23),.097,rust,'iron',4,true)
+ k.beam(at(-w+.26,.19,-.16),at(-w-.23,.25,-.29),.043,rust,'iron',5,true)
+ k.beam(at(-w+.1,-.17,-.27),at(-w-.31,-.32,-.2),.036,iron,'iron',5,true)
+ // Splinters of the cast ends, embedded at the local sand height.
+ for(let i=0;i<12;i++){
+   const a=3.7*i+angle,r=.05+.15*cos(a*3)**4
+   const [X,,Z]=at((i%3?1:-1)*(w+.24+.46*cos(a)),.86*sin(a))
+   const h=ground(X,Z)
+   k.beam([X,h-r,Z],[X+r*.48,h+r*.61,Z-r*.39],r,i%3?stone:cast,'wall',5,true)
  }
 }
 
@@ -210,6 +243,10 @@ function curtain({k,rod,sheet,solid,bounds,point}){
    // Terminate both the camera sweep and collision at the broken ends.
    const breach=j===5
    const left=3*w/n,right=5*w/n
+   if(breach){
+     fallenPanel(solid,k,point(p(left+.22,0,4.41)),2.7,1.46,-.18)
+     fallenPanel(solid,k,point(p(right+.48,0,5.24)),1.16,1.27,.19)
+   }
    // Keep the boom on one side of the run across missing panels. Clip
    // in wall coordinates so grazing rays cannot catch the corners of
    // the individual boxes used for footsteps and shots on a diagonal.
@@ -233,30 +270,15 @@ function curtain({k,rod,sheet,solid,bounds,point}){
    const before=range(0,breach?left:w),after=breach?range(right,w):before
    for(let i=0;i<n;i++,bay++){
      if(breach&&(i===3||i===4)){
-       // The two stone buttresses still project over the road. Their
-       // fractured inner edges leave the middle open at ground level.
        const end=i===3?left:right,sign=i===3?1:-1
-       const base=end-sign*.46
-       const width=.41
-       const corners=[[-width,-.23],[width,-.23],[width,2.65],[-width,2.65]]
-       const cap=corners.map(([l,d],i)=>p(base+l,[1.14,.94,.51,.64][i],d))
-       for(let j=0;j<6;j++){
-         const [x,,z]=p(base,0,.45*j)
-         solid?.(...bounds(x-.38,x+.38,-9,1.08-j*.105,z-.38,z+.38))
-       }
        if(k){
-         for(let j=0;j<4;j++){
-           const b=(j+1)%4
-           const under=([x,y,z])=>[x,-9,z]
-           sheet([under(cap[j]),cap[j],cap[b],under(cap[b])],stone,'wall')
-         }
-         sheet(cap,cast,'wall')
          const from=p(end,.86,-.3),to=p(end,.84,.3)
          sheet([from,p(end+.28*sign,.43,-.26),p(end+.66*sign,.02,-.28),p(end,.01,-.3)],stone,'wall')
          sheet([from,to,p(end+.2*sign,.33,.27),p(end+.28*sign,.43,-.26)],cast,'wall')
          for(let j=0;j<7;j++){
            const offset=.42+.53*(1+sin(j*2.41+i)),d=.9*cos(j*7.41+i)-.46,r=.06+.025*(j%4)
-           rod(p(end+sign*offset,-.05,d),p(end+sign*(offset+.044),r*.79,d+.024),r,j%3?stone:rust,5,'wall')
+           const [x,,z]=point(p(end+sign*offset,0,d)),h=ground(x,z)-terraceY
+           rod(p(end+sign*offset,h-.05,d),p(end+sign*(offset+.044),h+r*.79,d+.024),r,j%3?stone:rust,5,'wall')
          }
          rod(p(end,.69),p(end+.38*sign,.58,.26),.065,rust)
          rod(p(end,.24,.18),p(end+.69*sign,.08,.29),.05,iron)
@@ -311,7 +333,7 @@ function postern({block,box,rod,wire,profile}){
    box(x-.92,x+.92,2.89,3.39,z-1,z+1,red,'wall')
    block(x-.97,x+.97,5.18,5.54,z-1.09,z+1.09,iron,'iron')
    rod([x,5.51,z],[x,6.28,z],.119,iron)
-   rod([x,6.26,z],[x,6.62,z],.166,amber,6,'lit')
+   rod([x,6.26,z],[x,6.62,z],.166,amber,6,'lamp')
    for(const v of [-.56,.56])box(x+v-.084,x+v+.084,.16,2.85,z-1.04,z-.95,iron)
  }
  block(-11.14,-4.86,4.14,5.18,z-.66,z+.66,iron,'iron')
@@ -319,7 +341,7 @@ function postern({block,box,rod,wire,profile}){
    const x=-11.11+i*.554
    profile([[x,4.26],[x+.33,4.26],[x+.65,4.81],[x+.32,4.81]],z-.71,z-.65,i%2?amber:rust)
  }
- box(-9.26,-6.74,4.06,4.14,z-.24,z+.12,lamp,'lit')
+ box(-9.26,-6.74,4.06,4.14,z-.24,z+.12,lamp,'lamp')
  wire([-4,6.24,z],[.17+outboard,8.87,-9.25],1.26,.063)
  // A battered guard at the exposed corner keeps traffic inside the
  // jamb. Its footing descends into the rock beyond the roadbed.
@@ -428,17 +450,19 @@ function lookout(a){
  for(const h of [10.76,11.37])rod([-.93,h,-9.25],[1.27,h,-9.25],.064,amber)
  wire([.17,11.97,-9.25],[4.91,8.94,-9.25],.42,.034)
  // Gimbal, fluted lamp case and a chipped steel visor.
- a.solid?.(...a.bounds(3.49,5.27,5.25,7.77,-5.42,-3.69),rail)
- rod([4.32,5.26,-4.53],[4.32,5.56,-4.53],.77,iron,10)
- rod([4.32,5.56,-4.53],[4.32,6.44,-4.53],.36,rust,8)
- for(const z of [-5.28,-3.79])rod([4.31,6.15,-4.53],[4.31,6.94,z],.125,steel)
- rod([4.31,6.94,-5.41],[4.31,6.94,-3.66],.192,iron,7)
- function ring(x,X,r,c,m){rod([x,7-.11*(x-4.3),-4.53],[X,7-.11*(X-4.3),-4.53],r,c,12,m)}
- ring(3.41,4.89,.69,teal)
- for(let i=0;i<4;i++)ring(3.53+i*.17,3.59+i*.17,.736,iron)
- ring(4.79,4.98,.78,iron)
- ring(4.98,5.01,.627,lamp,'lit')
- sheet([[4.72,7.58,-5.04],[4.72,7.58,-4.01],[5.57,7.46,-4.04],[5.57,7.46,-4.98]],rust)
+ a.foreground(({solid,bounds,rod,sheet})=>{
+   solid?.(...bounds(3.49,5.27,5.25,7.77,-5.42,-3.69))
+   rod([4.32,5.26,-4.53],[4.32,5.56,-4.53],.77,iron,10)
+   rod([4.32,5.56,-4.53],[4.32,6.44,-4.53],.36,rust,8)
+   for(const z of [-5.28,-3.79])rod([4.31,6.15,-4.53],[4.31,6.94,z],.125,steel)
+   rod([4.31,6.94,-5.41],[4.31,6.94,-3.66],.192,iron,7)
+   function ring(x,X,r,c,m){rod([x,7-.11*(x-4.3),-4.53],[X,7-.11*(X-4.3),-4.53],r,c,12,m)}
+   ring(3.41,4.89,.69,teal)
+   for(let i=0;i<4;i++)ring(3.53+i*.17,3.59+i*.17,.736,iron)
+   ring(4.79,4.98,.78,iron)
+   ring(4.98,5.01,.627,lamp,'lamp')
+   sheet([[4.72,7.58,-5.04],[4.72,7.58,-4.01],[5.57,7.46,-4.04],[5.57,7.46,-4.98]],rust)
+ })
  trunk(-.84,5.25,-8.46,1.25,teal)
 }
 
@@ -496,7 +520,7 @@ function guardDesk({block,box,rod,wire,solid,bounds}){
  rod([-1.165,.94,-.215],arm,.054,iron)
  rod(arm,head,.055,amber)
  rod([-.585,1.72,.075],head,.176,iron,8)
- rod([-.585,1.665,.075],[-.585,1.72,.075],.137,lamp,8,'lit')
+ rod([-.585,1.665,.075],[-.585,1.72,.075],.137,lamp,8,'lamp')
  box(-.725,-.255,.94,.957,-.085,.285,ivory)
 }
 
@@ -521,7 +545,9 @@ function kitchen(a){
      if((j===11&&i>3)||(j===1&&i===0))continue
      const u=seams[i],U=seams[i+1]
      const panel=[canvas(u,v),canvas(u,V),canvas(U,V),canvas(U,v)]
-     if(j!==8||i!==2){sheet(panel,c,'wall');continue}
+     const collar=j===8&&i===2
+     a.awning(panel,collar?undefined:c)
+     if(!collar)continue
      const lip=t=>[flue-.267*cos(t),3.61,vent+.267*sin(t)]
      for(let n=0;n<4;n++){
        const p=panel[n],q=panel[(n+1)%4],m=p.map((v,k)=>(v+q[k])/2),t=n*PI/2
@@ -569,25 +595,114 @@ function kitchen(a){
  }
 }
 
+// A shallow impact under the bent window bar. The exposed aggregate is
+// recessed into the facing. Both edges of the stripe end at the fracture.
+function chippedSill(a,l,r){
+ const {k,face,box}=a
+ a.solid?.(...a.bounds(-6.98,-6.78,.12,1.02,l,r))
+ if(!k)return
+ box(-6.98,-6.865,.12,1.02,l,r,cast,'wall')
+ // Height, near and far rim. Keep the chip within one cast panel.
+ const rows=[
+   [.12,3.51,3.51],[.405,3.51,3.51],[.47,3.43,3.66],[.55,3.46,3.75],
+   [.59,3.36,3.73],[.675,3.25,3.84],[.737,3.3,3.78],[.8,3.27,3.7],
+   [.83,3.37,3.72],[.918,3.43,3.57],[.94,3.47,3.47],[1.02,3.47,3.47]
+ ]
+ let prev
+ for(const [i,[y,u,v]] of rows.entries()){
+   const point=z=>[-6.78,y,z]
+   const deep=(z,depth)=>[-6.78-depth*(v-u),y+.05*(v-u)*sin(i*7+z*18),z]
+   const row=[point(l),point(u),deep(u+.29*(v-u),.114+.02*sin(i*5)),
+     deep(v-.24*(v-u),.104+.033*cos(i*4)),point(v),point(r)]
+   if(prev){
+     const c=y>.59&&y<=.8?red:cast
+     face([prev[0],row[0],row[1],prev[1]],c,'wall')
+     face([prev[4],row[4],row[5],prev[5]],c,'wall')
+     for(let j=1;j<4;j++){
+       const tint=k.mul(j===2?0x786753:0xbda888,.88+.26*sin(i*9+j*5))
+       if(u!==v)face([prev[j],row[j],row[j+1]],tint,'wall')
+       if(prev[1][2]!==prev[4][2])face([prev[j],row[j+1],prev[j+1]],tint,'wall')
+     }
+   }
+   prev=row
+ }
+}
+
+// Fine splits taper off into the pour. Set each one on the surface
+// it belongs to, including the slightly raised paint on the lintels.
+function shelterCracks({face,k}){
+ if(!k)return
+ function crack(x,path,width=.021){
+   let last
+   for(let i=1;i<path.length;i++){
+     const [z,y]=path[i-1],[u,h]=path[i],length=hypot(u-z,h-y)
+     const n=Math.ceil(length/.037),dy=(z-u)/length,dz=(h-y)/length
+     for(let j=last?1:0;j<=n;j++){
+       const t=j/n,w=width*(1-(i-1+t)/(path.length-1))*(.93+.21*sin(u*43+j*8))
+       const jag=j&&j<n?.009*sin(y*71+j*4):0
+       const pt=b=>[x,y+t*(h-y)+(jag+b)*dy,z+t*(u-z)+(jag+b)*dz]
+       const p=pt(0),q=pt(w)
+       if(last)face(w?[last[0],p,q,last[1]]:[last[0],p,last[1]],0x463629,'wall')
+       last=[p,q]
+     }
+   }
+ }
+ crack(-6.771,[[3.78,.737],[3.98,.78],[4.03,.718],[4.14,.69],[4.31,.48],[4.28,.42],[4.5,.24],[4.54,.13]])
+ crack(-6.771,[[4.14,.69],[4.28,.74],[4.46,.72],[4.57,.79]],.016)
+ crack(-6.771,[[3.46,.55],[3.28,.43],[3.2,.32],[2.95,.31],[2.74,.16]],.018)
+ crack(-6.738,[[15.19,2.299],[15.25,2.43],[15.21,2.48],[15.36,2.53],[15.5,2.69]])
+ crack(-6.771,[[15.5,2.69],[15.52,2.84],[15.45,2.91],[15.64,3.03],[15.67,3.19],[15.82,3.34]],.017)
+ crack(-6.77,[[15.64,3.03],[15.81,3.02],[15.97,2.93],[16.09,2.94]],.016)
+}
+
 // Sleeping quarters cut against the rock. The back of the slab and
 // both return walls key into the cliff. Leave the two middle bays open.
 function shelter(a){
- const {block,box,rod,trunk}=a
+ const {block,box,rod,trunk,k,sheet}=a
  const endA=2.25,endB=17.75
  block(-12.36,-6.81,-.42,.119,endA,endB,cast,'floor',{step:true})
- block(-13.28,-12.03,.119,3.62,endA,endB,stone)
  block(-13.32,-6.34,3.62,3.94,endA-.52,endB+.52,cast,'floor')
- box(-6.36,-6.31,3.64,3.8,endA-.52,endB+.52,red)
  box(-6.83,-6.64,3.36,3.62,endA-.19,endB+.19,iron)
+ k?.group('plainFortShelter')
+ block(-13.28,-12.03,.119,3.62,endA,endB,stone)
+ // The cap has pulled loose at one joint without breaking the roof slab.
+ box(-6.36,-6.31,3.64,3.8,endA-.52,5.56,red,'wall')
+ box(-6.36,-6.31,3.64,3.8,6.64,endB+.52,red,'wall')
+ const fold=[[-6.32,3.64,5.55],[-6.23,3.61,5.93],[-6.16,3.49,6.18],[-6.27,3.59,6.39],[-6.32,3.64,6.65]]
+ const top=([x,y,z])=>[x-.017,y+.157,z]
+ for(let i=1;i<fold.length;i++){
+   const p=fold[i-1],q=fold[i]
+   sheet([p,top(p),top(q),q],red,'wall')
+ }
  for(const z of [endA,endB]){
    const d=z===endA?-1:1
    block(-13.28,-6.79,.119,3.62,z-.14,z+.14,cast)
    box(-13.29,-6.75,2.31,2.69,z-.17,z+.17,red,'wall')
    const face=z+.52*d
-   box(-13.29,-6.32,3.64,3.8,face-.028,face+.028,red)
+   box(-13.29,-6.32,3.64,3.8,face-.028,face+.028,red,'wall')
+ }
+ const windows=[0,1,4]
+ for(const i of windows){
+   const l=endA+3.1*i+.116,r=endA+3.1*(i+1)-.116
+   if(!i)chippedSill(a,l,r)
+   else{
+     block(-6.98,-6.78,.12,1.02,l,r,cast)
+     box(-6.79,-6.756,.59,.8,l,r,red,'wall')
+   }
+   block(-6.98,-6.78,2.31,3.36,l,r,stone)
+   box(-6.99,-6.747,2.298,2.69,l,r,red,'wall')
+ }
+ k?.group('plainFort')
+ shelterCracks(a)
+ for(const z of [endA,endB]){
+   const d=z===endA?-1:1
    const strip=(x,X,y,h,l,r,c)=>box(x,X,y,h,z+(d>0?l:-r),z+(d>0?r:-l),c)
    strip(-10.74,-8.39,2.78,3.43,.125,.22,ink)
-   for(let i=0;i<4;i++)strip(-10.65,-8.48,2.86+i*.14,2.93+i*.14,.21,.27,iron)
+   for(let i=0;i<4;i++){
+     if(i===1&&d<0){
+       rod([-10.62,2.94,z-.32],[-8.5,3.045,z-.235],.06,iron)
+     }else strip(-10.65,-8.48,2.86+i*.14,2.93+i*.14,.21,.27,iron)
+   }
  }
  for(let i=0;i<=5;i++){
    const z=endA+3.1*i
@@ -596,23 +711,25 @@ function shelter(a){
    a.k?.group('plainFortPosts')
    block(-7,-6.74,.119,3.62,z-.123,z+.123,iron,'iron',rail)
    box(-7.04,-6.69,.14,.46,z-.16,z+.16,rust)
+   box(-7.045,-6.68,.11,.167,z-.169,z+.169,0x583b2d)
+   for(const v of [z-.086,z+.086])rod([-6.7,.353,v],[-6.665,.353,v],.033,0x574638,6)
    box(-7.04,-6.69,3.21,3.48,z-.16,z+.16,rust)
    rod([-6.9,2.76,z],[-6.44,3.62,z],.076,iron)
    a.k?.group('plainFort')
-   if(i===5)break
-   const l=z+.116,r=z+3.1-.116
-   if(i<2||i===4){
-     block(-6.98,-6.78,.12,1.02,l,r,cast)
-     box(-6.79,-6.756,.59,.8,l,r,red,'wall')
-     box(-7.045,-6.69,1.02,1.106,l,r,iron)
-     block(-6.98,-6.78,2.31,3.36,l,r,stone)
-     box(-6.99,-6.747,2.298,2.69,l,r,red,'wall')
-     rod([-6.86,1.04,z+1.55],[-6.86,2.34,z+1.55],.053,iron)
+   if(windows.includes(i)){
+     box(-7.045,-6.69,1.02,1.106,z+.116,z+3.1-.116,iron)
+     const foot=[-6.86,1.04,z+1.55],head=[-6.86,2.34,z+1.55]
+     if(i===0){
+       const dent=[-6.93,1.59,z+1.32]
+       rod(foot,[-6.93,1.604,z+1.32],.053,iron)
+       rod(dent,[-6.916,1.721,z+1.351],.056,0x81513b)
+       rod([-6.92,1.704,z+1.348],head,.053,iron)
+     }else rod(foot,head,.053,iron)
    }
  }
  // A short caged tube hangs below the lintel over the open entrance.
  box(-7.1,-6.78,3.18,3.47,9.51,10.49,ink)
- box(-7.11,-6.91,3.12,3.19,9.6,10.4,lamp,'lit')
+ box(-7.11,-6.91,3.12,3.19,9.6,10.4,lamp,'lamp')
  for(const [z,c] of [[4.04,0x855338],[6.31,0xa56f39],[15.54,0x63755c]]){
    a.solid?.(...a.bounds(-11.73,-9.13,.119,.9,z-.63,z+.63))
    box(-11.73,-9.13,.49,.65,z-.63,z+.63,iron)
@@ -626,7 +743,7 @@ function shelter(a){
  trunk(-11.07,.12,9.55,1.58,0x996230)
  trunk(-10.99,.12,11.12,1.71,rust)
  for(const z of [3.72,7.09])box(-11.65,-11.51,3.43,3.64,z-.054,z+.054,iron)
- rod([-11.58,3.47,3.67],[-11.58,3.47,7.14],.051,lamp,6,'lit')
+ rod([-11.58,3.47,3.67],[-11.58,3.47,7.14],.051,lamp,6,'lamp')
 }
 
 // A flat roof like the searchlight canopy survives over the first bay.
@@ -903,6 +1020,9 @@ function terraceRubble({k,X,Y,Z,face,rod}){
  // Each fan starts at a larger broken piece. Vary how far it spreads
  // across the track and along it to follow the source of the rubble.
  for(const [x,z,w,d,n,size] of [
+   // Below the spalled window and the cracked lintel, outside the entrance.
+   [-.48,2.56,.47,.62,15,.145],[-.41,2.19,.28,.43,7,.097],
+   [-.46,14.32,.35,.48,8,.106],
    [1.99,-24.32,.75,1.61,8,.19],[3.98,-20.66,.54,.96,5,.13],
    [5.33,-15.93,.77,.93,6,.21],[7.49,-11.94,.64,1.02,7,.19],
    [11.77,6.52,.87,1.87,5,.2],[-4.31,-.77,.85,.94,7,.19],

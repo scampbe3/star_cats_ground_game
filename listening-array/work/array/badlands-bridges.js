@@ -8,7 +8,7 @@ import {freightDeck} from './freight-deck.js'
 const {PI,sin,cos,min,max}=Math
 const iron=0x31383b,ink=0x272726,teal=0x436664,verdigris=0x6f9390,steel=0x837c70
 const rust=0x90442a,signal=0xcf4931,brass=0xe7a843,cream=0xe5d5b8,stain=0xa7947c
-const sides=[-1,1], step={step:true}, guard={cameraPass:true}
+const sides=[-1,1], step={step:true}, guard={cameraPass:'open'}
 const foot={x:offsetX-64,y:22,z:offsetZ+crossings[0]}
 const lift={x:offsetX+24,y:plainY,z:offsetZ+crossings[1]}
 const span=28,width=11,open=PI*.468
@@ -110,7 +110,7 @@ function serviceWalk(solid,k){
      box(u,.49,.38,4.61,v-.23,v+.23,teal,'shell',{})
      box(u,.53,2.96,3.46,v-.25,v+.25,cream)
      box(u,.68,4.42,4.71,v-.36,v+.36,iron)
-     box(u,.39,4.71,4.95,v-.18,v+.18,0xffcc73,'lit')
+     box(u,.39,4.71,4.95,v-.18,v+.18,0xffcc73,'lamp')
      box(u,.6,4.95,5.05,v-.3,v+.3,rust)
      const ax=d*(post+.42),av=v+end*3
      box(ax,.75,-2,.84,av-.47,av+.47,cream,'wall',{})
@@ -172,7 +172,7 @@ function abutment(solid,k,dir){
      box(edge,.73,.58,.73,a-.55,a+.55,signal)
      if(!k)continue
      const dead=side===dir&&a<-8
-     for(const [h,H,r,c,m] of [[1,1.1,.234,iron,'iron'],[1.08,1.46,.151,dead?0x544a3f:0xffd272,dead?'iron':'lit'],[1.44,1.51,.188,brass,'iron']]){
+     for(const [h,H,r,c,m] of [[1,1.1,.234,iron,'iron'],[1.08,1.46,.151,dead?0x544a3f:0xffd272,dead?'iron':'lamp'],[1.44,1.51,.188,brass,'iron']]){
        rod([edge,h,a],[edge,H,a],r,c,8,m)
      }
      for(const t of [-.16,.16])rod([edge+t,1.06,a],[edge+t,1.49,a],.021,iron,4)

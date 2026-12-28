@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {weathered} from './surfaces.js'
 import {mineRock,mineRoofTiles} from './mine-plan.js'
 import {liftShaft} from './mine-lift.js'
@@ -60,7 +61,7 @@ function kit(solid,k){
  const slab=(x,z,y,w,h,d,c,mat='iron')=>box(x-w/2,x+w/2,y,y+h,z-d/2,z+d/2,c,mat)
  function lamp(x,y,z,active=true){
    pipe([x,y,z],[x,y,z+.23],.32,coal,8)
-   pipe([x,y,z-.08],[x,y,z+.08],.24,active?light:rust,8,active?'lit':'iron')
+   pipe([x,y,z-.08],[x,y,z+.08],.24,active?light:rust,8,active?'lamp':'iron')
    for(const sign of sides)pipe([x+.23,y+.23*sign,z-.102],[x-.23,y-.23*sign,z-.102],.024,iron,4)
  }
  // A local frame for box assemblies and their contact outlines.
@@ -207,14 +208,16 @@ function tunnels(a){
          panel([[x,7.7],[x+(w-2)*sign,7.7],[x+(w-1.33)*sign,8.2],[x,8.2]],-1.07,-.92,red,'wall')
        }
        const p=u-sign*.33
-       if(i!==4)block(p-.18,p+.18,-.15,4.85,z-.29,z+.29,ok?teal:rust,'iron')
-       if(ok){
-         box(p-.19,p+.19,1.4,1.66,z-.32,z+.32,gold)
-         pipe([p,1.85,z-.34],[p,3.45,z-.34],.078,live?blue:rust,5,live?'lit':'iron')
-       }
+       foreground(()=>{
+         if(i!==4)block(p-.18,p+.18,-.15,4.85,z-.29,z+.29,ok?teal:rust,'iron')
+         if(ok){
+           box(p-.19,p+.19,1.4,1.66,z-.32,z+.32,gold)
+           pipe([p,1.85,z-.34],[p,3.45,z-.34],.078,live?blue:rust,5,live?'lamp':'iron')
+         }
+       })
      }
      if(i)slab(x,z,6.03,1.91,.51,.81,coal)
-     slab(x,z,5.98,1.57,.098,.55,ok?light:rust,ok?'lit':'iron')
+     slab(x,z,5.98,1.57,.098,.55,ok?light:rust,ok?'lamp':'iron')
      if(!ok)line([[x-1,6.38,z],[x-1.2,4.92,z+.22],[x-1.07,4.55,z+.36],[x-.49,4.36,z+.55]],.06,coal)
    }
    if(!k)continue
@@ -251,14 +254,16 @@ function tunnels(a){
    slab(-20.9,z,.063,1.43,.014,2.96,iron)
    for(let j=0;j<4;j++)slab(-20.9,z-.99+.62*j,.078,1.17,.014,.15,coal)
    if(i%3===1){
-     block(-22,-20.83,.06,2.14,z-1,z+1,teal,'shell')
-     slab(-20.78,z,1.38,.13,.45,1.42,oil)
-     for(let g=0;g<4;g++)slab(-20.69,z-.43+.27*g,1.54,.08,.096,.14,g===2?blue:light,'lit')
+     foreground(()=>{
+       block(-22,-20.83,.06,2.14,z-1,z+1,teal,'shell')
+       slab(-20.78,z,1.38,.13,.45,1.42,oil)
+       for(let g=0;g<4;g++)slab(-20.69,z-.43+.27*g,1.54,.08,.096,.14,g===2?blue:light,'lit')
+     })
    }
  }
  for(const x of [-9,-3,3]){
    pipe([x,6.2,29],[x,6.2,38],.36,iron,4)
-   slab(x,33.5,5.87,.44,.21,2.56,light,'lit')
+   slab(x,33.5,5.87,.44,.21,2.56,light,'lamp')
    slab(x,29.28,.07,.18,.024,1.62,gold)
  }
  for(const n of [0,1,2])pipe([-11,5.2+n*.32,30],[4,5.2+n*.32,30],.142,n===1?red:steel)
@@ -320,7 +325,7 @@ function tunnels(a){
    block(-3,3,4.31,4.7,z,z+.41,iron,'iron')
    for(const x of [-2.8,2.8]){
      box(x-.15,x+.15,0,4.36,z,z+.41,teal)
-     if(z!==74)slab(x,z-.022,.67,.12,.22,.12,light,'lit')
+     if(z!==74)slab(x,z-.022,.67,.12,.22,.12,light,'lamp')
    }
  }
  for(let i=0;i<5;i++)rubble(1.91+.35*sin(i),0,66+i*2.4,.24+i*.12,.25+i*.08,i)
@@ -624,7 +629,7 @@ function feedElbows({solid,bounds,box,slab,pipe,panel,k,line}){
    pipe([x,4.13,-4.73],[x,4.13,-1.87],.24,i===2?rust:coal,8)
  }
  line([[-21.88,3.62,-4.58],[-23.25,3.35,-4.68],[-23.74,3.42,-4.72]],.1,rust)
- slab(-24.1,-4.53,2.84,2.47,.13,.1,light,'lit')
+ slab(-24.1,-4.53,2.84,2.47,.13,.1,light,'lamp')
  // Stepped steel throat and a bolted flange on the end of the separator.
  panel(skin.map(([u,y])=>[-28.28+u,y]),-5.76,-5.2,teal)
  slab(-28.28,-5.94,2.37,3.97,2.94,.2,iron)
@@ -638,11 +643,13 @@ function feedElbows({solid,bounds,box,slab,pipe,panel,k,line}){
 function processor(a){
  const {block,box,pipe,slab,panel,k,line,rubble,lamp}=a
  feedElbows(a)
- for(const z of [-.98,5,12,19,26,35,42,49]){
-   block(-20.62,-19.32,.02,2.76,z-.44,z+.44,iron,'iron')
-   slab(-19.97,z,2.17,1.66,.22,1.23,gold)
-   for(const s of sides)pipe([-20,1,z],[-20+.75*s,2.6,z],.16,teal,4)
- }
+ foreground(()=>{
+   for(const z of [-.98,5,12,19,26,35,42,49]){
+     block(-20.62,-19.32,.02,2.76,z-.44,z+.44,iron,'iron')
+     slab(-19.97,z,2.17,1.66,.22,1.23,gold)
+     for(const s of sides)pipe([-20,1,z],[-20+.75*s,2.6,z],.16,teal,4)
+   }
+ })
  block(-21.14,-18.7,2.57,4.13,-1.4,52.16,iron,'iron')
  block(-21.42,-18.5,.09,4.27,51,53.35,teal,'shell')
  for(let i=0;i<11;i++){
@@ -662,7 +669,7 @@ function processor(a){
    }
    panel(profile,z,end-.16,i?ivory:teal,'wall')
    box(-18.545,-18.415,3.55,3.8,z,end-.19,red)
-   slab(-18.64,(z+end-.26)/2,2.81,.18,.17,i?2.22:1.37,light,'lit')
+   slab(-18.64,(z+end-.26)/2,2.81,.18,.17,i?2.22:1.37,light,'lamp')
    slab(-18.55,z+.15,2.64,.31,1.47,.16,oil)
  }
  // Gantry. A counterweight on each upright and cables on the girder.
@@ -712,7 +719,7 @@ function processor(a){
  slab(2.27,-18,9.59,4.47,2.06,3.46,gold)
  slab(2.27,-18,11.71,2.64,1.46,2.44,cast,'wall')
  slab(2.27,-19.18,12.01,2.72,.93,.33,oil)
- slab(1.72,-19.36,12.11,.97,.66,.11,light,'lit')
+ slab(1.72,-19.36,12.11,.97,.66,.11,light,'window')
  for(let i=0;i<3;i++)slab(2.83,-19.39,12.14+i*.235,1.03,.125,.14,i===1?rust:steel)
  for(const x of [.54,3.99])lamp(x,10.53,-19.82)
  pipe([2.23,7.95,-18],[2.23,9.31,-18],.94,coal,9)
@@ -730,24 +737,26 @@ function processor(a){
  }
  // Dented weather cabinets and the broken remains of a perimeter
  // arm. Leave a generous turning circle in front of both portals.
- for(const [x,z,angle=0] of [[-12.54,-31.95],[-9.16,-34,-PI/2],[-13.42,-37.1],[11,-36],[5.23,-3,PI/4]]){
-   const {part,rim}=a.frame(x,z,angle)
-   if(a.solid){
-     const diagonal=angle===PI/4
-     const edge=rim(0,0,0,diagonal?1.04:1.02,diagonal?.765:.71)
-     stripCollider(a.solid,edge,Y-.2,Y+(diagonal?1.39:1.32),diagonal?.105:3)
+ foreground(()=>{
+   for(const [x,z,angle=0] of [[-12.54,-31.95],[-9.16,-34,-PI/2],[-13.42,-37.1],[11,-36],[5.23,-3,PI/4]]){
+     const {part,rim}=a.frame(x,z,angle)
+     if(a.solid){
+       const diagonal=angle===PI/4
+       const edge=rim(0,0,0,diagonal?1.04:1.02,diagonal?.765:.71)
+       stripCollider(a.solid,edge,Y-.2,Y+(diagonal?1.39:1.32),diagonal?.105:3)
+     }
+     part(0,0,-.2,2.04,1.52,1.42,teal)
+     part(0,0,1.22,2.12,.17,1.53,iron)
+     for(const s of sides)part(.67*s,0,.04,.11,1.38,1.62,cast)
+     part(0,-.75,.64,.89,.44,.14,coal)
+     part(0,-.85,.74,.59,.09,.09,gold)
    }
-   part(0,0,-.2,2.04,1.52,1.42,teal)
-   part(0,0,1.22,2.12,.17,1.53,iron)
-   for(const s of sides)part(.67*s,0,.04,.11,1.38,1.62,cast)
-   part(0,-.75,.64,.89,.44,.14,coal)
-   part(0,-.85,.74,.59,.09,.09,gold)
- }
- for(const x of [-20.05,-13,1,9]){
-   block(x-.26,x+.26,-.19,1.17,-43.3,-42.8,iron,'iron')
-   slab(x,-43.05,.74,.55,.18,.56,red)
-   slab(x,-43.05,1.12,.61,.12,.56,light,'lit')
- }
+   for(const x of [-20.05,-13,1,9]){
+     block(x-.26,x+.26,-.19,1.17,-43.3,-42.8,iron,'iron')
+     slab(x,-43.05,.74,.55,.18,.56,red)
+     slab(x,-43.05,1.12,.61,.12,.56,light,'lamp')
+   }
+ })
 }
 
 export function oreMine(solid,k){

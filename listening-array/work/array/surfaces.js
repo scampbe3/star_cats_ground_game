@@ -219,6 +219,36 @@ function wearMask(){
  tex.wrapS=tex.wrapT=RepeatWrapping
  return tex
 }
+// The red bands share the projection of the concrete underneath. Abrade
+// the pigment before lighting so the casting seams continue through it.
+export function sandScoured(material,base){
+ wear??=wearMask()
+ material.customProgramCacheKey=()=>'sand-scoured'
+ material.onBeforeCompile=shader=>{
+   shader.uniforms.wearMap={value:wear}
+   shader.uniforms.baseY={value:base}
+   shader.fragmentShader='uniform sampler2D wearMap; uniform float baseY;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+     vec3 wash=texture2D(wearMap,vMapUv*.73).rgb;
+     vec3 grit=texture2D(wearMap,vMapUv*2.11).rgb;
+     float h=vMapUv.y*6.-baseY;
+     float dust=1.-smoothstep(.14,.53,h+.58*(wash.b-.5)+.32*(grit.r-.5));
+     float streak=smoothstep(.5,.83,wash.g+.36*(grit.g-.5));
+     float scuff=.67*grit.r+.33*wash.r+.25*(wash.b-.5);
+     vec3 castColor=diffuseColor.rgb*vec3(.395,.323,.229);
+     #include <color_fragment>
+     if(vColor.r>2.*vColor.g){
+       float bare=smoothstep(.602,.657,scuff);
+       float faded=smoothstep(.33,.64,scuff)*.32;
+       diffuseColor.rgb=mix(diffuseColor.rgb,castColor,max(bare,faded));
+     }
+     diffuseColor.rgb*=.99+.52*(wash.b-.5)+.29*(grit.b-.5)-streak*vec3(.35,.51,.62);
+     diffuseColor.rgb=mix(diffuseColor.rgb,castColor*vec3(1.43,1.15,.94),.69*dust);
+     diffuseColor.rgb*=.68+.32*smoothstep(.07,.28,h);
+   `)
+ }
+ return material
+}
+
 export function weathered(material,paint=true,porchY=null){
  wear??=wearMask()
  const key=paint?'worn-paint':'worn-cast'

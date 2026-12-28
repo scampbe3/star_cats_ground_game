@@ -305,7 +305,7 @@ function parapets(solid,k,[x,a,b,,width],i){
  for(const s of [-1,1]){
    const u=x+s*(width*.5+.09),v=i===0?a:b
    const near=v+dir*.27,far=v+dir*(s===dir?2.57:3.59)
-   solid?.(u-.085,u+.085,-.66,.97,-max(near,far),-min(near,far),{step:true,cameraPass:true})
+   solid?.(u-.085,u+.085,-.66,.97,-max(near,far),-min(near,far),{step:true,cameraPass:'open'})
    if(!k)continue
    for(const d of [near,far]){
      k.beam([u,-.66,-d],[u,.94,-d],.14,steel)

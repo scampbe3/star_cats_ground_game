@@ -64,7 +64,7 @@ export function arcade(solid,k,ivy){
      line([p(i/n),p(u),p((i+1)/n)],.024,coal)
      rod(a,c,b-.15,b,.045,iron,'iron',4)
      if(i===2||i===7)continue
-     rod(a,c,b-.28,b-.14,.082,light,'lit',5)
+     rod(a,c,b-.28,b-.14,.082,light,'lamp',5)
      rod(a,c,b-.32,b-.28,.059,rust,'iron',4)
    }
  }
@@ -151,11 +151,11 @@ export function arcade(solid,k,ivy){
      rod(22.7,z,y+h,y+h+.054,.153,iron,'iron',5)
    }
  }
- box(22.63,6.39,-208.08,.13,.11,3.52,light,'lit')
+ box(22.63,6.39,-208.08,.13,.11,3.52,light,'lamp')
  for(const z of [-209.79,-206.37])box(22.63,4,z,.11,2.62,.11,iron,'iron')
  // Perforated kitchen lamp, suspended with a short red lead.
  line([[18.26,7.26,-210.85],[18.67,7.02,-210.37],[18.67,6.31,-210.37]],.034,rust)
- spin(18.67,5.69,-210.37,.235,.61,[[.6,0],[1,.3],[.95,.74],[.45,1]],[light,light,light,gold],8,'lit')
+ spin(18.67,5.69,-210.37,.235,.61,[[.6,0],[1,.3],[.95,.74],[.45,1]],[light,light,light,gold],8,'lamp')
  for(const [h,w] of [[5.67,.162],[5.88,.249],[6.15,.236],[6.27,.163]])rod(18.67,-210.37,h,h+.039,w,rust,'iron',8)
  // A soot-darkened drum stove with a kettle and a loose stovepipe.
  rod(21.44,-206.1,4,4.85,.43,iron,'wall',9)
@@ -194,7 +194,7 @@ export function arcade(solid,k,ivy){
  }
  for(const z of [-220.43,-217.84]){
    rod(31.72,z,6.47,6.93,.021,coal)
-   spin(31.72,6.04,z,.187,.48,[[.53,0],[1,.38],[.94,.69],[.42,1]],[light,light,light,gold],7,'lit')
+   spin(31.72,6.04,z,.187,.48,[[.53,0],[1,.38],[.94,.69],[.42,1]],[light,light,light,gold],7,'lamp')
    for(const [b,w] of [[6.02,.107],[6.24,.19],[6.49,.118]])rod(31.72,z,b,b+.031,w,wood)
  }
  // Folded foil insulation clipped behind the cot and a few snapshots.

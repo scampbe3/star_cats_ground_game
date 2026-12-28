@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {Vector2,ShapeUtils} from 'three'
 import {stripCollider} from './badlands.js'
 import {goldenTree} from './golden-tree.js'
@@ -252,7 +253,7 @@ function shell({solid,k,hit,box,block,sheet,wall,floor,beam}){
    block(u,u+.62,0,H,16.44,17.1,cast,'wall')
    box(u-.012,u+.632,.01,.69,16.43,17.11,paint,'wall')
  }
- hit(2.95,5.44,4.34,7.87,8.51,8.64,{cameraPass:true})
+ hit(2.95,5.44,4.34,7.87,8.51,8.64,{cameraPass:'open'})
  if(!k)return
  seawardFractures(k)
  // Spalling along the edge exposes the darker core of the slab.
@@ -447,7 +448,7 @@ function rooms(site){
    [21.84,2.66],[22.21,2.99],[22.8,2.99]])
  box(1.2,3.62,4.46,4.72,14.355,14.708,paint,'wall')
  box(20.63,22.77,4.21,4.46,15.244,15.601,paint,'wall')
- wreckedFixtures(site)
+ foreground(()=>wreckedFixtures(site))
 }
 
 function wreckedFixtures({k,hit,box,beam,sheet}){

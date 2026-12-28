@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {maple} from './maple.js'
 import {cloudPine} from './cloud-pine.js'
 import {pines,maples,relays,pathAt,bluffHeight as ground,ease} from './bluff-plan.js'
@@ -55,7 +56,7 @@ export function bluffDetails(k,ivy){
  }
  for(const [x,d] of relays){
    const z=pathAt(x)+d
-   relay(k,x,ground(x,z),z,-.71,ivy)
+   foreground(()=>relay(k,x,ground(x,z),z,-.71,ivy))
  }
  for(let i=0;i<3;i++){
    const x=58+i*3.55,y=21.6+i*1.36,z=-297+i*4.9

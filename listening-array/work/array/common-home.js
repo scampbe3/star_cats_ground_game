@@ -163,8 +163,8 @@ export function commonHome(solid,k,ivy,x,z,face,condition,seed){
        const color=lit?[0xffbd69,0xffda8a,0xf3a75c][i%3]:rnd()<.5?0x486162:0x3a4c57
        if(lit){
          rect(i?p-.046:a,p,1.1,2.34,.115,ink)
-         rect(p,q,1.1,1.91,.115,color,'lit')
-         rect(p,q,1.96,2.34,.115,color,'lit')
+         rect(p,q,1.1,1.91,.115,color,'window')
+         rect(p,q,1.96,2.34,.115,color,'window')
          if(i===count-1)rect(q,b,1.1,2.34,.115,ink)
        }else if(rnd()>.78){
          rect(p,q,1.1,2.34,.115,color)
@@ -217,14 +217,14 @@ export function commonHome(solid,k,ivy,x,z,face,condition,seed){
  vestibule(door-.44,door+.44,1.19,2.34,3.15,3.18,ink)
  if(lit){
    for(const [y,h] of [[1.24,1.56],[1.6,1.98],[2.02,2.29]])
-     F([[door-.39,y,3.18],[door+.39,y,3.18],[door+.39,h,3.18],[door-.39,h,3.18]],0xffce7a,'lit')
+     F([[door-.39,y,3.18],[door+.39,y,3.18],[door+.39,h,3.18],[door-.39,h,3.18]],0xffce7a,'window')
  }else B(door-.39,door+.39,1.24,2.29,3.18,3.2,0x324449)
  for(const y of [1.56,1.98])B(door-.44,door+.44,y,y+.04,3.18,3.21,iron)
  B(door-.58,door-.48,.91,1.22,3.15,3.25,lit?brass:stone)
  const a=door-hand*1.23
  const lamp=lit?frame(B,a-.111,a+.111,1.73,2.09):B
  lamp(a-.148,a+.148,1.67,2.16,2.96,3.18,iron)
- B(a-.111,a+.111,1.73,2.09,3.17,3.22,lit?0xffde91:0x807968,lit?'lit':'iron')
+ B(a-.111,a+.111,1.73,2.09,3.17,3.22,lit?0xffde91:0x807968,lit?'lamp':'iron')
  B(a-.187,a+.187,2.09,2.16,3,3.25,lit?brass:bronze)
  const v=hand*2.92
  B(v-.43,v+.43,2.12,2.76,2.97,3.05,ink)

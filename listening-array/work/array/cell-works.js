@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {cellPaint} from './cell-paint.js'
 import {spall} from './spall.js'
 
@@ -20,10 +21,12 @@ export function cellWorks(solid,k){
  body(2.01,2.3,0,3.42,-.35,.51,slate,'wall')
  body(2.3,5.92,0,.49,-.07,1.1,slate,'shell')
  solid?.(...bounds(2.31,5.92,.49,3.42,.02,1.1))
- for(let i=0;i<3;i++){
-   const x=-5.27+i*.9
-   solid?.(...bounds(x-.43,x+.43,0,i===1?.69:1.38,-.94,-.31))
- }
+ foreground(()=>{
+   for(let i=0;i<3;i++){
+     const x=-5.27+i*.9
+     solid?.(...bounds(x-.43,x+.43,0,i===1?.69:1.38,-.94,-.31))
+   }
+ })
  body(-5.9,5.9,0,.94,4.16,6,ink,'wall')
  body(-5.91,-5.14,0,2.66,.35,4.16,slate,'wall')
  body(5.56,5.94,.47,2.91,1.54,3.79,slate,'wall')
@@ -68,10 +71,12 @@ export function cellWorks(solid,k){
    const u=-5.7+rand()*3.31,h=rand()*2.9
    box(u,u+.018+rand()*.034,h,h+.04+rand()*.49,-.103,-.09,i%3?oxide:tin)
  }
- for(let i=0;i<3;i++){
-   const x=-5.27+i*.9,h=[2,1,2][i]
-   for(let j=0;j<h;j++)pack(x+.07*rand(),j*.68,-.92+.085*rand(),[rust,tin,teal,slate,gold][i+j*2],false,1.09)
- }
+ foreground(()=>{
+   for(let i=0;i<3;i++){
+     const x=-5.27+i*.9,h=[2,1,2][i]
+     for(let j=0;j<h;j++)pack(x+.07*rand(),j*.68,-.92+.085*rand(),[rust,tin,teal,slate,gold][i+j*2],false,1.09)
+   }
+ })
  box(-5.1,-4.39,1.88,2.94,-.21,-.11,ink)
  for(let i=0;i<5;i++)box(-5,-4.51,2+i*.17,2.06+i*.17,-.26,-.21,i===3?rust:slate)
  for(let i=0;i<3;i++)loop(-3.48+i*.075,2.25-i*.032,-.26-i*.06,.37-i*.035,.67,i===2?rust:tar,.046)
@@ -115,7 +120,7 @@ export function cellWorks(solid,k){
  for(const [u,d,w,y] of [[4.13,.18,2.73,3.12],[.02,.15,2.45,3.28],[.05,4.39,3.32,3.18],[-3.55,4.73,2.38,3.16]]){
    for(const a of [-.31,.31])tube([u+a*w,y,d],[u+a*w,3.99,d],.027,ink)
    box(u-w/2,u+w/2,y-.12,y+.08,d-.15,d+.14,slate)
-   box(u-w*.43,u+w*.43,y-.146,y-.033,d-.178,d+.1,d>4||u>3?warm:cream,'lit')
+   box(u-w*.43,u+w*.43,y-.146,y-.033,d-.178,d+.1,d>4||u>3?warm:cream,'lamp')
  }
  // Rear charging bench. Cut and salvaged paint on the drawers.
  box(-5.86,5.91,.925,1.06,4.02,5.95,tin,'wall')
@@ -233,3 +238,4 @@ export function cellWorks(solid,k){
  spall(k,...P(-3.85,0,3.55),.79,.4,12,.2,.32)
  k.group('cablePlaza')
 }
+

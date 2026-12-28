@@ -1,5 +1,8 @@
+import {foreground} from './foreground.js'
 // On this bank the original quay soffit has fallen in. Cast only around
 // the perimeter so the sea is visible in the basin and under the passage.
+import {bedY} from './quay-plan.js'
+
 const ash=0x90909a,stone=0xc3bbb5,coal=0x292938,iron=0x545667,
       oxide=0x92442c,orange=0xc46032,brass=0xe29a48
 const wx=-187.2,sz=-258.05
@@ -15,28 +18,22 @@ function foundations({face,slab}){
      face([a[i],a[j],b[j],b[i]],c,m)
    }
  }
- function bay(l,r,n,s,dx,dz,c,m='wall'){
+ function bay(l,r,n,s,dx,dz,c,m='wall',top=.83){
    const ring=(y,t)=>rim(l+min(0,dx*t),r+max(0,dx*t),n+min(0,dz*t),s+max(0,dz*t),y)
    const wet=ring(-13.45+.15*sin(l+s),.88)
-   wrap(ring(.83,0),wet,c,m)
+   wrap(ring(top,0),wet,c,m)
    wrap(wet,ring(-15.6,1),0x565b5e,'wall')
  }
  const spans=[[-189.95,-184.46,-299.94,-256.05],
               [-184.46,-132.05,-259.92,-256.05],
-              [-184.46,-132.05,-299.94,-294]]
+              [-184.46,-132.05,-299.94,-294],
+              [-135.85,-132.05,-262,-259.92]]
  for(const [l,r,n,s] of spans){
    slab(l,r,2.07,2.7,n,s,0xa5a0a1)
    slab(l+.11,r-.11,1.73,2.07,n+.14,s-.14,coal,'iron')
    slab(l+.18,r-.18,.72,1.73,n+.23,s-.23,ash,'wall')
  }
- for(let j=0;j<4;j++){
-   const z=-294+j*10.9
-   bay(-188.72,-184.93,z-4.77,z+4.77,-1.38,0,0x64606b)
-   for(const d of [-3.55,0,3.55]){
-     const w=d?.75:.38
-     bay(-189.66,-187.31,z+d-w,z+d+w,d?-4.86:-2.85,0,d?stone:iron,d?'shell':'wall')
-   }
- }
+ // The west apron now has a solid dock wall with recessed service bays.
  for(let i=0;i<6;i++){
    const x=-184.68+i*9.63
    bay(x-4.18,x+4.18,-259.8,-257.22,0,1.58,0x736f78)
@@ -44,6 +41,14 @@ function foundations({face,slab}){
    for(const d of [-2.44,2.44])bay(x+d-.27,x+d+.27,-258,-257.01,0,2.11,coal)
    bay(x-.81,x+.81,-258.4,-256.51,0,4.67,0xbab7b4,'shell')
  }
+ // Return the last pier under the service hall. Only the short reach
+ // between the front beam and the hall wall rises to the full deck.
+ const seat=bedY-.84
+ bay(-135.56,-132.26,-271,-259.8,0,0,0x736f78,'wall',seat)
+ slab(-135.75,-131.82,seat,bedY-.4,-271,-259.8,ash,'wall')
+ slab(-135.56,-132.26,bedY-.4,2.07,-262,-259.8,0x736f78,'wall')
+ // Keep the dark lining inside the hall, with concrete facing the lock.
+ slab(-132,-131.92,bedY-.4,2.7,-271,-262,0x736f78,'wall')
 }
 
 export function quayFrames(solid,kit){
@@ -62,7 +67,8 @@ export function quayFrames(solid,kit){
    }
    for(const h of [.45,1.11])kit.beam([x,y+h,z],[X,y+h,Z],h>1?.09:.053,h>1?brass:oxide)
  }
- rail(-189.75,-284,-189.75,-256.3,4,true)
+ rail(-189.75,-284,-189.75,-261.9,4,true)
+ rail(-189.75,-258.3,-189.75,-256.3,4,true)
  rail(-189.75,-256.3,-132.25,-256.3,4,true)
  // The balcony and its doorway pass above this reach of the sea rail.
  // Keep the fall guard under the soffit without closing the upper route.
@@ -71,10 +77,12 @@ export function quayFrames(solid,kit){
    solid?.(-132.33,-132.17,5.13,h,z,Z,{safety:true})
  }
  const legs=[[wx,-280,19.02],[wx,-261,19.02],[-150,sz,12.43],[-134,sz,12.43]]
- for(const [x,z,y] of legs){
-   solid?.(x-.77,x+.77,4,5.46,z-.79,z+.79)
-   solid?.(x-.63,x+.63,5.46,y,z-.66,z+.66)
- }
+ foreground(()=>{
+   for(const [x,z,y] of legs){
+     solid?.(x-.77,x+.77,4,5.46,z-.79,z+.79)
+     solid?.(x-.63,x+.63,5.46,y,z-.66,z+.66)
+   }
+ })
  solid?.(wx-1.1,wx+1.1,19.02,20.13,-280.88,-260.12)
  solid?.(-162.55,-133.18,12.43,13.54,sz-.85,sz+.85)
  rail(wx+.91,-280.6,wx+.91,-260.48,20.13)
@@ -82,18 +90,20 @@ export function quayFrames(solid,kit){
  if(!kit)return
  foundations(kit)
  const {slab,beam,line,profile}=kit
- for(const [x,z,y] of legs){
-   slab(x-.63,x+.63,4,y,z-.66,z+.66,ash,'wall')
-   slab(x-.77,x+.77,4,5.45,z-.79,z+.79,0x716b73,'wall')
-   slab(x-.72,x+.72,5.43,5.73,z-.74,z+.74,orange,'iron')
-   slab(x-.73,x+.73,y-.62,y-.11,z-.78,z+.78,stone)
-   slab(x-.25,x+.25,5.72,y-.62,z+.66,z+.696,iron,'iron')
-   for(let j=0;j<3;j++)slab(x-.23,x+.23,6.21+j*.25,6.32+j*.25,z+.697,z+.73,j===1?oxide:brass,'iron')
-   for(const h of [7.65,11.53,15.41]){
-     if(h+.65>y)break
-     slab(x-.643,x+.643,h,h+.048,z-.671,z+.671,0x635c64,'wall')
+ foreground(()=>{
+   for(const [x,z,y] of legs){
+     slab(x-.63,x+.63,4,y,z-.66,z+.66,ash,'wall')
+     slab(x-.77,x+.77,4,5.45,z-.79,z+.79,0x716b73,'wall')
+     slab(x-.72,x+.72,5.43,5.73,z-.74,z+.74,orange,'iron')
+     slab(x-.73,x+.73,y-.62,y-.11,z-.78,z+.78,stone)
+     slab(x-.25,x+.25,5.72,y-.62,z+.66,z+.696,iron,'iron')
+     for(let j=0;j<3;j++)slab(x-.23,x+.23,6.21+j*.25,6.32+j*.25,z+.697,z+.73,j===1?oxide:brass,'iron')
+     for(const h of [7.65,11.53,15.41]){
+       if(h+.65>y)break
+       slab(x-.643,x+.643,h,h+.048,z-.671,z+.671,0x635c64,'wall')
+     }
    }
- }
+ })
  function droop(p,a,b,d,r,c){
    const pts=[]
    for(let i=0;i<=16;i++){

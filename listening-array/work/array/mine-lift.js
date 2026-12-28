@@ -48,7 +48,7 @@ export function liftShaft({solid,k}){
      box(p-.73,p+.73,y+.5,y+1.31,4.38,4.51,tar)
      for(let i=0;i<4;i++)box(p-.66,p+.66,y+.59+.167*i,y+.65+.167*i,4.31,4.4,scale)
      box(p-.71,p+.71,y+1.36,y+1.68,4.28,4.5,iron)
-     box(p-.54,p+.54,y+1.42,y+1.57,4.255,4.29,lit?glow:oxide,lit?'lit':'iron')
+     box(p-.54,p+.54,y+1.42,y+1.57,4.255,4.29,lit?glow:oxide,lit?'lamp':'iron')
    }
    for(let i=0;i<2;i++){
      const u=d*(1.14+.29*i)
@@ -89,7 +89,7 @@ export function liftShaft({solid,k}){
    }
    // Mesh screens around the well on the fort side.
    const screen=(a,b,c,e)=>{
-     solid?.(...bounds(min(a,c)-.068,max(a,c)+.068,33.02,35.98,min(b,e)-.068,max(b,e)+.068),pass)
+     solid?.(...bounds(min(a,c)-.068,max(a,c)+.068,33.02,35.98,min(b,e)-.068,max(b,e)+.068),{cameraPass:'open'})
      for(const h of [33.19,34.07,35.8])rod([a,h,b],[c,h,e],.101,h===34.07?ochre:iron,4)
      const count=Math.ceil(Math.hypot(c-a,e-b)/.38)
      for(let j=0;j<=count;j++){
@@ -133,7 +133,7 @@ export function liftShaft({solid,k}){
      box(u-.19,u+.19,y+2.8,y+3.45,v-.24,v+.24,ochre)
    }
    block(-2.39,2.39,y+3.42,y+3.97,v-.27,v+.27,iron)
-   box(-1.35,1.35,y+3.55,y+3.71,v-.31,v+.31,glow,'lit')
+   box(-1.35,1.35,y+3.55,y+3.71,v-.31,v+.31,glow,'lamp')
    const u=d*2.19,q=v+d*.38
    box(u-.28,u+.28,y+.76,y+1.73,q-.17,q+.17,ochre)
    box(u-.22,u+.22,y+.84,y+1.65,q-.194,q+.194,tar)
@@ -141,7 +141,7 @@ export function liftShaft({solid,k}){
    box(u-.126,u+.126,y+1.46,y+1.55,q-.213,q+.213,glow,'lit')
    if(d<0)block(2.33,3.5,0,4.5,-4.77,-4.5,oxide)
    part(d<0?'Lower':'Upper')
-   solid?.(...bounds(-2.04,2.04,y,y+3.46,v-.1,v+.1),{hoist:moving,cameraPass:true})
+   solid?.(...bounds(-2.04,2.04,y,y+3.46,v-.1,v+.1),{hoist:moving,cameraPass:'open'})
    for(let i=-6;i<=6;i++){
      const u=i*.315
      box(u-.034,u+.034,y+.1,y+3.43,v-.048,v+.048,iron)
@@ -166,7 +166,7 @@ export function liftShaft({solid,k}){
  }
  for(const d of sides){
    const u=3.78*d
-   block(u-.14,u+.14,deck,1.36,-4.31,4.31,iron,pass)
+   block(u-.14,u+.14,deck,1.36,-4.31,4.31,iron,{cameraPass:'open'})
    box(u-.17,u+.17,1.36,1.46,-4.32,4.32,ochre)
    box(2.61*d-.055,2.61*d+.055,.082,.105,-4.31,4.31,yellow)
    for(let j=0;j<6;j++){
@@ -185,7 +185,7 @@ export function liftShaft({solid,k}){
        box(t-.06,t+.06,.44,1.04,v-.102,v+.102,tar)
      }
      block(u-.18,u+.18,deck,3.06,v-.15,v+.15,iron,pass)
-     box(u-.19,u+.19,2.78,3.02,v-.16,v+.16,glow,'lit')
+     box(u-.19,u+.19,2.78,3.02,v-.16,v+.16,glow,'lamp')
    }
    // Recessed winch shoes grip the guide rails. A cable fork transfers
    // each side's load into the underslung beams.

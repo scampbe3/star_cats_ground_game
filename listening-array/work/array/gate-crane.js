@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {Group,MathUtils} from 'three'
 import {ladder} from './underpass.js'
 import {weathered} from './surfaces.js'
@@ -39,20 +40,22 @@ export function gateCrane(solid,k,ivy){
    rail(x+.13,z+.12,x+.13,Z-.12,l.top)
    rail(x+.13,Z-.12,X-.13,Z-.12,l.top,false,false)
  }
- for(const x of [-91,-79]){
-   box(x-.4,x+.4,-14.5,9.97,-212.09,-211.4,stone)
-   k?.beam([x,10,-212.01],[x,6.84,-208],.32,iron)
- }
- for(const x of [-86,-79]){
-   for(const z of [-200,-207]){
-     box(x-.58,x+.59,-15,15.9,z-.59,z+.59,stone)
-     k?.slab(x-.65,x+.65,15.34,15.75,z-.66,z+.66,iron,'iron')
+ foreground(()=>{
+   for(const x of [-91,-79]){
+     box(x-.4,x+.4,-14.5,9.97,-212.09,-211.4,stone)
+     k?.beam([x,10,-212.01],[x,6.84,-208],.32,iron)
    }
-   // Brace the sides. Leave the passage between the two ladders open.
-   k?.beam([x,landing,-200],[x,15.72,-207],.23,steel)
-   k?.beam([x,landing,-207],[x,15.72,-200],.23,steel)
-   solid?.(x-.16,x+.16,landing,15.72,-206.42,-200.58,{cameraPass:true})
- }
+   for(const x of [-86,-79]){
+     for(const z of [-200,-207]){
+       box(x-.58,x+.59,-15,15.9,z-.59,z+.59,stone)
+       k?.slab(x-.65,x+.65,15.34,15.75,z-.66,z+.66,iron,'iron')
+     }
+     // Brace the sides. Leave the passage between the two ladders open.
+     k?.beam([x,landing,-200],[x,15.72,-207],.23,steel)
+     k?.beam([x,landing,-207],[x,15.72,-200],.23,steel)
+     solid?.(x-.16,x+.16,landing,15.72,-206.42,-200.58,{cameraPass:'open'})
+   }
+ })
  if(solid){
    // An inscribed stepped footprint leaves the corners of the deck walkable.
    for(const [a,b] of [[1.99,.83],[1.57,1.57],[.83,1.99]])
@@ -205,7 +208,7 @@ export function mountCrane(scene,runs){
  for(const [m,key] of runs)if(key==='rainCrane'){
    pivot.add(m)
    if(!m.name.endsWith('-lit'))m.material=weathered(m.material.clone(),false)
-   m.castShadow=false // the district's sun shadow is baked once
+   m.castShadow=false // leave the moving arm out of cached shadows
  }
  // Park on the original heading between short, slow sweeps away from the dam.
  return t=>{

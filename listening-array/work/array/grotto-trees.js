@@ -9,7 +9,7 @@ const pigment=(color,light=1)=>new T.Color(color).multiplyScalar(light)
 
 // Fine vertical cracks curl around the limbs with their grain. The very
 // light corner is reserved for untextured fruit and the leaf shadow cores.
-function bark(){
+export function bark(){
  const c=document.createElement('canvas'),r=random(91825)
  c.width=512;c.height=1024
  const g=c.getContext('2d')
@@ -112,7 +112,7 @@ function sprays(){
  return map
 }
 
-function batch(){
+export function batch(){
  const points=[],tints=[],tex=[],index=[]
  function vertex(p,c,u=.008,v=.996){
    points.push(p.x,p.y,p.z);tints.push(c.r,c.g,c.b);tex.push(u,v)
@@ -136,7 +136,7 @@ function batch(){
 
 // All bends share successive rings. Carry the cross-section along the
 // branch so a crook or a nearly vertical root never flips the texture.
-function limb(wood,path,width,sides,steps,tone,twist=.48){
+export function limb(wood,path,width,sides,steps,tone,twist=.48){
  const curve=new T.CatmullRomCurve3(path)
  const phase=path[0].x+path[0].y
  const seed=curve.getTangent(0)
@@ -365,3 +365,4 @@ export function grottoTrees(scene,glade,edgeH,leaves,tendril){
    leavesMesh.visible=d<154
  }
 }
+

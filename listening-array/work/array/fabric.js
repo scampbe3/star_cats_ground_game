@@ -1,3 +1,5 @@
+import {buildingForeground} from './foreground.js'
+import {fadeProps} from './shoulder.js'
 // Static geometry is assembled once. Each material gets one indexed buffer per
 // visibility group. World-space UVs keep scale consistent across neighboring bays.
 import * as T from 'three'
@@ -16,14 +18,24 @@ export function fabric(scene,maps){
  }
  function mul(c,n){return tint(c).clone().multiplyScalar(n)}
  let block='structure'
- function group(key){block=key}
+ function group(key){const previous=block;block=key;return previous}
  function batch(mat){
    const key=block+'-'+mat
-   if(!groups.has(key))groups.set(key,{key,mat,block,p:[],n:[],c:[],u:[],i:[]})
+   if(!groups.has(key))groups.set(key,{key,mat,block,p:[],n:[],c:[],u:[],i:[],fixture:[]})
    return groups.get(key)
  }
  function face(points,col,mat='shell',indices=null){
+   // Keep window glass and lamp lenses in the existing accent draw.
+   const fixture=mat==='lamp'?1:mat==='window'?2:0
+   if(fixture)mat='lit'
    const b=batch(mat),k=b.p.length/3
+   // Faces own their vertices. Record contiguous spans so props can share
+   // the surrounding building's draw call, transforms and visibility rules.
+   if(buildingForeground){
+     const spans=b.foreground??=[]
+     if(spans.at(-1)===k)spans[spans.length-1]+=points.length
+     else spans.push(k,k+points.length)
+   }
    const [i0,i1,i2]=indices?.[0]||[0,1,2]
    const a=V(...points[i0]),n=V(...points[i1]).sub(a).cross(V(...points[i2]).sub(a)).normalize()
    // Project the cut faces of wash boulders along the dominant normal.
@@ -35,7 +47,9 @@ export function fabric(scene,maps){
      b.p.push(...q);b.n.push(n.x,n.y,n.z)
      let color=tint(col)
      const solid=mat!=='lit'&&mat!=='iron'
-     const ao=solid?(.55+.45*T.MathUtils.smoothstep(q[1],-.7,2.38)):1
+     // Sea-level docks are outside the darkened building skirting.
+     const ao=solid&&!block.startsWith('lanternDock')?(.55+.45*T.MathUtils.smoothstep(q[1],-.7,2.38)):1
+     if(mat==='lit')b.fixture.push(fixture)
      b.c.push(color.r*ao,color.g*ao,color.b*ao)
      if(solid){
        const offset=(block==='hall'||block==='wings')&&Math.abs(n.z)>.92?Math.round(-q[2]/9):0
@@ -102,12 +116,18 @@ export function fabric(scene,maps){
  function line(pts,r,c,mat='iron',sides=4){
    for(let i=1;i<pts.length;i++)beam(pts[i-1],pts[i],r*(i%2?.987:1),c,mat,sides)
  }
- function finish(){
+ function finish({deferFade=false}={}){
    const meshes=[]
    for(const b of groups.values()){
      const geo=new T.BufferGeometry()
      for(const [name,values,n] of [['position',b.p,3],['normal',b.n,3],['color',b.c,3],['uv',b.u,2]]){
        if(values.length&&(name!=='normal'||b.mat!=='lit'))geo.setAttribute(name,new T.Float32BufferAttribute(values,n))
+     }
+     if(b.mat==='lit')geo.setAttribute('fixture',new T.Uint8BufferAttribute(b.fixture,1))
+     if(b.foreground){
+       const flags=new Uint8Array(b.p.length/3)
+       for(let i=0;i<b.foreground.length;i+=2)flags.fill(1,b.foreground[i],b.foreground[i+1])
+       geo.setAttribute('propFade',new T.BufferAttribute(flags,1))
      }
      geo.setIndex(b.i);geo.computeBoundingSphere()
      const mesh=new T.Mesh(geo,materials[b.mat]);mesh.name=b.key
@@ -116,6 +136,7 @@ export function fabric(scene,maps){
      mesh.matrixAutoUpdate=false
      scene.add(mesh);meshes.push([mesh,b.block])
    }
+   if(!deferFade)fadeProps(meshes)
    groups.clear();planes.clear()
    return meshes
  }

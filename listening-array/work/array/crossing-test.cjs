@@ -170,7 +170,36 @@ async function route(){
    walk(...qa.onPlains(-1598.2,8.15),29.25)
    mount(24,true)
    walk(...qa.onPlains(-1610,8.15),24)
-   Object.assign(results.at(-1),{fortLadders:6,roofJumps:4})
+   // Land from above, then cross the cloth without losing speed or
+   // leaving the ground at a stitched seam. Keep clear of the tears.
+   const [fx,fz]=qa.onPlains(-1600,-40)
+   const sails=[
+     ['repair',42,-2.9,7.8,5.8,7.8],['repair uphill',42,1.47,5.1,1.47,10.27],
+     ['bunks',42,-36.24,-3.95,-31.8,1.67],['filter',42,-15.85,2.8,-15.85,8.55],
+     // Drop directly onto a full row seam and run along it.
+     ['bunk seam',42,-36.3,-2.64,-31.95,-2.64],
+     ['command',42,-29.76,3.68,-21.3,3.68],['tools',42,-7.7,-18.2,-7.7,-14.43],
+     ['kitchen',24,32.83,-18.8,32.83,-10.42]
+   ]
+   for(const [name,base,x,z,X,Z] of sails)for(const reverse of [false,true]){
+     const dx=reverse?x-X:X-x,dz=reverse?z-Z:Z-z,length=hypot(dx,dz)
+     const a=fx+(reverse?X:x),b=fz+(reverse?Z:z)
+     place(a,b,base+5.5)
+     g.grounded=false;g.yaw=atan2(-dx,-dz)
+     tick(hz)
+     expect(g.grounded&&p.y>base+2.4&&hypot(p.x-a,p.z-b)<.01,name+' awning landing')
+     keys.ShiftLeft=reverse;keys.KeyW=true
+     for(let i=0;hypot(p.x-a,p.z-b)<length-.15;i++){
+       expect(i<hz*3,name+' stalled on cloth')
+       const u=p.x,v=p.z,h=p.y
+       tick()
+       const forward=((p.x-u)*dx+(p.z-v)*dz)/length
+       expect(g.grounded&&forward>.99*g.velocity.length()/hz,name+' caught on seam')
+       expect(abs(p.y-h)<.7*forward+.002,name+' vertical step')
+     }
+     keys.ShiftLeft=keys.KeyW=false
+   }
+   Object.assign(results.at(-1),{fortLadders:6,roofJumps:4,awningCrossings:sails.length*2})
  }
  return results
 }

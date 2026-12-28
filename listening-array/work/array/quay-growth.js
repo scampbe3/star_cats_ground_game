@@ -48,7 +48,7 @@ export function quayGrowth(kit,ivy){
    [-146.31,1.91,4.76],[-138.63,3.78,3.54],[-134.63,2.22,6.1]]){
    fall(x,3.98,-255.98,w,h)
  }
- for(const [z,w,h] of [[-279.18,4.8,6.33],[-270.46,2.72,5.03],[-261.89,3.6,3.47]])
+ for(const [z,w,h] of [[-279.18,4.8,6.33],[-270.46,2.72,5.03],[-263.6,2.1,3.47]])
    fall(-190.03,3.98,z,w,h,'z',-1)
 
  // Low mats cling to paving joints. Each tuft has an outer fan of

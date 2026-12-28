@@ -79,10 +79,10 @@ function weapon(cat,brute=false){
 }
 // Crimson's primaries share the fire hand and the forward +Z bore axis.
 // Bake each body and set of luminous strips to two meshes, as on Jackal.
-function primaryWeapon(pistol,cell=0xffbe58){
+function primaryWeapon(pistol,cell=0xffbe58,sidearm=false){
  const root=new T.Group(),{block:b,tube:c,put,finish}=parts()
  const dark=0x101d2b,black=0x07111f,edge=0x526779,alloy=0xa7b6ba,ivory=0xf3eddb
- const paint=pistol?0xe69832:0xd73518,flash=pistol?cell:0x57f1ff
+ const paint=sidearm?0xd94b28:pistol?0xe69832:0xd73518,flash=pistol?cell:0x57f1ff
  const round=new RoundedBoxGeometry(1,1,1,1,.105)
  const shell=(...args)=>put(round,...args)
  const bore=(x,y,z,r,d,col,lit=0)=>c(x,y,z,r,d,r,col,lit,Math.PI/2)
@@ -118,6 +118,15 @@ function primaryWeapon(pistol,cell=0xffbe58){
    lens(0,.091,.286,.046)
    b(0,.152,.206,.033,.035,.031,edge)
    b(0,.162,.189,.018,.009,.005,flash,1)
+   if(sidearm){
+     // Rose's compact single lens has a red shroud and a notched rail.
+     bore(0,.091,.257,.053,.036,paint)
+     shell(0,.148,.079,.061,.016,.135,dark)
+     for(let i=0;i<5;i++)b(0,.159,.025+i*.025,.064,.007,.014,edge)
+     b(0,.111,-.061,.056,.029,.009,dark)
+     b(0,.111,-.067,.034,.009,.005,flash,1)
+     shell(0,-.109,-.012,.074,.019,.088,paint)
+   }
    for(const s of [-1,1]){
      b(s*.034,.157,-.028,.017,.03,.03,dark)
      b(s*.034,.16,-.044,.01,.008,.004,flash,1)
@@ -127,6 +136,10 @@ function primaryWeapon(pistol,cell=0xffbe58){
      for(let i=0;i<3;i++)b(s*.05,.113,-.039+.018*i,.007,.036,.009,edge,0,.28)
      b(s*.043,.045,.167,.012,.009,.072,flash,1)
      b(s*.037,-.096,-.007,.004,.011,.042,paint)
+     if(sidearm){
+       b(s*.053,.087,.227,.011,.075,.041,paint)
+       for(const z of [.018,.114,.226])c(s*.06,.087,z,.007,.01,.007,black,0,0,0,Math.PI/2)
+     }
    }
  }else{
    // Twin laser tubes, a short shoulder stock and a ribbed pump.
@@ -164,6 +177,10 @@ function primaryWeapon(pistol,cell=0xffbe58){
    b(0,.17,.453,.01,.013,.005,flash,1)
  }
  finish(root)
+ if(sidearm){
+   root.children[0].name='Pistol'
+   root.children[1].name='Pistol sights'
+ }
  return root
 }
 const templates=[],guns=[]
@@ -179,16 +196,17 @@ export async function assets(withShip=false){
    const data=window.payload?.[i]
    const gltf=data?await loader.parseAsync((Uint8Array.fromBase64?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),c=>c.charCodeAt(0))).buffer,''):await loader.loadAsync(f==='fighter'?'fighter.glb':f+'-rig.glb')
    if(f==='fighter')return prepareFighter(gltf.scene)
+   if(f==='cat')gltf.scene.traverse(b=>{if(b.isSkinnedMesh)markRoseFur(b.geometry)})
    templates[i]=gltf.scene
    guns[i]=i>=5?[reserveWeapon(parts,i-5)]:i===3?[vexSword(parts),primaryWeapon(true,vexLaser)]
-     :i===2?[weapon(false,true)]:i?[weapon(false),primaryWeapon(true)]:[primaryWeapon(false),makeBlade(parts)]
+     :i===2?[weapon(false,true)]:i?[weapon(false),primaryWeapon(true)]:[primaryWeapon(false),makeBlade(parts),primaryWeapon(true,0xffbc58,true)]
    if(!i)scabbard=makeBlade(parts,true)
  }))
  window.payload=null
 }
 // One physical copy per weapon. The scabbard stays on the chest bone
 // while the grip moves to the right palm and the energy edge extends.
-function fitRack(back,gun,loadout){
+function fitRack(back,gun,loadout,holster){
  const sheath=scabbard.clone(),sling=new T.Group()
  const [grip,beam]=loadout[1]
  sheath.name='Back weapon'
@@ -216,11 +234,63 @@ function fitRack(back,gun,loadout){
      stock.add(...loadout[0])
      const mount=index===1?gun:sheath
      mount.add(grip)
+     const mountPistol=index===2?gun:holster
+     mountPistol.add(...loadout[2])
    }
    const length=gun.userData.edgeLength??1
    beam.visible=index===1&&length>.001
    beam.scale.set(1,length,length)
  }
+}
+// A bare socket against the outer thigh. The grip sits just below the
+// relaxed fingertips and follows the leg as the knee comes forward.
+function thighSocket(thigh){
+ const socket=new T.Group()
+ socket.name='Pistol holster'
+ socket.position.set(-.154,-.15,-.046)
+ socket.rotation.x=1.865
+ thigh.add(socket)
+ return socket
+}
+// Rose's coat, eyes, gloves and armor use one atlas. Mark the fur once
+// in cat-rig's bind pose, before the mane and tail move with the skeleton.
+function markRoseFur(geometry){
+ const p=geometry.attributes.position,mask=new Uint8Array(2*p.count)
+ for(let i=0;i<p.count;i++){
+   const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i)
+   const head=y>.647 || (y>.612 && x<.26 && z<.118)
+   const mane=y>.19 && z<.003
+   const curls=x<.28 && y>.22 && (z<.04 || (x>.118 && y>.572 && y<.65 && z<.155))
+   const tail=y<=.19 && z<-.062 && p.getX(i)>-.055
+   if(head || mane || tail){
+     // Preserve highlights on both eyes and the nose.
+     const eye=Math.hypot((x-.045)/.035,(y-.763)/.024,(z-.178)/.022)
+     const nose=Math.hypot(x/.018,(y-.72)/.010,(z-.223)/.009)
+     mask[2*i]=Math.round(255*T.MathUtils.smoothstep(Math.min(eye,nose),.92,1.16))
+   }else if(curls || x>.69){
+     // At shoulders and fingertips use the albedo to exclude dark armor
+     // and glove leather between the curls and exposed fur.
+     mask[2*i+1]=255
+   }
+ }
+ geometry.setAttribute('furMask',new T.BufferAttribute(mask,2,true))
+}
+function matteRoseFur(shader){
+ const varying='varying vec2 vFurMask;\n'
+ shader.vertexShader='attribute vec2 furMask;\n'+varying+shader.vertexShader.replace(
+   '#include <begin_vertex>', '#include <begin_vertex>\n vFurMask = furMask;')
+ // The packed roughness map can restore glints even at roughness 1.
+ // Keep diffuse light, shadows and hit feedback, including on the tail tip.
+ shader.fragmentShader=varying+shader.fragmentShader
+   .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+     float roseFur = vFurMask.x + vFurMask.y * smoothstep(.08, .22, diffuseColor.r);
+     metalnessFactor *= 1.0 - roseFur;
+     roughnessFactor = mix(roughnessFactor, 1.0, roseFur);
+   `)
+   .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+     reflectedLight.directSpecular *= 1.0 - roseFur;
+     reflectedLight.indirectSpecular *= 1.0 - roseFur;
+   `)
 }
 export function makeActor(cat,brute=false,vex=false,reserve=null){
  const unit=reserve?specialists.findIndex(s=>s.name===reserve):-1
@@ -234,7 +304,8 @@ export function makeActor(cat,brute=false,vex=false,reserve=null){
  // Carry the spare on the chest bone so it follows spine twist, climbing,
  // tumbles and ragdoll motion without having to solve a second hand pose.
  const back=cat?new T.Group():null
- const equip=cat?fitRack(back,gun,loadout):null
+ const holster=cat?thighSocket(rig.getObjectByName('thighR')):null
+ const equip=cat?fitRack(back,gun,loadout,holster):null
  if(back)rig.getObjectByName('chest').add(back)
  const muzzle=new T.Object3D()
  muzzle.name='Muzzle'
@@ -261,7 +332,7 @@ export function makeActor(cat,brute=false,vex=false,reserve=null){
    vexHand(offhand,offMuzzle,pair,bladeCatch(state,1)?0:i)
  }
  function setPrimary(index){
-  const i=!brute&&unit<0&&index===1?1:0
+  const i=cat&&index===2?2:!brute&&unit<0&&index===1?1:0
   if(vex){
     gun.userData.primary=offhand.userData.primary=i
     wieldPair(i)
@@ -277,7 +348,7 @@ export function makeActor(cat,brute=false,vex=false,reserve=null){
     gun.add(...loadout[i])
   }
   if(unit>=0)muzzle.position.fromArray(guns[type][0].userData.bore)
-  else if(i&&cat)muzzle.position.set(...bladeTip)
+  else if(i===1&&cat)muzzle.position.set(...bladeTip)
   else muzzle.position.set(0,i?.091:.099,i?.296:cat?.575:.569)
  }
  setPrimary(0)
@@ -285,17 +356,29 @@ export function makeActor(cat,brute=false,vex=false,reserve=null){
  if(offhand)group.add(offhand)
  group.position.y=.952
  let skin
- rig.traverse(b=>{if(b.isSkinnedMesh){skin=b;b.frustumCulled=false;b.castShadow=b.receiveShadow=true;b.material=b.material.clone();b.material.map.anisotropy=4;b.material.metalness=cat?.32:.56;b.material.roughness=1;// Keep the local lens emission independent of whole-body hit feedback.
- const eyes=b.material.emissiveMap
- if(eyes)b.material.onBeforeCompile=shader=>{
-   shader.uniforms.eyeMap={value:eyes}
-   shader.fragmentShader='uniform sampler2D eyeMap;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance += texture2D(eyeMap, vMapUv).rgb;')
- }
- b.material.emissive.set(cat?0x1b0804:0x101419);b.material.emissiveMap=b.material.map}})
+ rig.traverse(b=>{
+   if(!b.isSkinnedMesh)return
+   skin=b
+   b.frustumCulled=false
+   b.castShadow=b.receiveShadow=true
+   const material=b.material=b.material.clone()
+   material.map.anisotropy=4
+   material.metalness=cat?.32:.56
+   material.roughness=1
+   // Keep local lens emission independent of whole-body hit feedback.
+   const eyes=material.emissiveMap
+   if(cat)material.onBeforeCompile=matteRoseFur
+   else if(eyes)material.onBeforeCompile=shader=>{
+     shader.uniforms.eyeMap={value:eyes}
+     shader.fragmentShader='uniform sampler2D eyeMap;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance += texture2D(eyeMap, vMapUv).rgb;')
+   }
+   material.emissive.set(cat?0x1b0804:0x101419)
+   material.emissiveMap=material.map
+ })
  if(vex)skin.material.metalness=.34
  // Match the officer's ivory armor to the armory model.
  if(reserve==='Gallows')skin.material.metalness=.68
- const solve=unit>=0?reserveMotion(rig,gun,unit):motion(rig,cat,gun,back,offhand)
+ const solve=unit>=0?reserveMotion(rig,gun,unit):motion(rig,cat,gun,back,offhand,holster)
  function finishDraw(){
    if(!cat)return
    gun.userData.edgeLength=1

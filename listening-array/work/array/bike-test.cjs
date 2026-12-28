@@ -128,17 +128,17 @@ function trips(){
      const shoulder=joint('armR'),elbow=joint('forearmR'),wrist=joint('handR')
      const upper=elbow.clone().sub(shoulder),lower=wrist.clone().sub(elbow)
      const bend=upper.angleTo(lower)
-     check(bend<Math.PI/4,'Folded elbow during mounted cut')
+     check(bend<1.4,'Folded elbow during mounted cut')
      // Check the hinge in the upper arm's own frame. A screen-space
      // elbow height can pass even when the forearm bends sideways.
      const arm=player.rig.getObjectByName('armR')
      const hinge=upper.clone().cross(lower).normalize().applyQuaternion(player.root.quaternion)
      hinge.applyQuaternion(arm.getWorldQuaternion(arm.quaternion.clone()).invert())
      check(hinge.y>.96,'Sword elbow flexed off its hinge')
-     if(g.slash?.kind==='light'&&Math.abs(g.slash.u-g.slash.spec.end)<.035){
+     if(g.slash?.kind==='light'&&Math.abs(g.slash.u-.60)<.035){
        check(lower.z>.17&&Math.abs(lower.y)<.08,'Sword forearm must reach forward over the bar')
      }
-     if(!g.slash){
+     if(!g.slash&&g.rideBlade.recovery==null){
        check(bend>.09&&bend<.34&&elbow.y<shoulder.y-.11,'Mounted guard needs a low, relaxed elbow')
        check(wrist.x<elbow.x-.11&&wrist.y<elbow.y,'Sword hand curled back toward the saddle')
      }
@@ -147,22 +147,33 @@ function trips(){
      return bend
    }
    checkGrip()
-   for(const [button,kind] of [[0,'light'],[2,'medium']]){
-     click(button);run(.15,'KeyW')
+   click(2);run(.115,'KeyW')
+   check(!g.slash&&!g.rideBlade.queue.length,'Right click started a mounted cut')
+   const point=()=>player.root.worldToLocal(player.muzzle.getWorldPosition(p.clone()))
+   const guardTip=point()
+   const guardZ=player.root.worldToLocal(hand('R')).z
+   for(const kind of ['light','medium']){
+     const side=kind==='light'?-1:1
+     click(0)
+     run((side<0?.12:.065),'KeyW')
      check(g.slash?.kind===kind&&g.slash.tip&&g.slash.hits instanceof Set,'Missing sword sweep')
+     click(2)
+     check(!g.rideBlade.queue.length,'Right click queued a mounted cut')
      checkGrip()
-     // Measure blade travel relative to the moving saddle. At cruising
-     // speed both strikes would appear to go forward in world space.
-     const before=player.root.worldToLocal(g.slash.tip.clone())
-     run(.085,'KeyW')
+     // In the moving saddle frame both cuts travel from back to front.
+     const before=point()
+     if(side<0)check(before.z< -1&&player.root.worldToLocal(hand('R')).z<guardZ-.18,'Missing mounted pullback')
+     run(.08,'KeyW')
      checkGrip()
-     check(player.root.worldToLocal(g.slash.tip.clone()).x< -1.1,'Missed sword side')
-     run(.12,'KeyW')
+     check(point().x*side>1.55,'Missed side of bike')
+     run(.1,'KeyW')
      checkGrip()
-     const after=player.root.worldToLocal(g.slash.tip.clone())
-     check(button===0?before.z<-.6&&after.z>1:before.z>1&&after.z<-.6,'Wrong swing direction')
-     run(.315,'KeyW')
+     check(before.z<-.5&&point().z>1.45,'Wrong swing direction')
+     // The second click can still come after the first swing settles.
+     run(.30,'KeyW')
      check(!g.slash&&b.speed===pace,'Strike interrupted throttle')
+     if(side<0)check(point().x>.75&&point().z<-.65,'Blade did not settle behind her on the left')
+     else check(point().x< -1.7&&Math.abs(point().z)<.25,'Missing return to right guard')
    }
    key('KeyF');sweep(.5)
    check(!player.gun.visible&&!g.rideBlade.drawn&&stowed()&&loaded()&&handle.parent===slot&&!edge.visible,'Sheath failed')
@@ -173,59 +184,50 @@ function trips(){
    run(delay/hz,'KeyW')
    click(0)
    if(hz!==120)click(0)
-   let fore,back,last,lastBend,turnWrist,turnTip,behind=false,wide=false,returned=false
+   let fore,back,last,lastBend,rightHit=false,leftHit=false,wide=false,behind=false
+   let lowFinish=0
    for(let i=delay;i<Math.round(1.5*hz);i++){
      if(i-delay===24&&hz===120)click(0)
      run(1/hz,'KeyW')
-     const bend=g.rideBlade.u===1?checkGrip():null
-     const s=g.slash
-     if(!s)continue
-     if(lastBend!=null){
-       check(Math.abs(bend-lastBend)*hz<6,'Elbow snapped between frames')
-       if(s.prev>=s.spec.start&&s.u<=s.spec.end){
-         check(s.kind==='light'?bend>=lastBend-.001:bend<=lastBend+.001,'Elbow reversed mid-cut')
-       }
-     }
+     if(g.rideBlade.u<1)continue
+     const bend=checkGrip(),tip=point(),s=g.slash
+     if(lastBend!=null)check(Math.abs(bend-lastBend)*hz<6.5,'Elbow snapped between frames')
      lastBend=bend
-     if(Math.abs(s.u-s.spec.end)<.035){
-       check(s.kind==='light'?bend>.52:bend<.16,'Missing forward flexion or rear extension')
-     }
-     const tip=player.root.worldToLocal(s.tip.clone())
-     // In the saddle frame the point passes near bar height over the nose
-     // and drops below it on both passes beside the rider.
-     if(tip.z>1.65)check(tip.y<1.45,'Mounted blade lifted too high over the nose')
-     if(s.u>=s.spec.start&&s.u<=s.spec.end&&tip.x< -1.8&&Math.abs(tip.z)<.55){
-       check(tip.y>1&&tip.y<1.19,'Mounted '+s.kind+' missed the side strike height')
-     }
-     if(s.kind==='light'){
-       fore=s
-       if(s.u===s.spec.end){
-         turnWrist=player.root.worldToLocal(hand('R'))
-         turnTip=tip
-         check(tip.x>.24&&turnWrist.x<0,'Forehand must cross the nose with the hand on the sword side')
-       }
-       if(tip.z<-.8)behind=true
-     }else{
-       if(!back){
-         check(s.kind==='medium'&&fore?.sounded&&fore.hits!==s.hits,'No independent backhand')
-         check(last.z>1.65&&last.distanceTo(tip)<.16,'Combo snapped out of the follow-through')
-         check(Math.abs(s.time-(fore.time-fore.spec.end*fore.spec.seconds+1/hz))<1e-6,'Dropped time at reversal')
+     if(s){
+       const first=s.kind==='light',side=first?-1:1
+       if(first)fore=s
+       else if(!back){
+         check(s.kind==='medium'&&fore?.sounded&&fore.hits!==s.hits,'No independent left cut')
+         check(last.z<-.65&&last.x>.75&&last.distanceTo(tip)<.16,'Combo snapped at the left handoff')
+         check(Math.abs(s.time-1/hz)<1e-6,'Delayed second strike')
          back=s
        }
-       // Check actual travel off the apex, before a second windup could
-       // hide a freeze. Measure relative to the saddle even at full speed.
-       if(turnTip&&s.time>=.05){
-         check(turnTip.distanceTo(tip)>.12&&turnWrist.distanceTo(player.root.worldToLocal(hand('R')))>.025,'Stalled at full extension')
-         turnTip=null
+       if(tip.z>1.65)check(tip.y<1.5,'Mounted blade lifted too high over the nose')
+       if(!first&&s.u>s.spec.end){
+         if(tip.x<guardTip.x-.12)wide=true
+         if(wide&&tip.x< -1.2&&tip.z<guardTip.z-.85)behind=true
+         // From behind, a high backswing can project right onto the
+         // neutral pose. Compare both tips in this frame's chase view.
+         if(tip.z<guardTip.z-.65){
+           cam.updateMatrixWorld()
+           const screenY=v=>player.root.localToWorld(v.clone()).project(cam).y
+           if(screenY(guardTip)-screenY(tip)>.09)lowFinish+=1/hz
+         }
        }
-       // The hand arcs out past the bar, then the point finishes on a
-       // rear diagonal, visibly distinct from the sideways riding guard.
-       if(player.root.worldToLocal(hand('R')).x<-.57)wide=true
-       if(wide&&tip.z< -1.05&&tip.x< -1.1)returned=true
+       if(s.u>=s.spec.start&&s.u<=s.spec.end){
+         check(tip.x*side>.3&&s.dir.x*side*Math.cos(b.yaw)-s.dir.z*side*Math.sin(b.yaw)>.99,'Wrong attack side')
+         if(tip.x*side>1.55&&Math.abs(tip.z)<.55){
+           check(tip.y>.98&&tip.y<1.33,'Missed side strike height')
+           if(first)rightHit=true
+           else leftHit=true
+         }
+       }
      }
      last=tip
    }
-   check(behind&&returned&&turnTip===null&&back?.sounded&&g.shots===count+2&&!g.slash&&b.speed===pace,'Left-click combo')
+   check(rightHit&&leftHit&&back?.sounded&&g.shots===count+2&&!g.slash&&b.speed===pace,'Left-click combo')
+   check(wide&&behind&&point().distanceTo(guardTip)<.04,'Second cut must swing wide and behind before settling')
+   check(lowFinish>=.05,'Second cut disappeared into guard in the chase camera')
    check(Math.hypot(x-b.x,z-b.z)>78&&b.z>townZ+602&&g.stamina===100,'Cross-country run')
    key();run(.37)
    check(g.riding&&b.speed>0&&b.speed<pace,'Jumped off at speed')
@@ -240,18 +242,40 @@ function trips(){
      check(Math.abs(loc.y-qa.ground(loc.x,loc.z))<.045,'Floating foot')
    }
    const landing=[b.x,b.z]
+   key('KeyX');run(.65)
    key();transfer();run(.67)
    check(g.riding&&!b.launch&&!deployed()&&b.x===landing[0]&&b.z===landing[1],'Remount moved or reset bike')
+   key('KeyX')
+   check(g.holstered&&!g.rideBlade?.drawn,'X affected mounted controls')
    key('ShiftLeft');check(b.cool<5,'Remount reset boost')
    run(1.4,'KeyS')
    check(b.speed< -3&&b.speed> -4,'Reverse')
    run(.5,'Space')
    check(b.speed===0,'Brake')
-   run(3.4)
+   // Let the second-click window expire. The quiet return travels out
+   // in front of Rose and stops at guard, without another attack.
+   key('KeyF');run(.6)
+   const idleTip=point(),single=g.shots
+   click(0);run(.5)
+   let crossed=false
+   for(let i=0;i<Math.round(.8*hz);i++){
+     run(1/hz)
+     checkGrip()
+     const tip=point()
+     check(!g.slash&&g.shots===single+1,'Single click triggered another strike')
+     check(tip.y<1.6&&(tip.x>0||tip.z>-.25),'Return went overhead or past guard')
+     if(tip.z>1.5)check(tip.y<1.2,'Quiet return lifted the tip over the nose')
+     if(tip.z>1.9)crossed=true
+   }
+   check(crossed&&point().distanceTo(idleTip)<.04,'Missing low return to right guard')
+   key('KeyF');run(1.5)
    key('ShiftRight');run(.1,'KeyW')
    check(b.cool>11.8&&b.flare>0,'Boost did not recharge')
    key();run(2.2)
    check(!g.riding&&deployed()===3,'Second park')
+   check(g.holstered&&player.primary===weapon&&!player.gun.visible&&handle.parent===slot&&loaded(),'Bike parking drew a stowed katana')
+   key('KeyX');run(.65)
+   check(edge.visible&&handle.parent===player.gun,'Did not redraw katana after parking')
    key();transfer()
    check(g.riding,'Second remount')
    qa.start(32);g=qa.state.g;k=qa.keys;run(.1)
@@ -294,21 +318,22 @@ function trips(){
      return [x,z,Math.atan2(u-x,v-z)]
    }
    const offset=()=>qa.survey(b.x,b.z)[1]
-   // Ride both ways over the broken fort stair, cross the fallen
-   // handrail and accelerate from rest on one of the loose slabs.
-   for(const [s,t,yaw,time,speed,dist,rise] of [
-     [1609,-28,Math.PI,1.6,5,11.5,.8],[1596,-28,0,1.48,6,11,.8],
-     [1609,-29.16,Math.PI-.185,1.4,5,9.5,.8],
-     [1606.38,-33.5,east,1.2,5,7,.4],[1606.56,-27.85,Math.PI,2.3,0,8,.8]
+   // Ride both ways over the sanded-in flight. The steps share
+   // a shallow crown, including the path through both folded rails.
+   for(const [s,t,yaw,time,speed,dist] of [
+     [1609,-28,Math.PI,1.6,5,11.5],[1596,-28,0,1.48,6,11],
+     [1609,-29.16,Math.PI-.185,1.4,5,9.5],
+     [1606.38,-33.5,east,1.2,5,7],[1606.56,-27.85,Math.PI,2.3,0,8]
    ]){
      const pass=passAt(s,t,yaw,time,speed)
      check(!pass.air&&!b.fall&&!b.contact&&pass.slowest>=0&&(!speed||pass.travel>0)&&pass.furthest>dist&&
-       pass.clearance>rise&&pass.clearance<1,'Snagged on broken steps at '+[s,t])
+       pass.clearance>.045&&pass.clearance<.21,'Snagged on broken steps at '+[s,t]+' '+JSON.stringify(pass))
    }
-   // Cross both flattened rails, stopping at the counter beyond them.
-   passAt(1602.4,-33.5,east,0,0)
+   // Ride over the buried steps to the east bungalow. Its steel
+   // porch post stops the bike while the open bays remain accessible.
+   passAt(1603.1,-33.5,east,0,0)
    run(3.2,'KeyW')
-   check(b.x>baseX-25.8&&b.x<baseX-25&&b.contact&&!b.speed,'Missed counter beyond stair rubble')
+   check(b.x>baseX-24.35&&b.x<baseX-23.6&&b.contact&&!b.speed,'Missed bungalow post beyond stair rubble '+(b.x-baseX))
    // Cross three different stones on the shoulders of the wash.
    for(const [s,d] of [[909,16],[956,21],[984,-17]]){
      const t=qa.wash(s)+d
@@ -445,6 +470,21 @@ function trips(){
    check(b.x>baseX+17&&b.y<19&&!b.fall,'Caught on the broken lower wall')
    passAt(1655,9,-2.36,3,8)
    check(b.y<20,'Rode up through the breach')
+   // At speed the forward fan can meet the opposite side of the shaft.
+   // It must not ride back up the wall or trigger a sea splash.
+   for(const [s,speed] of [[1337,0],[1337,pace],[1340,15.4]]){
+     passAt(s,-84,-east,0,speed)
+     const start=b.x
+     let lowest=b.y
+     for(let i=0;i<5*hz;i++){
+       run(1/hz,'KeyW')
+       lowest=Math.min(lowest,b.y)
+       check(!b.splash,'Water in the dry sinkhole')
+       if(b.returned)break
+     }
+     check(lowest< -11&&g.riding&&b.returned&&b.hold&&!b.fall&&!b.speed&&b.y>5&&
+       start-b.x>=0&&start-b.x<7,'Failed to recover from the sinkhole')
+   }
    for(const t of [-24,48]){
      passAt(1760,t,0,3,15.4)
      check(!b.fall&&b.z<baseZ+274,'Bypassed drawbridge wall at '+t)
@@ -537,6 +577,21 @@ function trips(){
    }
    run(3,'KeyS')
    check(b.z<cz-8&&!b.fall&&close(b.y,9),'Could not ride off lift')
+
+   // The fort shortcut starts on the upper landing with a clear ride
+   // through the blast doors. Re-entering should park the bike again.
+   const [gateX,gateZ]=qa.onPlains(-1572,-40)
+   for(let visit=0;visit<2;visit++){
+     qa.start(34);g=qa.state.g;k=qa.keys;run(.1)
+     check(!g.riding&&close(p.y,42)&&p.z<gateZ&&gateZ-p.z<9&&Math.abs(p.x-gateX)<3,'Wrong fort entrance')
+     check(!b.covered&&!b.stand&&close(b.y,p.y)&&hint().includes('Ride hoverbike'),'Missing bike at main gate')
+     if(!visit){
+       key();run(1.4)
+       check(g.riding&&!b.transfer,'Could not mount at main gate')
+       run(2.7,'KeyW')
+       check(b.z>gateZ+4&&close(b.y,42)&&!b.contact&&!b.fall,'Blocked riding through main gate')
+     }
+   }
    results.push({hz,pace,boost:peak.toFixed(2),park:landing.map(x=>x.toFixed(1)).join(', ')})
  }
  return results

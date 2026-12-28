@@ -136,9 +136,9 @@ function pier(k,hand){
        skin([[s*4.955,3.9],[s*5.93,3.9],[s*5.93,12.3],[0,12.3],[0,11.35],[s*3.71,11.35],[s*4.955,9.9]],x-.83,x+1.35,pale)
        skin([[s*5.93,3.9],[s*7.64,3.9],[s*7.64,13.31],[0,13.31],[0,12.3],[s*5.93,12.3]],x-.7,x+1.11,steel)
        bar(s*5.2,s*5.74,3.97,6.67,x-.895,x+1.46,orange)
-       bar(s*5.18,s*5.38,7.2,9.7,x-.938,x+1.47,lamp,'lit')
+       bar(s*5.18,s*5.38,7.2,9.7,x-.938,x+1.47,lamp,'lamp')
      }
-     bar(-2.14,2.14,11.59,11.86,x-.956,x+1.465,lamp,'lit')
+     bar(-2.14,2.14,11.59,11.86,x-.956,x+1.465,lamp,'lamp')
    }
  }else{
    bar(-5,5,-14.5,12,-127,-102,coal,'wall')
@@ -404,7 +404,7 @@ function road(k,kit,ivy){
        slab(u-.21,u+.21,4.31,4.89,x-.26,x+.26,stone)
        slab(u-.259,u+.259,4.68,4.83,x-.27,x+.27,orange)
        slab(u-.27,u+.27,4.86,4.94,x-.27,x+.27,coal)
-       slab(u-.154,u+.154,4.95,5,x-.155,x+.155,lamp,'lit')
+       slab(u-.154,u+.154,4.95,5,x-.155,x+.155,lamp,'lamp')
      }
    }
    for(let i=0;i<11;i++){
@@ -453,7 +453,7 @@ function road(k,kit,ivy){
  for(let i=0;i<7;i++){
    const x=-102.77-i*3.87
    slab(-4.98,4.98,11.46,11.95,x-.28,x+.28,steel)
-   slab(-2.4,2.4,11.34,11.46,x-.13,x+.13,lamp,'lit')
+   slab(-2.4,2.4,11.34,11.46,x-.13,x+.13,lamp,'lamp')
    for(const s of [-1,1]){
      slab(s*4.76,s*5.16,4,11.51,x-.35,x+.35,ash)
      slab(s*4.69,s*4.76,4.56,6.4,x-.21,x+.21,orange)
@@ -660,7 +660,7 @@ export function rainGate(solid,kit,ivy,scene){
    for(const s of [-1,1]){
      const z=-218+s*5.74
      for(const [a,b] of [[-132,-127],[-101,s<0?-55.6:-44]]){
-       solid(a,b,4,5.53,z-.24,z+.24,{cameraPass:true})
+       solid(a,b,4,5.53,z-.24,z+.24,{cameraPass:'open'})
        // Stop the road's fall guard at the underside of the crane landing.
        const guard=(l,r,h)=>solid(l,r,5.53,h,z-.17,z+.17,{safety:true})
        if(s>0&&a===-101){

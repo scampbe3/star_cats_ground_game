@@ -38,7 +38,7 @@ export function ladder(solid,k,{x,z,nx,nz,base,top}){
    k.beam(p(-.28,h),p(.28,h),.037,j%4?0x827766:milk,'iron',7)
  }
  for(const s of [-1,1])for(const h of [base+.18,top-.185]){
-   k.beam(p(s*.45,h),p(s*.45,h+.11),.076,light,'lit',6)
+   k.beam(p(s*.45,h),p(s*.45,h+.11),.076,light,'lamp',6)
  }
 }
 
@@ -100,7 +100,7 @@ export function underpass(solid,k){
  }
  function lamp(x,y,z){
    slab(x-.12,x+.12,y,y+.42,z-.12,z+.12,gun,'iron')
-   slab(x-.078,x+.078,y+.42,y+.68,z-.078,z+.078,light,'lit')
+   slab(x-.078,x+.078,y+.42,y+.68,z-.078,z+.078,light,'lamp')
    slab(x-.115,x+.115,y+.68,y+.73,z-.115,z+.115,ochre,'iron')
  }
  function fragment(x,X,z,Z,y,side){
@@ -203,6 +203,6 @@ export function underpass(solid,k){
  // Dark edging and flush marker lamps replace the former rooftop rails.
  for(const a of [-99.92,-94.02,-90.04]){
    slab(a,a+1.57,38.1,38.24,-262.045,-261.99,ink,'iron')
-   slab(a+.21,a+1.36,38.14,38.19,-261.98,-261.96,light,'lit')
+   slab(a+.21,a+1.36,38.14,38.19,-261.98,-261.96,light,'lamp')
  }
 }

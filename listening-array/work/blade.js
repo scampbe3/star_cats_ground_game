@@ -115,16 +115,20 @@ export function makeBlade(parts,sheathed=false){
 
 export const blockTime=.46
 export const strikes={
- light:{title:'Light cut',seconds:.36,damage:40,start:.17,end:.57,travel:.56,next:'medium',window:.14},
- medium:{title:'Rising cut',seconds:.47,damage:65,start:.2,end:.63,travel:.82,next:'heavy',window:.15},
- heavy:{title:'Breaker',seconds:.72,damage:150,start:.22,end:.73,hitEnd:.8,travel:2.35},
+ light:{title:'Light cut',seconds:.36,damage:40,start:.17,end:.57,travel:.56,next:'medium',window:.205,settle:.32},
+ medium:{title:'Rising cut',seconds:.47,damage:65,start:.17,end:.6,travel:.82,next:'heavy',window:.107,settle:.36},
+ heavy:{title:'Breaker',seconds:.72,damage:150,start:.22,end:.73,hitEnd:.8,travel:2.35,settle:.21},
  lunge:{title:'Dash cut',seconds:.54,damage:78,start:.14,end:.71,travel:4.75},
  sweep:{title:'Back sweep',seconds:.57,damage:60,start:.16,end:.7,travel:0},
- plunge:{title:'Downstrike',seconds:.59,damage:94,start:.2,end:.71,travel:.54}
+ plunge:{title:'Downstrike',seconds:.59,damage:94,start:.2,end:.71,travel:0}
 }
 // Time, grip relative to sternum, yaw and elevation of the cutting edge,
 // shoulder turn, forward lean, knee bend and wrist rotation.
 const guard=[0,-.38,-.245,.21,-1.01,-.405,-.26,.09,.087,.08],rest=[1,...guard.slice(1)]
+// Cut down and out past the left hip. Limit the wrist roll through the
+// reversal so the point can't sweep back into the scabbard on a sidestep.
+const left=[.22,-.30,.35,1.32,-.43,.90,.13,.098,-.53]
+const right=[-.525,-.04,.315,-1.34,.45,-.56,.04,.083,.34]
 const blockKey=(t,x,y,z,a,b,turn,roll)=>[t,x,y,z,a,b,turn,guard[7],guard[8],roll]
 const tracks={
  // The held pose is at .32. The hands bring the blade across the chest
@@ -135,23 +139,42 @@ const tracks={
    blockKey(.47,-.183,.018,.367,.68,.59,.34,-.71),
    blockKey(.61,-.203,.072,.429,.52,.86,.26,-.57),
    blockKey(.79,-.375,-.094,.375,-.69,.49,-.06,-.05),rest],
- light:[guard,[.15,-.48,-.04,.14,-1.88,.66,-.36,-.06,0,1.1],[.34,-.205,-.025,.56,-.22,.29,.29,.115,.055,.33],[.56,.26,-.23,.38,1.32,-.29,.92,.19,.101,-.96],[.71,.29,-.28,.3,1.53,-.31,.83,.14,.081,-1.08],[.88,-.12,-.24,.42,.14,.46,.25,.09,.05,-.19],rest],
- medium:[guard,[.16,.19,-.26,.32,1.48,-.41,.77,.13,.108,-1.41],[.33,.12,-.26,.49,.92,-.22,.75,.225,.152,-.94],[.48,-.14,-.04,.603,-.17,.29,.43,.035,.066,.62],[.65,-.42,.15,.37,-1.8,.84,-.34,-.18,.001,1.64],[.78,-.49,.09,.26,-1.91,.94,-.45,-.11,.003,1.55],rest],
+ light:[guard,[.15,-.48,-.04,.14,-1.88,.66,-.36,-.06,0,1.1],
+   [.34,-.205,-.025,.56,-.22,.29,.29,.115,.055,.33],
+   [.56,.26,-.25,.38,1.23,-.34,.96,.19,.101,-.675],
+   [.71,.29,-.303,.33,1.37,-.43,.94,.14,.081,-.63],[1,...left]],
+ // Sink into the lead leg and drive up. Finish out to the right,
+ // leaving the high shoulder lift to Breaker.
+ medium:[[0,...left],
+   [.13,.19,-.28,.34,1.31,-.44,.85,.165,.127,-.56],
+   [.30,.12,-.26,.49,.92,-.22,.8,.26,.184,-.63],
+   [.45,-.14,-.04,.603,-.17,.29,.39,.106,.098,.59],
+   [.62,-.47,.027,.395,-1.32,.44,-.42,-.095,.035,.80],
+   [.77,-.553,.036,.295,-1.54,.56,-.615,-.06,.038,.57],
+   [1,...right]],
  // Load the edge above the right shoulder. Keep it high around the
  // pivot, then drive the hand diagonally past the lead knee on landing.
- heavy:[guard,
-   [.13,-.39,.136,.28,-.75,.71,-.56,.16,.18,.19],
+ heavy:[[0,...right],
+   [.13,-.455,.136,.347,-1.14,.78,-.56,.16,.18,.19],
    [.24,-.455,.334,.19,-1.27,1.1,-.44,-.038,.072,.23],
    [.41,-.55,.248,.17,-1.48,.42,-.23,-.056,-.014,.38],
    [.53,-.46,.216,.39,-1.08,.33,.06,.014,.02,.31],
    [.63,-.15,-.045,.62,-.21,-.07,.53,.25,.12,.04],
    [.735,.266,-.266,.38,.97,-.5,1.04,.38,.224,-.43],
    [strikes.heavy.hitEnd,.26,-.245,.342,1.12,-.38,.98,.331,.194,-.42],
-   [.915,-.108,-.19,.418,.02,.185,.105,.134,.092,-.14],rest],
+   [.915,-.108,-.19,.418,.02,.185,.105,.134,.109,-.14],rest],
  lunge:[guard,[.13,-.46,-.257,-.062,-2.44,.062,-.56,.39,.23,1.31],[.29,-.592,-.123,.214,-1.44,.122,-.16,.42,.213,.95],[.435,-.189,.008,.651,-.034,.07,.59,.42,.158,.02],[.64,.263,.126,.34,1.49,.361,1.02,.31,.152,-1.07],[.76,.228,.147,.26,1.46,.648,.79,.193,.095,-1.1],rest],
- // Let yaw drive the rear arc. Rolling the wrist through the same
- // angle would double the turn and pull the edge back through Rose.
- sweep:[guard,[.14,-.45,-.22,.32,-.18,.28,.22,.165,.146,.08],[.31,-.57,-.205,.047,-1.53,.105,-.59,.215,.176,.065],[.5,-.227,-.103,-.472,-3.02,.071,-.98,.227,.169,.16],[.68,.299,-.17,-.348,-4.31,.223,-1.19,.18,.105,.13],[.78,-.218,-.214,-.328,-3.12,.446,-.95,.163,.087,.07],[.91,-.56,-.236,.01,-1.92,.74,-.36,.101,.04,.025],rest],
+ // Hold the load a beat, drive the point past the hip, then give
+ // the wrist time to brake before the return to guard.
+ sweep:[guard,
+   [.052,-.404,-.255,.16,-1.035,-.477,-.34,.068,.078,.215],
+   [.16,-.44,-.21,.335,-.082,.326,.265,.152,.15,.05],
+   [.318,-.57,-.205,.047,-1.53,.105,-.59,.215,.176,.065],
+   [.483,-.227,-.103,-.472,-3.02,.071,-.98,.227,.169,.16],
+   [.658,.299,-.17,-.348,-4.31,.223,-1.19,.18,.105,.13],
+   [.798,-.218,-.214,-.328,-3.12,.34,-.95,.163,.087,.07],
+   [.888,-.51,-.236,.01,-1.98,.214,-.36,.101,.06,.025],
+   [.958,-.416,-.242,.165,-1.193,-.277,-.28,.094,.082,.066],rest],
  plunge:[guard,[.14,-.248,.403,.103,-.76,2.02,-.36,-.223,.016,.93],[.23,-.169,.421,.249,-.334,1.783,-.19,-.15,.059,.55],[.4,-.084,.04,.59,.02,.112,.4,.34,.124,0],[.56,-.104,-.342,.444,.052,-.995,.62,.55,.18,.01],[.73,-.092,-.313,.44,.13,-.882,.55,.51,.235,.12],[.86,-.11,-.25,.44,.11,.005,.21,.174,.112,.23],rest]
 }
 function sample(track,t){
@@ -166,7 +189,9 @@ export function bladePose(slash,sprint,dash,air,swing,relax,block=0,blockHit=0,m
  let [,x,y,z,a,b,turn,push,drop,roll]=kind?sample(tracks[kind],u):guard
  const smooth=T.MathUtils.smoothstep
  const recover=kind==='heavy'?strikes.heavy.hitEnd:.77
- let strength=block?smooth(u,0,.12)*(1-smooth(u,.57,1)):kind?smooth(u,0,.19)*(1-smooth(u,recover,1)):0
+ const enter=kind==='medium'||kind==='heavy'?1:smooth(u,0,.19)
+ const leave=kind==='light'||kind==='medium'?0:smooth(u,recover,1)
+ let strength=block?smooth(u,0,.12)*(1-smooth(u,.57,1)):kind?enter*(1-leave):0
  // Let the hilt follow the same smooth weight as the edge. The dash
  // signal is a half sine, so ease over both halves instead of snapping
  // to the sprint grip in the first few airborne frames.
@@ -196,17 +221,36 @@ export function bladePose(slash,sprint,dash,air,swing,relax,block=0,blockHit=0,m
    b+=.17*recoil
  }
  if(kind==='plunge')b=Math.max(b,-.43-.83*air)
+ const pose={x,y,z,a,b,turn,push,drop,roll,strength,kind,race,trail,idle}
+ // The spin and landing stay on the original track. Only the sword arm
+ // eases from the last contact pose through the extra recovery time.
+ if(kind==='heavy'&&u>recover){
+   const {seconds,settle}=strikes.heavy
+   const age=(u-recover)*seconds+(slash.after||0)
+   const fade=smooth(age,0,(1-recover)*seconds+settle)
+   pose.arm=bladePose({kind,u:recover,fade},sprint,dash,air,swing,relax,0,0,move)
+ }
+ // Pick up the returning blade if another cut starts before it settles.
+ const from=slash?.from,next=from&&strikes[from.kind].next
+ // A fresh opener after Breaker can start with the point still far
+ // to the left. Give it the full windup to get back across.
+ const handoff=kind==='light'&&from?.kind==='heavy'?.34:kind==='medium'?.21:kind==='heavy'?.16:.245
+ if(from&&u<handoff&&(kind!==next||from.fade)){
+   const prev=bladePose(from,sprint,dash,air,swing,relax,0,0,move)
+   if(prev.arm)pose.arm={...pose}
+   const target=pose.arm||pose,source=prev.arm||prev
+   const w=1-smooth(u,0,handoff)
+   for(const k of ['x','y','z','a','b','roll','turn','push','drop','strength'])
+     target[k]=lerp(target[k],source[k],w)
+ }
  if(slash?.fade){
    // Blend straight to the live carry pose. Blending through the standing
    // guard first can send the blade back across Rose during a moving sweep.
    const w=slash.fade,carry=bladePose(null,sprint,dash,air,swing,relax,0,0,move)
-   strength*=1-w
-   a=lerp(a,carry.a,w)
-   b=lerp(b,carry.b,w)
-   turn=lerp(turn,carry.turn,w)
-   push=lerp(push,carry.push,w)
-   drop=lerp(drop,carry.drop,w)
-   roll=lerp(roll,carry.roll,w)
+   for(const part of pose.arm?[pose,pose.arm]:[pose]){
+     part.strength*=1-w
+     for(const k of ['a','b','turn','push','drop','roll'])part[k]=lerp(part[k],carry[k],w)
+   }
  }
- return {x,y,z,a,b,turn,push,drop,roll,strength,kind,race,trail,idle}
+ return pose
 }

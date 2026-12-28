@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {release,rideCut,wield} from './ride-blade.js'
-export {rideWeapon,advanceRideWeapon,cancelRideWeapon} from './ride-blade.js'
+export {rideWeapon,advanceRideWeapon,cancelRideWeapon,rideBladeHint} from './ride-blade.js'
 
 const {sin,cos,PI}=Math
 const {smoothstep}=T.MathUtils
@@ -15,18 +15,22 @@ function seated(rig){
  const {t,speed,steer,boost,g,dock}=this
  const edge=rideCut(g),draw=g?.rideBlade?.u||0
  const twist=(edge?.[6]||0)*smoothstep(draw,.52,1)
+ const across=edge?.[8]||0
  const ride=smoothstep(Math.abs(speed),0,12)
- const lean=steer*(.035+.074*ride),tuck=.155*ride+.09*boost
+ // Ease out of the racing tuck to make room for the crossing forearm.
+ const lean=steer*(.035+.074*ride)*(1-.5*across)
+ const tuck=(.155*ride+.09*boost)*(1-.4*across)
  const breath=.013*sin(t*2.35)+.005*ride*sin(t*13.4)
  const origin=gun.parent.position.y
- B.hips.position.set(-.09*lean,1.105-origin,.013)
- // Come out of the tuck and turn the sword shoulder into the cut.
+ // Shift forward over the left bar so the sword can clear the other
+ // hand while it stays on the grip. Counter the lean at the neck.
+ B.hips.position.set(-.09*lean+.045*across,1.105-origin,.013+.095*across)
  const follow=(edge?.[7]||0)*ride
- put('hips',turn(.43+.24*tuck-(.105+.06*boost)*follow,.11*follow,.18*lean))
- put('spine',turn(.373+.53*tuck+breath-.065*draw,-.17*lean+.38*twist,.62*lean))
- put('chest',turn(.084+.23*tuck,-.24*lean+.62*twist,.2*lean))
- put('neck',turn(-.49-.42*tuck+.065*draw,-.52*lean-.41*twist,-.36*lean))
- put('head',turn(-.365-.49*tuck-breath,-.92*lean+.024*sin(t*1.45)-.33*twist,-.26*lean))
+ put('hips',turn(.43+.24*tuck-(.105+.06*boost)*follow,.11*follow,.18*lean-.22*across))
+ put('spine',turn(.373+.53*tuck+breath-.065*draw,-.17*lean+.38*twist,.62*lean-.13*across))
+ put('chest',turn(.084+.23*tuck,-.24*lean+.62*twist,.2*lean-.07*across))
+ put('neck',turn(-.49-.42*tuck+.065*draw,-.52*lean-.41*twist,-.36*lean+.18*across))
+ put('head',turn(-.365-.49*tuck-breath,-.92*lean+.024*sin(t*1.45)-.33*twist,-.26*lean+.14*across))
  put('mane',turn(.24+.23*ride+.034*sin(t*5.1),.45*lean,.03*sin(t*3.3)))
  put('locks',turn(.14+.21*ride+.055*sin(t*5.1-.8),.6*lean,.06*sin(t*3.3-.82)))
 

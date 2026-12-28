@@ -174,12 +174,28 @@ function material(scene){
    vertexShader:`
     #include <common>
     #include <packing>
+    #include <lights_pars_begin>
     #include <fog_pars_vertex>
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
      uniform sampler2D directionalShadowMap[NUM_DIR_LIGHT_SHADOWS];
      uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];
+     // Interpolate depth comparisons rather than the packed depths.
+     float grassLight(sampler2D tex,vec4 sun){
+       vec3 q=sun.xyz/sun.w;
+       if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return 1.;
+       vec2 size=vec2(textureSize(tex,0));
+       vec2 f=fract(q.xy*size-.5),uv=q.xy-f/size;
+       vec2 d=1./size;
+       float z=q.z-.0003;
+       return mix(
+         mix(step(z,unpackRGBAToDepth(texture2D(tex,uv))),
+             step(z,unpackRGBAToDepth(texture2D(tex,uv+vec2(d.x,0.)))),f.x),
+         mix(step(z,unpackRGBAToDepth(texture2D(tex,uv+vec2(0.,d.y)))),
+             step(z,unpackRGBAToDepth(texture2D(tex,uv+d))),f.x),f.y);
+     }
     #endif
-    uniform float clock;
+    uniform float clock,direct;
+    uniform vec3 fieldLight;
     attribute vec3 habit;
     attribute float fieldEnd;
     varying vec3 tint;
@@ -190,15 +206,20 @@ function material(scene){
       p.xz+=vec2(1.,-.21)*wind*habit.x;
       float light=1.;
       #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-        vec4 sun=directionalShadowMatrix[0]*vec4(position+vec3(0.,.096,0.),1.);
-        vec3 q=sun.xyz/sun.w;
-        if(all(greaterThan(q,vec3(0.)))&&all(lessThan(q,vec3(1.)))){
-          float depth=unpackRGBAToDepth(texture2D(directionalShadowMap[0],q.xy));
-          light=step(q.z-.0003,depth);
+        if(direct>0.){
+          vec4 root=vec4(position+vec3(0.,.096,0.),1.);
+          float shade=grassLight(directionalShadowMap[0],directionalShadowMatrix[0]*root);
+          #if NUM_DIR_LIGHT_SHADOWS > 1
+            // Both solar samples have the same colour. Their relative
+            // intensities give the same blend as the surrounding ground.
+            float a=directionalLights[0].color.r,b=directionalLights[1].color.r;
+            if(b>0.)shade=mix(shade,grassLight(directionalShadowMap[1],directionalShadowMatrix[1]*root),b/(a+b));
+          #endif
+          light=mix(1.,shade,direct);
         }
       #endif
       tex=uv;
-      tint=habit.y*mix(vec3(.27,.37,.53),vec3(1.07,1.,.94),light);
+      tint=fieldLight*habit.y*mix(vec3(.27,.37,.53),vec3(1.07,1.,.94),light);
       if(p.x< -24. && p.z> -73. && p.z<92. && habit.z>0.){
         float e=smoothstep(24.,45.,-p.x);
         float gust=sin(.66*clock+.16*p.x+.47*p.z+1.68*sin(.168*p.x-.074*p.z));
@@ -214,6 +235,15 @@ function material(scene){
       float retreat=fieldEnd>0.?smoothstep(.65*fieldEnd,fieldEnd,d):smoothstep(48.,94.,d);
       p.y-=habit.z*1.14*(retreat+1.-smoothstep(.91,1.95,d));
       vec4 mvPosition=modelViewMatrix*vec4(p,1.);
+      #if NUM_SPOT_LIGHTS > 0
+       // These blades use a painted shader. Sample the same dipped beam
+       // as the terrain so tall grass doesn't cover up the lit track.
+       if(spotLights[0].color.r>0.){
+         IncidentLight beam;
+         getSpotLightInfo(spotLights[0],mvPosition.xyz,beam);
+         tint+=habit.y*.044*beam.color;
+       }
+      #endif
       gl_Position=projectionMatrix*mvPosition;
       #include <fog_vertex>
     }`,
@@ -408,8 +438,7 @@ export function botany(scene,ground,trailX,coastEdge){
  return function breeze(t,camera){
    mat.uniforms.clock.value=t
    if(!camera)return
-   // The initial shadow pass is cached by the level. Include all regions
-   // in that pass so the meadow has the same shading at every spawn.
+   // Include all meadow regions while warming the first frame.
    if(first){first=false;return}
    const {x,y,z}=camera.position
    camera.updateWorldMatrix(true,false)

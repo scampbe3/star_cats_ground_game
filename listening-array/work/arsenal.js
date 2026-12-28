@@ -2,21 +2,30 @@ import * as T from 'three'
 
 export const primaryStats=[
  {capacity:5,reload:1.24,interval:1,flash:0x61e9ff,tapTime:.13,chargeTime:1.1},
- {capacity:0,reload:0,interval:0,flash:0x36edff}
+ {capacity:0,reload:0,interval:0,flash:0x36edff},
+ {capacity:12,reload:1,interval:.145,flash:0xffbc58,range:75,damage:34,buffer:.055}
 ]
-// Each physical press owns at most one shell, even if the button stays
+// Each physical press owns at most one shot, even if the button stays
 // down through a full charge, a weapon swap or an automatic reload.
 export function resetTrigger(g){
  g.windup=g.charge=0
  g.trigger=null
 }
 // null means no shot this step, zero means an uncharged shot.
-export function shotgunTrigger(g,busy,dt){
+export function primaryTrigger(g,busy,dt){
  const trigger=g.trigger
  if(!trigger)return null
- if(busy||g.reload||g.primary||!g.ammo){
+ if(busy||g.holstered||g.reload||g.primary===1||!g.ammo){
    resetTrigger(g)
    return null
+ }
+ // A pistol press fires on the next simulation step. A single late tap
+ // can bridge the cooldown, but holding the button never feeds a second shot.
+ if(g.primary===2){
+   if(trigger.wait>primaryStats[2].buffer){resetTrigger(g);return null}
+   if(g.fireCd)return null
+   resetTrigger(g)
+   return 0
  }
  const released=trigger.end!==null
  if(trigger.wait){
@@ -87,12 +96,25 @@ export function hitZones(e){
  return zones
 }
 
+// Start each sight ray where it crosses the shooter's plane, including
+// off-centre pellets. Preserve its original line and far endpoint.
+// This never changes the physical checks out to and from the muzzle.
+function sightRay(ray,cam,dir,limit){
+ ray.set(cam.position,dir)
+ const plane=cam.userData?.aimPlane
+ if(!plane)return limit
+ const near=Math.min(limit,ray.distanceToPlane(plane)??0)
+ ray.recast(near)
+ return limit-near
+}
+
 // The HUD and the ready stance share one centre ray. A lock can survive
 // cover, but the target bar must follow the first visible hit volume.
-export function onTarget(cam,foes,range,eq){
+export function onTarget(cam,foes,range,eq,limit=120){
  if(!foes.length&&!eq.turret)return null
- const origin=cam.position,dir=cam.getWorldDirection(V()),ray=new T.Ray(origin,dir),p=V()
- let nearest=120,target=null
+ const dir=cam.getWorldDirection(V()),ray=new T.Ray(),p=V()
+ let nearest=sightRay(ray,cam,dir,limit),target=null
+ const origin=ray.origin
  for(const e of foes){
    if(e.life<=0||!e.root.visible)continue
    p.copy(e.root.position);p.y+=1
@@ -111,7 +133,6 @@ export function onTarget(cam,foes,range,eq){
 // Cast from the reticle, then verify the path from the physical barrel.
 // A single shell may damage several targets, but only counts once for accuracy.
 export function firePattern({g,cam,player,foes,eq,range,tracer,burst,damageEnemy,power=0}){
- const origin=cam.position
  const muzzle=player.muzzle.getWorldPosition(V())
  const forward=cam.getWorldDirection(V()),right=V(1,0,0).applyQuaternion(cam.quaternion)
  const up=V(0,1,0).applyQuaternion(cam.quaternion)
@@ -120,12 +141,16 @@ export function firePattern({g,cam,player,foes,eq,range,tracer,burst,damageEnemy
  const barrel=muzzle.clone().sub(start),length=barrel.length(),blocked=range(start,barrel.normalize(),length)
  const ray=new T.Ray(),point=V(),totals=new Map()
  let turretDamage=0
+ // Both guns use the centre ray and the same close-cover test. The
+ // pistol only fires that ray, without a charge or a widening pattern.
+ const pistol=g.primary===2?primaryStats[2]:null
+ const limit=pistol?.range??120
  const recoilSpread=spreadFactor(g.aim,power)
- for(let i=0;i<scatter.length;i++){
+ for(let i=0;i<(pistol?1:scatter.length);i++){
    const [x,y]=scatter[i]
    const dir=forward.clone().addScaledVector(right,x*recoilSpread).addScaledVector(up,y*recoilSpread).normalize()
-   let dist=range(origin,dir),enemy=null,critical=false,turret=false
-   ray.set(origin,dir)
+   const reach=sightRay(ray,cam,dir,limit),origin=ray.origin
+   let dist=range(origin,dir,reach),enemy=null,critical=false,turret=false
    for(const {e,zones} of targets)for(const zone of zones){
      if(!ray.intersectSphere(zone,point))continue
      const d=point.distanceTo(origin)
@@ -147,9 +172,14 @@ export function firePattern({g,cam,player,foes,eq,range,tracer,burst,damageEnemy
        end=muzzle.clone().addScaledVector(v,stop);turret=false;enemy=null
      }
    }
-   tracer(muzzle,end,i===0?0xe3ffff:0x66edff,(i===0?.031:.016)*(1+power*(i?.65:1.45)))
+   // At point-blank range the barrel can poke through the impact
+   // surface. Keep the hit there without drawing a beam back into it.
+   if(!cam.userData?.aimPlane||end.dot(forward)>muzzle.dot(forward)){
+     if(pistol)tracer(muzzle,end,0xffd48b,.018)
+     else tracer(muzzle,end,i===0?0xe3ffff:0x66edff,(i===0?.031:.016)*(1+power*(i?.65:1.45)))
+   }
    // The centre beam rewards precise headshots. Outer beams add spread damage.
-   const amount=(i?16:27)*(1+power)
+   const amount=pistol?pistol.damage:(i?16:27)*(1+power)
    if(enemy){
      const hit=totals.get(enemy)||{amount:0,critical:false}
      // Separate helmet impacts before pooling damage. A mixed shell can
@@ -158,11 +188,12 @@ export function firePattern({g,cam,player,foes,eq,range,tracer,burst,damageEnemy
      else{
        hit.point??=end
        hit.critical||=critical&&i===0
-       hit.amount+=critical?(i===0?105:22)*(1+power):amount
+       const critDamage=pistol?amount*2:(i===0?105:22)*(1+power)
+       hit.amount+=critical?critDamage:amount
      }
      totals.set(enemy,hit)
    }else if(turret)turretDamage+=amount
-   else if(dist<120&&(i<3||i%2===0))burst(end,0x76dcff,i?2:4,.36+.28*power)
+   else if((dist<reach||blocked<length-.01)&&(i<3||i%2===0))burst(end,pistol?.flash??0x76dcff,i?2:4,.36+.28*power)
  }
  if(totals.size)g.hits++
  for(const [e,hit] of totals)damageEnemy(e,Math.round(hit.amount),hit.point||hit.helmet,hit.critical,'primary',null,hit.helmet)

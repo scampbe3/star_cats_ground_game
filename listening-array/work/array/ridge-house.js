@@ -1,8 +1,9 @@
+import {foreground} from './foreground.js'
 // Cinna's ridge relay. The glazed ceramic panels sit in the same ribbed
 // frame as the island stations. Coordinates are local to the porch floor.
 import * as T from 'three'
-import {ridge,driveDistance,highlandGround as ground} from './highland-plan.js'
-import {random,strata} from './highland-stone.js'
+import {ridge,driveDistance,vergeClearance,highlandGround as ground} from './highland-plan.js'
+import {random} from './highland-stone.js'
 import {cloudPine} from './cloud-pine.js'
 import {patch} from './botany.js'
 const {sin,cos,PI,abs,hypot,min,max}=Math
@@ -13,6 +14,7 @@ const bone=0xddd2b5,enamel=0xefdeb4,cream=0xffe8ae,umber=0x843e31,
  jade=0x367475,patina=0x538782,teal=0x235053,iron=0x354246,
  charcoal=0x202c32,ink=0x162126,black=0x0d1618,honey=0xffc165,glow=0xffdf94
 const roof=[[-6.7,3.21],[-5.56,3.29],[-4.33,3.73],[-1.42,6.21],[-.64,6.21],[3.99,3.92],[5.49,3.37],[6.72,3.24]]
+const wallTop=3.44
 const crops=[[-4.5,7.28],[-1.45,7.28],[-4.5,8.85]]
 const trees=[[-9.38,6.22,6.13],[9.16,-3.64,7.2],[5.16,-9.06,4.34]]
 
@@ -59,10 +61,12 @@ function porchRepairs(B,L,F){
  for(let j=0;j<2;j++){
    for(const x of [1.24,2.45])scuff(x,-.2*(1+j),5.836+.47*j,.93,0xb99f79)
  }
- for(const x of [-5.03,.17,3.86,5.03]){
-   B(x-.14,x+.14,.061,.128,4.94,5.224,0x55534b)
-   for(const dx of [-.078,.078])L([x+dx,.25,5.205],[x+dx,.25,5.23],.026,iron)
- }
+ foreground(()=>{
+   for(const x of [-5.03,.17,3.86,5.03]){
+     B(x-.14,x+.14,.061,.128,4.94,5.224,0x55534b)
+     for(const dx of [-.078,.078])L([x+dx,.25,5.205],[x+dx,.25,5.23],.026,iron)
+   }
+ })
 }
 
 // Small root mats in the low folds of the gutters. Use a separate seed
@@ -97,10 +101,10 @@ function lookoutWindows(B,hit){
      if(B)B(...bounds,color,mat)
      if(hit)hit(...bounds,{noClimb:true})
    }
-   part(l,a-.12,0,3.44,w,bone,'shell')
-   part(b+.12,r,0,3.44,w,bone,'shell')
+   part(l,a-.12,0,wallTop,w,bone,'shell')
+   part(b+.12,r,0,wallTop,w,bone,'shell')
    part(a-.12,b+.12,0,.87,w,bone,'shell')
-   part(a-.12,b+.12,2.81,3.44,w,bone,'shell')
+   part(a-.12,b+.12,2.81,wallTop,w,bone,'shell')
    part(a-.12,a,.99,2.69,.235,teal,'wall')
    part(b,b+.12,.99,2.69,.235,teal,'wall')
    part(a-.12,b+.12,.87,.99,.29,patina,'wall')
@@ -112,7 +116,7 @@ function lookoutWindows(B,hit){
    // recessed jambs and an enamel drip edge follow the porch trim.
    const n=side?5:7
    for(let i=0;i<n;i++)part(a+i*(b-a)/n+.024,a+(i+1)*(b-a)/n-.024,2.48,2.67,.054,
-     [0xffc979,0xeeba70,0xf8cf89,0xe7a361][i%4],'lit')
+     [0xffc979,0xeeba70,0xf8cf89,0xe7a361][i%4],'window')
    for(const u of [a-.08,b+.04]){
      part(u,u+.04,1,2.68,.245,red)
      for(const h of [1.08,2.22])part(u-.018,u+.058,h,h+.075,.252,mustard)
@@ -130,7 +134,9 @@ const boxes=(solid)=>{
  hit(-5.2,.66,0,3.48,3.46,3.78)
  hit(3.34,5.2,0,3.48,3.46,3.78)
  hit(.66,3.34,2.83,3.47,3.46,3.82,{noClimb:true})
- for(const x of [-5.03,.17,3.86,5.03])hit(x-.087,x+.087,0,3.28,4.98,5.18)
+ foreground(()=>{
+   for(const x of [-5.03,.17,3.86,5.03])hit(x-.087,x+.087,0,3.28,4.98,5.18)
+ })
  for(const [a,b] of [[-5.16,.18],[3.84,5.16]])hit(a,b,0,.92,5.04,5.17,{cameraPass:true})
  // Subdivide the roof so the chase camera follows the sloping eaves.
  for(let i=1;i<roof.length;i++){
@@ -152,14 +158,14 @@ const boxes=(solid)=>{
  hit(-1.73,.45,.91,1.72,-3.43,-2.66)
  hit(.51,1.25,0,.54,-2.04,-1.3)
  hit(4.13,4.98,0,1.91,-3.35,-1.4)
- hit(-6.99,-5.37,-.76,2.23,-2.62,-.96)
+ foreground(()=>hit(-6.99,-5.37,-.76,2.23,-2.62,-.96))
  for(const [x,z] of crops)hit(x-1.39,x+1.39,-1.15,-.08,z-.52,z+.52)
  for(const [x,z,h] of trees){
    const y=ground(X+x,Z+z)
    solid(X+x-.23,X+x+.23,y-.55,y+h*.55,Z+z-.23,Z+z+.23,{tree:true})
  }
 }
-export function ridgeHouse(solid,k,scene,geo){
+export function ridgeHouse(solid,k,scene){
  if(solid){boxes(solid);return}
  const B=(l,r,b,t,n,s,c,m='iron')=>k.slab(X+l,X+r,Y+b,Y+t,Z+n,Z+s,c,m)
  const F=(pts,c,m='iron')=>k.face(pts.map(p=>at(...p)),c,m)
@@ -183,18 +189,20 @@ export function ridgeHouse(solid,k,scene,geo){
    for(const a of [.42,3.35])B(a,a+.22,y-.061,y+.006,z+.43,z+.52,mustard)
  }
  lookoutWindows(B)
- B(-5.33,-4.99,0,3.45,-3.78,3.78,bone,'shell')
- B(-5.22,.66,0,3.44,3.46,3.78,bone,'shell')
- B(3.34,5.22,0,3.44,3.46,3.78,bone,'shell')
- B(.66,3.34,2.83,3.44,3.46,3.78,bone,'shell')
+ B(-5.33,-4.99,0,wallTop,-3.78,3.78,bone,'shell')
+ B(-5.22,.66,0,wallTop,3.46,3.78,bone,'shell')
+ B(3.34,5.22,0,wallTop,3.46,3.78,bone,'shell')
+ B(.66,3.34,2.83,wallTop,3.46,3.78,bone,'shell')
  for(const side of [-1,1]){
    const a=side*5.16
    B(a-.21,a+.21,.03,.72,-3.78,3.78,teal,'wall')
    B(a-.22,a+.22,.73,.82,-3.78,3.78,red,'wall')
    for(const z of [-3.65,-1.73,1.74,3.65])B(a-.26,a+.26,0,3.34,z-.12,z+.12,patina,'wall')
  }
- for(const z of [-3.78,3.46])
-   P([[-5.26,3.23],[5.21,3.23],[5.21,3.4],...roof.slice(2,6).reverse(),[-5.26,3.4]],z,z+.32,enamel,'shell')
+ // Butt the gables against the window headers. Overlapping their faces
+ // at the same depth makes the strip below the sunburst flicker.
+ for(const [n,s] of [[-3.78,-3.47],[3.46,3.78]])
+   P([[-5.22,wallTop],[5.22,wallTop],...roof.slice(2,6).reverse()],n,s,enamel,'shell')
  // Folded standing seams wrap the station gable. The roof lifts gently
  // at the two long gutters. Red end plates protect the ceramic edges.
  for(let i=1;i<roof.length;i++){
@@ -218,7 +226,7 @@ export function ridgeHouse(solid,k,scene,geo){
  for(const [z,d] of [[3.84,1],[-3.8,-1],[3.42,-1],[-3.42,1]]){
    const x=-1.04,y=4.58
    disc(x,y,z,1.09,charcoal)
-   disc(x,y,z+d*.054,.94,honey,'lit')
+   disc(x,y,z+d*.054,.94,honey,'window')
    hoop(x,y,z+d*.112,1.025,.084,red)
    for(let j=0;j<12;j++){
      const a=j*PI/6
@@ -226,7 +234,7 @@ export function ridgeHouse(solid,k,scene,geo){
    }
    hoop(x,y,z+d*.134,.442,.045,teal)
    disc(x,y,z+d*.18,.333,teal)
-   disc(x,y,z+d*.234,.22,glow,'lit')
+   disc(x,y,z+d*.234,.22,glow,'window')
  }
 
  // Ceramic skirt and the warm gridded screens found in the city flats.
@@ -244,8 +252,8 @@ export function ridgeHouse(solid,k,scene,geo){
    for(let j=0;j<n;j++){
      const a=l+j*(r-l)/n,b=l+(j+1)*(r-l)/n
      const shade=[0xffc979,0xeeba70,0xf8cf89,0xe7a361][j%4]
-     section(a+.027,b-.027,1.04,2.64,.046,shade,'lit')
-     section(a+.027,b-.027,1.04,1.36,.049,0xd78043,'lit')
+     section(a+.027,b-.027,1.04,2.64,.046,shade,'window')
+     section(a+.027,b-.027,1.04,1.36,.049,0xd78043,'window')
    }
    for(const h of [1.35,2.22])section(l,r,h,h+.056,.065,teal)
    section(l-.22,r+.22,.87,.98,.16,patina,'wall')
@@ -258,16 +266,18 @@ export function ridgeHouse(solid,k,scene,geo){
    B(x-.083,x+.083,.14,2.82,3.91,3.95,red)
  }
  B(.24,3.75,2.79,3.14,3.3,3.93,teal,'wall')
- B(.82,3.18,2.87,2.98,3.94,3.98,glow,'lit')
+ B(.82,3.18,2.87,2.98,3.94,3.98,glow,'lamp')
  // Folded sliding door, open on the right.
  for(let j=0;j<5;j++)B(3.58+j*.139,3.68+j*.139,.09,2.77,3.795,3.9,patina)
  B(.7,3.3,.003,.024,3.32,3.95,iron)
- for(const x of [-5.03,.17,3.86,5.03]){
-   B(x-.094,x+.094,0,3.13,4.98,5.18,teal,'wall')
-   B(x-.134,x+.134,.035,.38,4.95,5.21,red)
-   B(x-.132,x+.132,2.77,2.9,4.95,5.21,mustard)
-   L([x,2.27,5.06],[x,3.18,4.06],.11,umber,4)
- }
+ foreground(()=>{
+   for(const x of [-5.03,.17,3.86,5.03]){
+     B(x-.094,x+.094,0,3.13,4.98,5.18,teal,'wall')
+     B(x-.134,x+.134,.035,.38,4.95,5.21,red)
+     B(x-.132,x+.132,2.77,2.9,4.95,5.21,mustard)
+     L([x,2.27,5.06],[x,3.18,4.06],.11,umber,4)
+   }
+ })
  B(-5.38,5.39,3,3.24,4.98,5.23,teal,'wall')
  B(-5.35,5.35,3.22,3.3,5.08,5.28,red)
  for(const [l,r] of [[-5.1,.17],[3.86,5.12]]){
@@ -280,7 +290,7 @@ export function ridgeHouse(solid,k,scene,geo){
  porchRepairs(B,L,F)
  for(const x of [-4.43,-.29,4.47]){
    L([x,3.31,5.25],[x,2.59,5.29],.028,ink)
-   L([x,2.18,5.29],[x,2.58,5.29],.135,glow,10,'lit')
+   L([x,2.18,5.29],[x,2.58,5.29],.135,glow,10,'lamp')
    for(const y of [2.17,2.57])L([x,y-.05,5.29],[x,y+.05,5.29],.161,teal,10)
  }
  // Solar ceramic tiles bolted onto the leeward slope.
@@ -306,18 +316,29 @@ export function ridgeHouse(solid,k,scene,geo){
    const x=m-1.68+j*.56
    L([x,7.55+j*.034,-3.17],[x,8.33-j*.034,-1.69],.034,iron)
  }
- pipe([[m,7.2,-2.4],[m,6.88,-4.89],[m,3.6,-4.86],[m,3.33,-3.64]],.044,black)
+ // Tuck the aerial lead under the steep rake, clear of the sunburst.
+ // The wall fitting is shared with the receiver lead inside.
+ const [e,low]=roof[2],[peak,high]=roof[3]
+ const lead=x=>high-.34+(x-peak)*(high-low)/(peak-e)
+ const feed=-3.34
+ pipe([[m,7.2,-2.43],[peak,6.61,-4],[peak,lead(peak),-4],
+       [feed,lead(feed),-4],[feed,lead(feed),-3.39]],.038,black)
+ L([feed,lead(feed),-3.95],[feed,lead(feed),-3.418],.111,iron,8)
  L([m,10.6,-2.43],[m,10.87,-2.43],.092,0xff7133,8,'lit')
  // Flued enamel stove, roof vent and a rain tank under the eave.
  L([-4.55,.83,1.76],[-4.55,5.24,1.76],.155,charcoal,10,'wall')
  for(const y of [1.38,3.89,4.72,5.17])L([-4.55,y,1.76],[-4.55,y+.1,1.76],.22,red,10)
  L([-4.55,5.24,1.76],[-4.55,5.34,1.76],.46,iron,10)
- L([-6.18,-.92,-1.79],[-6.18,2.13,-1.79],.82,patina,16,'wall')
- for(const y of [-.34,.1,1.67,1.98])L([-6.18,y,-1.79],[-6.18,y+.11,-1.79],.85,teal,16)
- L([-6.18,2.13,-1.79],[-6.18,2.23,-1.79],.77,bone,16)
+ foreground(()=>{
+   L([-6.18,-.92,-1.79],[-6.18,2.13,-1.79],.82,patina,16,'wall')
+   for(const y of [-.34,.1,1.67,1.98])L([-6.18,y,-1.79],[-6.18,y+.11,-1.79],.85,teal,16)
+   L([-6.18,2.13,-1.79],[-6.18,2.23,-1.79],.77,bone,16)
+ })
  L([-6.66,3.2,-4.5],[-6.66,3.2,5.61],.114,teal,10)
- pipe([[-6.66,3.25,-1.79],[-6.66,2.66,-1.79],[-6.18,2.4,-1.79],[-6.18,2.17,-1.79]],.096,umber)
- pipe([[-6.18,.12,-1.04],[-6.18,.12,-.69],[-6.18,-.05,-.69]],.055,mustard)
+ foreground(()=>{
+   pipe([[-6.66,3.25,-1.79],[-6.66,2.66,-1.79],[-6.18,2.4,-1.79],[-6.18,2.17,-1.79]],.096,umber)
+   pipe([[-6.18,.12,-1.04],[-6.18,.12,-.69],[-6.18,-.05,-.69]],.055,mustard)
+ })
  k.group('ridgeProps')
 
  // Inside, a woven floor mat and a built-in insulated sleeping berth.
@@ -362,7 +383,7 @@ export function ridgeHouse(solid,k,scene,geo){
    B(-4.87,-4.46,2.27,rnd(2.57,2.76),z,z+.124,[red,mustard,patina,enamel][i%4])
  }
  L([-4.76,2.14,-2.8],[-4.76,1.72,-2.8],.027,iron)
- L([-4.76,1.51,-2.8],[-4.76,1.75,-2.8],.148,honey,8,'lit')
+ L([-4.76,1.51,-2.8],[-4.76,1.75,-2.8],.148,honey,8,'lamp')
  L([-4.76,1.73,-2.8],[-4.76,1.82,-2.8],.21,red,8)
  // A squat enamel range with a kettle on the warm plate.
  B(-4.99,-3.87,.05,1.03,.78,2.82,red,'wall')
@@ -409,7 +430,7 @@ export function ridgeHouse(solid,k,scene,geo){
  L([.88,.02,-1.69],[.88,.47,-1.69],.167,teal,10)
  L([.88,.02,-1.69],[.88,.066,-1.69],.343,charcoal,10)
  L([.88,.44,-1.69],[.88,.547,-1.69],.4,red,12)
- pipe([[-1.59,1.58,-3.13],[-2.21,1.58,-3.32],[-2.21,2.86,-3.4],[-.63,3.1,-3.34],[-.63,3.875,-3.45]],.032,ink)
+ pipe([[-1.59,1.58,-3.13],[-2.21,1.58,-3.32],[-2.21,2.86,-3.4],[feed,lead(feed),-3.39]],.032,ink)
  B(4.13,4.98,.03,1.92,-3.35,-1.4,jade,'wall')
  for(let j=0;j<4;j++){
    const y=.11+j*.438
@@ -419,7 +440,7 @@ export function ridgeHouse(solid,k,scene,geo){
  }
  // Vented pendant, a traveller's cup and a row of hung drying herbs.
  L([-.81,3.22,.16],[-.81,6.09,.16],.03,iron)
- for(const [a,b,r,c,m] of [[3.42,3.53,.22,patina],[3.28,3.42,.43,red],[3.19,3.29,.53,teal],[3.08,3.19,.39,glow,'lit']])
+ for(const [a,b,r,c,m] of [[3.42,3.53,.22,patina],[3.28,3.42,.43,red],[3.19,3.29,.53,teal],[3.08,3.19,.39,glow,'lamp']])
    L([-.81,a,.16],[-.81,b,.16],r,c,16,m)
  L([1.99,.91,-3.17],[1.99,1.1,-3.17],.104,bone,10)
  L([1.99,1.098,-3.17],[1.99,1.105,-3.17],.085,ink,10)
@@ -471,7 +492,7 @@ export function ridgeHouse(solid,k,scene,geo){
  for(let i=0;i<2020;i++){
    const dx=rnd(-13.2,13.2),dz=rnd(-12,13),x=X+dx,z=Z+dz
    const d=driveDistance(x,z),y=ground(x,z)
-   if(y<60.4||y>63||d<1.39||hypot(dx,dz)>13.25||abs(dx)<5.62&&dz> -4.3&&dz<5.77)continue
+   if(vergeClearance(x,z)<1.68||y<60.4||y>63||d<1.39||hypot(dx,dz)>13.25||abs(dx)<5.62&&dz> -4.3&&dz<5.77)continue
    if(dx<0&&dx>-6&&dz>6.43&&dz<9.62)continue
    if(hypot(y-ground(x+.49,z),y-ground(x,z+.49))>.55)continue
    const height=rnd(.22,.71)*min(1,d*.36)
@@ -483,7 +504,7 @@ export function ridgeHouse(solid,k,scene,geo){
  const seed=random(9481)
  for(let i=0;i<382;i++){
    const x=seed(357,371),z=seed(-687,-678),y=ground(x,z)
-   if(hypot(x-X,z-Z)<12.7||y<60.3||hypot(y-ground(x+.6,z),y-ground(x,z+.6))>.45)continue
+   if(vergeClearance(x,z)<1.68||hypot(x-X,z-Z)<12.7||y<60.3||hypot(y-ground(x+.6,z),y-ground(x,z+.6))>.45)continue
    const h=seed(.18,.54)
    foliage.tuft(x,y,z,1.95*h,h,seed(-2,2),i%5?6:3,seed(.82,1.17),ground)
    if(i%26===0)foliage.poppies(x,y,z,seed(.7,1.1),seed,ground)
@@ -492,12 +513,6 @@ export function ridgeHouse(solid,k,scene,geo){
  grass.castShadow=false
  for(const [x,z,h] of trees)
    cloudPine({face:(p,c)=>k.face(p,c,'iron'),group(){},rootGround:ground},X+x,ground(X+x,Z+z),Z+z,h,Math.floor(x*201))
- const ring=geo.bank(),rock=strata(ring,rnd)
- for(let i=0;i<14;i++){
-   const a=i*.31+1.92
-   const dx=15.1*cos(a),dz=14.5*sin(a)
-   rock(X+dx,Z+dz,rnd(3.2,5.52),rnd(3.2,5.48),-19,58-rnd(1.37,12.1),i%4===1,false,dx*.06,true)
- }
  // Wind telltales on the aerial and the trace on the old bench scope.
  function ribbon(count,color,range,point){
    const geometry=new T.BufferGeometry(),indices=[]
@@ -529,12 +544,10 @@ export function ridgeHouse(solid,k,scene,geo){
    return [m+1.8+u*(2.3-.45*i),7.93+u*(.19*sin(a)-.38*i-.2),
      -2.43+u*.24*cos(a*1.3),.148-.052*u]
  }))
- const base=ring.finish('relay outcrop')
  return (t,cam)=>{
    const d=hypot(cam.position.x-X,cam.position.z-Z)
    trace(t,d)
    for(const tie of ties)tie(t,d)
    grass.visible=d<105
-   base.visible=d<380
  }
 }

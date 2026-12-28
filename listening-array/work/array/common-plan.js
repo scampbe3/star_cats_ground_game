@@ -1,5 +1,11 @@
 // The lane enters from the east (+X). Keep a second open route along
 // the south of the plots, all the way out to the rim of the headland.
+// [x, z, working] in the town frame, shared by the poles and ground lighting.
+export const streetLights=[
+ [-414,15.4,false],[-433,5.6,true],[-442,15.1,true],[-462,14.6,false],
+ [-470,4.45,true],[-484,15.3,false],[-502,5.8,true],[-430,36.1,false],
+ [-475,-12,false],[-441,-13,true]
+]
 export const homes=[
  [-419,-5,'S','ruin',511],
  [-435,21,'N','occupied',361],

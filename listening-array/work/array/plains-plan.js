@@ -6,7 +6,7 @@ import {townX,townZ} from './plains-bend.js'
 import {smooth,ridge,escarpment,channelShore,channelHill,passShoulder} from './plains-cliff.js'
 import {survey,turnedCell,downstream} from './plains-bend.js'
 import {pasture,wash,badlands} from './badlands-plan.js'
-import {margin,basin} from './wastes-land.js'
+import {margin,basin,sinkhole,collapsedBed} from './wastes-land.js'
 export {smooth}
 const {sin,cos,min,max,exp,floor,abs}=Math
 export const crestMargin=7.3
@@ -128,6 +128,13 @@ export function makePlains(edgeHeight,landing){
    }
  }
  shoreRidge(field,width,farX,north)
+ // Carve the dry shaft after the shoreline survey. A below-sea-level
+ // sample during that pass would raise coastal cliffs around the wash.
+ const r=Math.ceil(sinkhole.radius)
+ for(let z=-r;z<=r;z++)for(let x=-r;x<=r;x++){
+   const i=(sinkhole.z+z-north)*width+sinkhole.x+x-farX
+   field[i]=collapsedBed(x,z,field[i])
+ }
  return function sample(x,z){
    if(z<north||z>south||x<farX||x>pastureEast)return -14
    const i=min(pastureEast-1,floor(x)),j=min(south-1,floor(z)),u=x-i,v=z-j

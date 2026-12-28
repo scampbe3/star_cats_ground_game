@@ -1,13 +1,12 @@
-import * as T from 'three'
-import {crown,highlandGround as ground,ledges} from './highland-plan.js'
+import {dryness} from './highland-foliage.js'
+import {crown,highlandGround as ground,ledges,vergeClearance} from './highland-plan.js'
 import {random,strata} from './highland-stone.js'
 import {grottoStone} from './grotto-rock.js'
-import {grottoTrees} from './grotto-trees.js'
 import {patch} from './botany.js'
-const {sin,cos,PI,min,max,abs,hypot,sqrt}=Math
+const {sin,cos,PI,min,max,abs,hypot}=Math
 const C=crown
 // In plan this is a broken horseshoe opening north, into the sun. Its
-// lips roll back towards the open roof and a spring in the shaded end.
+// lips roll back towards the open roof and the recessed entrance.
 const piers=Array.from({length:27},(_,j)=>{
  const a=(j-13)*.6*PI/13,r=1+.041*sin(11*a)+.018*sin(6*a)
  return [200+r*24.5*sin(a),-691+r*25.6*cos(a)]
@@ -20,10 +19,7 @@ const buttresses=[
 const boulders=[
  [200,-712,3.7,2,86.23],[191,-717,3.05,2,85.52],[216,-708,2.8,1.85,85.42],
  [224,-714,3.4,2.8,86.2],[178,-708,2.4,1.8,85.65],[177,-716,3.5,2.1,86.04],
- [182,-688,3.4,3.4,86.85],[213,-677,3.41,3.09,86.93],[214,-682,2.03,2.16,85.48],
- [187,-676,3.17,2.45,86.22],[192,-674,2.67,2.06,85.14],
- [197,-671,2.74,2.9,86.17],[207,-670,3.07,3.56,86.19],
- [203,-681,3.05,2.84,84.93],[203.3,-688.5,1.36,1.12,84.84],[204,-685.14,1.4,1.1,84.72]
+ [182,-688,3.4,3.4,86.85]
 ]
 // A few long, leaning spurs break up the back of the climbing wall.
 const knuckle=[
@@ -31,12 +27,6 @@ const knuckle=[
  [246,-690.8,6.7,4.86,90.8],[250,-691.78,4.15,5.88,84.47],
  [256.63,-690,5.27,6.33,87.39],[263.3,-691.2,6.71,4.53,82.56]
 ]
-const glade=[
- [181,-712,10.4],[218,-716,8.5],[206,-714,6.7],[187,-699,6.8],
- [184.3,-680.5,8.46],[217,-690,10.88],[214.1,-693.3,6.21],[191.1,-669.3,9.2],
- [203,-681,21.1],[216,-708,8.4]
-]
-const edgeH=(x,z)=>abs(x-203)<.2&&z===-681?84.93:x===216&&z===-708?85.42:ground(x,z)
 export function gardenPlan(solid){
  // Only use the central portion of the rounded footprint at a corner.
  for(const [x,z,w,d,h] of [...buttresses,...boulders,...knuckle]){
@@ -58,10 +48,6 @@ export function gardenPlan(solid){
    solid(x-w*r,x+w*r,min(C-3,h-5),h,z-d*r,z+d*r)
  }
  for(const [x,z] of piers)solid(x-1.97,x+1.97,C-4,C+19,z-2,z+2)
- for(const [x,z,h] of glade){
-   const y=edgeH(x,z),r=h*(x===203?.067:.043)
-   solid(x-r,x+r,y-.82,y+h*.59,z-r,z+r,{tree:true})
- }
  for(const {rows,height} of ledges){
    const flags={step:true,incline:height}
    for(let i=1;i<rows.length;i++){
@@ -88,90 +74,12 @@ export function tendril(leaves,x,y,z,w,drop,rnd,a=0,shade=1){
    }
  }
 }
-// The pool is shallow enough for Rose to reach the tree on foot.
-// One geometry holds the water disk, long refracted sun shafts through
-// the eye in the roof and a few bright ripples under the roots.
-function spring(scene,field){
- const pos=[],uv=[],ix=[],kind=[]
- function vert(x,y,z,u,v,t){pos.push(x,y,z);uv.push(u,v);kind.push(t)}
- const p=(a,r,h=0)=>[202+10.83*cos(a)*r,C+.033+h,-681+9.48*sin(a)*r,cos(a)*r,sin(a)*r,0]
- vert(...p(0,0))
- for(let i=0;i<=52;i++){
-   vert(...p(i*PI/26,1.04))
-   if(i)ix.push(0,i,i+1)
- }
- function card(t,q){
-   const n=pos.length/3
-   for(const [i,v] of q.entries())vert(...v,i%3?1:0,i>1?1:0,t)
-   ix.push(n,n+1,n+2,n,n+2,n+3)
- }
- for(let j=0;j<9;j++){
-   const x=194.17+j*1.86,z=-680.33+2.97*cos(j*3.92),r=1.19+.74*cos(j)**2
-   card(1,[[x-r*1.5-4,C,z-11],[x+r*1.1-4,C,z-11],[x+r*.74,C+24.3,z],[x-r*.74,C+24.3,z]])
- }
- // The spray of airborne pollen uses the spring shader and bends slowly
- // across the spot of light. Place both orientations in the same draw.
- const dust=random(831323)
- for(let i=0;i<286;i++){
-   const x=dust(190,213),z=dust(-698,-673),y=C+dust(.3,16),r=dust(.023,.091)
-   const u=r*cos(i),v=r*sin(i)
-   card(2,[[x-u,y-r,z-v],[x+u,y-r,z+v],[x+u,y+r,z+v],[x-u,y+r,z-v]])
- }
- const geom=new T.BufferGeometry()
- for(const [key,a,k] of [['position',pos,3],['uv',uv,2],['mode',kind,1]])geom.setAttribute(key,new T.Float32BufferAttribute(a,k))
- geom.setIndex(ix)
- const clock={value:0}
- const mat=new T.ShaderMaterial({
-   uniforms:{clock,field:{value:field}},transparent:true,depthWrite:false,side:T.DoubleSide,
-   vertexShader:`
-   varying vec2 a;
-   varying vec3 wp;
-   varying float k;
-   uniform float clock;
-   attribute float mode;
-   void main(){
-     a=uv;wp=position;k=mode;
-     if(k>1.5)wp+=vec3(.43*sin(clock*.56+position.z),.52*sin(clock*.68+position.x),.47*cos(clock*.48+position.y));
-     gl_Position=projectionMatrix*modelViewMatrix*vec4(wp,1.);
-   }`,
-   fragmentShader:`
-   varying vec2 a;
-   varying vec3 wp;
-   varying float k;
-   uniform float clock;
-   uniform sampler2D field;
-   void main(){
-     if(k<.5){
-       vec2 v=wp.xz*.18;
-       vec3 w=texture2D(field,v+vec2(clock*.024,0.)).rgb;
-       float f=texture2D(field,v*vec2(.35,.77)+w.xy*.08-clock*.013).r;
-       float d=length(a);
-       float spark=smoothstep(.604,.642,.47*w.g+.53*f);
-       float ring=sin(length(a-vec2(.03,.28))*86.-clock*2.+4.*w.r);
-       float eddy=sin(64.*length(a+vec2(.42,.07))-clock*1.8+2.7*f);
-       vec3 c=mix(vec3(.047,.325,.29),vec3(.11,.78,.68),f);
-       c*=vec3(.69,.8,.87)+vec3(.24,.27,.22)*smoothstep(.4,.72,f);
-       c+=vec3(.71,.95,.8)*(spark*.76+.25*smoothstep(.51,.64,w.r)*smoothstep(.59,.99,ring)
-        +.17*smoothstep(.42,.59,f)*smoothstep(.83,.999,eddy));
-       gl_FragColor=vec4(c,.64*(1.-smoothstep(.89,1.04,d)));
-     }else if(k<1.5){
-       float g=texture2D(field,a*.04+vec2(0.,clock*.007)).r;
-       float edge=1.-smoothstep(.0,.5,abs(a.x-.5));
-       gl_FragColor=vec4(1.,.96,.65,.31*g*edge*smoothstep(.0,.17,a.y)*(1.-smoothstep(.68,1.,a.y)));
-     }else{
-       float a0=(1.-smoothstep(.21,.48,length(a-.5)))*(.77+.23*cos(clock+wp.x*2.));
-       gl_FragColor=vec4(1.,.91,.51,a0);
-     }
-   }`
- })
- mat.forceSinglePass=true
- const mesh=new T.Mesh(geom,mat);mesh.name='Highland · sunlit spring';mesh.renderOrder=1;scene.add(mesh)
- return {mesh,clock}
-}
 // Fragrant pink bells like wild ginger and stars of mountain oxalis.
 // Their short flower scapes and petal fans share the opaque cave draw.
 export function blossoms(geo,x,y,z,rnd,scale=1){
- const tint=[0xf47983,0xfc6479,0xffde78,0xfcf6ca,0xf8fff0][Math.floor(rnd(0,5))]
+ const d=dryness(x,z),petal=[0xf47983,0xfc6479,0xffde78,0xfcf6ca,0xf8fff0][Math.floor(rnd(0,5))]
+ const tint=d>.72?0xb59a71:d>.38?0xead292:petal
+ scale*=1-.54*d*d
  for(let i=0;i<7;i++){
    const a=i*2.4,r=.32*scale
    const X=x+r*cos(a),Z=z+r*sin(a),Y=y+scale*rnd(.48,1.04),u=.079*scale
@@ -187,7 +95,7 @@ export function blossoms(geo,x,y,z,rnd,scale=1){
      const t=2*PI*j/5
      geo.quad(flower(t,0,0),flower(t-.58,1.11,.41),flower(t,1.41,.37),flower(t+.65,1.08,.41),tint,.87,1.22)
    }
-   geo.tri(flower(0,.5,.33),flower(2,.5,.33),flower(4,.5,.33),0xffab3a,1.4)
+   geo.tri(flower(0,.5,.33),flower(2,.5,.33),flower(4,.5,.33),d>.59?0x815a38:0xffab3a,1.4)
  }
 }
 // Fissures cut into one continuous mass of limestone. Bedding tilts up
@@ -285,19 +193,29 @@ function scarp(geo,leaves){
    }
  }
 }
-export function garden(scene,geology,ferns){
+export function garden(scene,geology,fern){
  // Keep the surrounding scree and meadow independent of the grotto.
  const rnd=random(4070578131),geo=geology.bank(),rock=strata(geo,rnd),leaves=patch()
- const cave=grottoStone(geology,leaves,piers,buttresses,boulders,tendril,ferns)
+ // Reject whole leaf cards inside the hull. Keep the random sequence
+ // of the surrounding cliffs intact, including the vines above the roof.
+ const exposed=([x,y,z],r=0)=>z<=-678-r||abs(x-200)>=15.45+r||y>=91
+ const rim={
+   card(a,b,c,d,...rest){if([a,b,c,d].every(v=>exposed(v)))leaves.card(a,b,c,d,...rest)},
+   tuft(x,y,z,w,...rest){if(exposed([x,y,z],w*.5))leaves.tuft(x,y,z,w,...rest)}
+ }
+ const ferns=(x,...rest)=>{if(x>231)fern(x,...rest)}
+ const cave=grottoStone(geology,rim,piers,buttresses,boulders,tendril,ferns)
  scarp(geo,leaves)
  for(const z of [-709,-693])rock(225.3,z,5.22,5.5,73.87,84.42,1)
- for(let j=0;j<10;j++)rock(171+j*6,-722+sin(j*1.7)*2.83,6.4,5.1,-18,rnd(69,81.63),1)
+ // Retire the grass-topped columns below the shelf without reseeding
+ // the boulders, broken branches and hangers on the walkable side.
+ const omit=strata({tri(){},quad(){}},rnd)
+ for(let j=0;j<10;j++)omit(171+j*6,(j===5||j===6?-715.5:-722)+sin(j*1.7)*2.83,6.4,5.1,-18,rnd(69,81.63),1)
  for(let j=0;j<16;j++){
    const x=rnd(174,228),z=rnd(-715,-696)
    const y=ground(x,z)
    if(y>84&&abs(x-202)>4)rock(x,z,1.02,.84,y-.73,y+rnd(.21,.63),j%3===1)
  }
- const animateTrees=grottoTrees(scene,glade,edgeH,leaves,tendril)
  for(const [x,z,w,d,h] of knuckle){
    rock(x,z,w,d,74,h,1,false,1.29*sin(x*.86))
    rock(x-1.3,z+2.64,w*1.27,d*1.13,74,h+5.4+4.1*sin(x),0,false,-1.1)
@@ -309,55 +227,18 @@ export function garden(scene,geology,ferns){
    for(let i=0;i<324;i++){
      const X=x+rnd(-3,2.67),Z=z+rnd(-10.84,8.5),y=ground(X,Z)
      const central=abs(Z+701)<5.85
-     if(y<75.8||y>79.1||central&&rnd()<.7||Z> -696)continue
+     if(vergeClearance(X,Z)<1.58||y<75.8||y>79.1||central&&rnd()<.7||Z> -696)continue
      const size=central?.58:1.23
      leaves.tuft(X,y,Z,rnd(.84,1.48)*size,rnd(.63,1.04)*size,rnd(0,PI),i%3?6:8,1.13,ground)
      if(i%19===0&&!central)ferns(X,y,Z,rnd(.8,1.96),false)
-     if(i%43===0)blossoms(geo,X,y,Z,rnd,size)
+     if(i%43===0&&X>=231)blossoms(geo,X,y,Z,rnd,size)
    }
- }
- // Lush low rosettes cling to the lit lip of the grotto and frame the
- // reflected tree, but the footpath into the shaded pool remains open.
- for(let i=0;i<140;i++){
-   const a=PI*2*i/140,d=rnd(1.03,1.61)
-   const x=202+10.81*d*cos(a),z=-681+9.45*d*sin(a),y=ground(x,z)
-   if(z< -684&&x>196&&x<205||y<84.3)continue
-   if(i%3)blossoms(geo,x,y,z,rnd,rnd(.61,1.22))
-   if(i%11===0&&z> -685)ferns(x,y,z,rnd(.69,1.44),true)
- }
- for(const [x,z] of [[199.4,-699],[204.6,-700.8],[195,-695],[184,-698],[213.4,-704],[181,-711],
-    [192,-707],[222,-699.8],[215,-689.4],[186,-686],[207,-692],[224,-709],[198.4,-711]]){
-   for(let j=0;j<5;j++){
-     const X=x+rnd(-2,2),Z=z+rnd(-1.3,1.3)
-     blossoms(geo,X,ground(X,Z),Z,rnd,rnd(.73,1.17))
-   }
- }
- // The sheltered floor is open down the middle and full of broad-leaf
- // clumps in the cool pockets along each side and near the spring.
- for(let i=0;i<6300;i++){
-   const x=rnd(171,228.59),z=rnd(-722,-665),y=ground(x,z)
-   if(y<84.31||z> -697&&hypot((x-200)/23.3,(z+691)/24.1)>1.16)continue
-   const rad=hypot((x-202)/10.81,(z+681)/9.45)
-   const main=abs(x-202+1.38*sin(z*.44))<3.4&&z< -687
-   if(main||abs(z+704-sin(.22*x)*2)<2.48||rad<1.04||rad>1.18&&rad<1.58&&rnd()<.86)continue
-   const outer=z< -699
-   const bed=.49+.32*sin(.47*x-.18*z)+.27*cos(.55*z+.21*x)+.21*sin(x+.41*z)
-   if(bed<rnd(-.27,.51))continue
-   const m=rnd(.54,.96)*(.73+.4*min(1,bed))
-   leaves.tuft(x,y,z,m*1.44,m*rnd(.44,.96),rnd(0,PI),rnd()<.53?8:6,outer?1.18:.73,ground)
-   if(i%139===0&&bed>.53)ferns(x,y,z,rnd(.82,1.54),!outer)
-   if(i%81===0&&outer)leaves.poppies(x,y,z,rnd(.67,.9),rnd,ground)
- }
- for(const [x,z] of [[190,-684],[212,-677],[195,-674],[180,-698],[220,-695],[185,-678],[211,-712]]){
-   ferns(x,ground(x,z),z,rnd(1.63,2.07),z> -698)
  }
  const p=leaves.finish(scene,'Highland · grotto and hanging gardens')
  p.castShadow=false
  const shell=geo.finish('green vault')
- const {mesh,clock}=spring(scene,geology.field)
  return (t,x,z)=>{
    const d=hypot(x-202,z+691)
-   animateTrees(t,d)
-   p.visible=d<128;mesh.visible=d<109;cave.visible=shell.visible=z< -610&&d<230;clock.value=t
+   p.visible=d<128;cave.visible=shell.visible=z< -610&&d<230
  }
 }

@@ -117,7 +117,7 @@ export function stairCamp(solid,k){
    const rod=(v,w,r,c,m='iron')=>beam([x,y-v,z],[x,y-w,z],r,c,m,7,true)
    rod(0,.22,.026,soot);rod(.21,.33,.08,iron)
    if(id===4)continue
-   rod(.32,.43,.19,iron);rod(.43,.65,.112,id===2?warm:0x7e7264,id===2?'lit':'iron');rod(.65,.69,.133,soot)
+   rod(.32,.43,.19,iron);rod(.43,.65,.112,id===2?warm:0x7e7264,id===2?'lamp':'iron');rod(.65,.69,.133,soot)
  }
  // Slumped black sacks, drawn tight with a plastic tie.
  for(const [x,z,r,n] of heaps){

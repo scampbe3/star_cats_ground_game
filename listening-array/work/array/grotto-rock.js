@@ -35,10 +35,9 @@ function limestone(map){
      float slip=ore.r*.50+stone.r*.29+stone.g*.21;
      float moss=smoothstep(.559,.63,slip+.062*w.y+.035*veins.r);
      float fleck=smoothstep(.56,.63,stone.g+.32*ore.g-.16);
-     color=mix(color,vec3(.41+.12*fleck,.68+.13*fleck,.16)*light*min(.32,base.g),moss*.94);
+     color=mix(color,vec3(.53+.12*fleck,.44+.12*fleck,.15)*light*min(.32,base.g),moss*.94);
      color+=base.g*vec3(.29,.29,.19)*fleck*smoothstep(.59,.67,slip);
-     float reflection=(1.-smoothstep(.25,6.,p.y))*(1.-smoothstep(9.,19.,length(p.xz)));
-     diffuseColor.rgb=color*mix(vec3(1.),vec3(.57,.93,.98),reflection)+vec3(.01,.05,.042)*reflection;
+     diffuseColor.rgb=color;
    `)
  }
  return mat
@@ -199,9 +198,7 @@ function ribs(geo,leaves,inner,vine,fern){
  for(const k of [5,14,22,35,46,55,60,72])shelf(k,6,r(1.4,3.1),3.04,1.52,true)
 }
 
-// Broken plates, quartz seams and mossy flanks. Keep the top of the
-// central bed at the fig's original rooting height. The little stones
-// leading through the water likewise retain their stepping heights.
+// Broken plates and mossy flanks around the surviving balcony.
 function plates(geo,leaves,rocks,rnd){
  const {tri,quad}=geo
  function bed(x,z,w,d,h,b,small){
@@ -223,7 +220,7 @@ function plates(geo,leaves,rocks,rnd){
      })
      if(!prev&&h<C+1)for(let i=0;i<count;i++){
        const g=(i+1)%count,foot=([x,y,z])=>[x,C-1.63,z]
-       quad(foot(layer[i]),foot(layer[g]),layer[g],layer[i],0x466b68,.41,.84)
+       quad(foot(layer[i]),foot(layer[g]),layer[g],layer[i],0x685746,.41,.84)
      }
      if(prev)for(let i=0;i<count;i++){
        const g=(i+1)%count,L=prev[i],R=prev[g],A=layer[i],B=layer[g]
@@ -233,7 +230,7 @@ function plates(geo,leaves,rocks,rnd){
        quad(L,R,B,A,c,light*(.47+.32*t),light*1.24)
        if(t===1){
          tri(A,B,[x,h,z],small?0xa3a080:green?0x8caa41:0x929950,light,light,1.17)
-         if(green&&i%3===1&&w>1.7&&x!==203){
+         if(green&&i%3===1&&w>1.7){
            leaves.tuft(A[0],A[1]-.084,A[2],rnd(.44,.84),rnd(.26,.56),start+i,8,.87)
          }
        }
@@ -250,16 +247,56 @@ function plates(geo,leaves,rocks,rnd){
      bed(x+r*w*cos(a),z+r*d*sin(a),w*s,d*s*.87,C+min(.36,(h-C)*s*.96),b,true)
    }
  }
- // Dark stones at the waterline repeat the rhythm of the ledges.
+ // Keep the scattered stones on the exposed sides of the dry basin.
  for(let i=0;i<67;i++){
    const a=rnd(0,2*PI),r=rnd(.94,1.036),u=rnd(.13,.48)
-   if(sin(a)<-.71||sin(a*6)<-.33)continue
+   if(sin(a)>.05||sin(a)<-.71||sin(a*6)<-.33)continue
    bed(202+10.81*r*cos(a),-681+9.5*r*sin(a),u,u*.78,C+u*.49,C-.13,true)
  }
 }
 
+// Cut just the enclosed Crosscut entry passage out of the rock. Several
+// buttress triangles extend from the passage to the exposed summit. Split
+// them on each face, keeping the exterior fragments and their original light.
+function clearVestibule(bank){
+ const bounds=new T.Box3(new T.Vector3(197.7,83.98,-670.4),new T.Vector3(201.3,88.12,-664.68))
+ const test=new T.Triangle()
+ const planes=[]
+ for(let k=0;k<3;k++)planes.push([k,1,bounds.min.getComponent(k)],[k,-1,bounds.max.getComponent(k)])
+ function tri(a,b,c,tint,f=1,g=f,h=f,exposed=false){
+   test.a.fromArray(a);test.b.fromArray(b);test.c.fromArray(c)
+   if(!bounds.intersectsTriangle(test))return bank.tri(a,b,c,tint,f,g,h,exposed)
+   let poly=[[...a,f],[...b,g],[...c,h]]
+   for(const [axis,sign,end] of planes){
+     if(poly.length<3)break
+     const outside=[],inside=[]
+     let prev=poly.at(-1),d=(prev[axis]-end)*sign
+     for(const point of poly){
+       const e=(point[axis]-end)*sign
+       if(d*e<0){
+         const cut=prev.map((x,i)=>mix(x,point[i],d/(d-e)))
+         outside.push(cut);inside.push(cut)
+       }
+       if(e<=0)outside.push(point)
+       if(e>=0)inside.push(point)
+       prev=point;d=e
+     }
+     for(let i=2;i<outside.length;i++){
+       const p=outside[0],q=outside[i-1],r=outside[i]
+       bank.tri(p.slice(0,3),q.slice(0,3),r.slice(0,3),tint,p[3],q[3],r[3],exposed)
+     }
+     poly=inside
+   }
+ }
+ function quad(a,b,c,d,tint,u=1,v=u,exposed=false){
+   tri(a,b,c,tint,u,u,v,exposed)
+   tri(c,d,a,tint,v,v,u,exposed)
+ }
+ return {tri,quad,finish:bank.finish}
+}
+
 export function grottoStone(geology,leaves,piers,buttresses,boulders,vine,fern){
- const stone=geology.bank()
+ const stone=clearVestibule(geology.bank())
  // Preserve the outline at the last jump, where collision is fitted
  // to the two bevels of the actual pillar.
  const pillar=strata(stone,random(1431374507))

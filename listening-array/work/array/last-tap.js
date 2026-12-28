@@ -19,7 +19,7 @@ function housing(solid,k,ivy){
    block(wall-.12,wall,4.22,10.26,z,z+3.77,dark,'wall')
    if(!k)continue
    for(let j=0;j<13;j++)k.slab(wall-.19,wall-.1,4.49+j*.36,4.61+j*.36,z+.1,z+3.68,j===3?red:base,'iron')
-   k.slab(wall-.18,wall-.07,9.57,9.68,z+.95,z+2.84,0xffb64f,'lit')
+   k.slab(wall-.18,wall-.07,9.57,9.68,z+.95,z+2.84,0xffb64f,'lamp')
  }
  for(const z of [-205.7,-198.5,-191.3]){
    // Seat each pier in the seawall below the uninterrupted handrail.
@@ -30,7 +30,7 @@ function housing(solid,k,ivy){
    k?.slab(quay-1,quay+.02,5.14,5.64,z-.56,z+.56,blue)
    k?.beam([quay-.49,7.7,z],[-39.81,soffit,z],.42,base,'shell')
    k?.slab(quay,wall,10.75,soffit,z-.42,z+.42,dark)
-   k?.slab(-40,-36,10.715,10.75,z-.145,z+.145,0xffc874,'lit')
+   k?.slab(-40,-36,10.715,10.75,z-.145,z+.145,0xffc874,'lamp')
  }
  for(const z of [-201.85,-195.5])solid?.(-22,-11.58,4,4.36,z,z+.35,{step:true})
  block(-24,-22,3.9,9.15,-207,-189,bone)

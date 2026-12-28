@@ -96,18 +96,18 @@ function shell(k,draw){
    const x=s===1?-1.26:-4.06
    box(x-.23,x+.23,0,3.66,12.09,13.07,dark,'wall')
    box(x-.17,x+.17,.19,1.32,13.07,13.14,red)
-   box(x-.052,x+.052,1.81,2.81,13.07,13.103,lamp,'lit')
+   box(x-.052,x+.052,1.81,2.81,13.07,13.103,lamp,'lamp')
    beam([x,2.94,13],[x-.6*s,3.58,13],.166,dark)
  }
  box(-4.3,-1.02,3.35,3.75,12,13.09,iron)
- box(-3.5,-1.82,3.44,3.54,13.095,13.135,lamp,'lit')
+ box(-3.5,-1.82,3.44,3.54,13.095,13.135,lamp,'lamp')
  box(-4.44,-.88,3.81,4,12.82,13.75,red,'wall')
  for(const x of [-4.15,-1.13])beam([x,3.97,13.61],[x,4.51,12.81],.063,iron)
  box(-.81,5.28,1.31,4.71,12.73,12.87,iron,'wall')
  // A single lit corner behind the external louvres, legible from the road.
  for(let i=0;i<3;i++){
    const x=-.59+1.977*i
-   box(x,x+1.77,1.53,4.45,12.84,12.91,i===0?0xffaf53:0x1b293b,i===0?'lit':'iron')
+   box(x,x+1.77,1.53,4.45,12.84,12.91,i===0?0xffaf53:0x1b293b,i===0?'window':'iron')
    for(let j=0;j<(i===0?3:8);j++){
      const h=1.64+.333*j
      box(x-.024,x+1.79,h,h+.164,12.9,13.16,grey,'wall')

@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {bankGrove} from './headwaters.js'
 import {patch} from './botany.js'
 import {handrail} from './incline.js'
@@ -103,7 +104,7 @@ export function summit(solid,k,ivy,scene){
    }
    k?.beam([u,y,z],[u,Y,Z],.086,red,'iron',7,true)
  }
- conduits(solid,k,block)
+ foreground(()=>conduits(solid,k,block))
  // A broken line of concrete stanchions with paired metal handrails.
  function balustrade(a,b,z){
    const count=Math.ceil((b-a)/2.68)

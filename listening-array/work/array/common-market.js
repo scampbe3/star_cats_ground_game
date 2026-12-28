@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {incline} from './incline.js'
 
 const ivory=0xeadac0,sand=0xc1ad91,red=0xb5432b,soot=0x313c3d,teal=0x3a7170,
@@ -26,7 +27,7 @@ export function commonMarket(solid,k,ivy){
    block(east+(i-1)*run,east+i*run,7.23,t,-4.82,1.17,sand,'floor',{step:true})
  }
  for(const x of piers){
-   block(x-.32,x+.32,deck,11.1,-4.41,-3.59,ivory,'wall')
+   foreground(()=>block(x-.32,x+.32,deck,11.1,-4.41,-3.59,ivory,'wall'))
    solid?.(x-.34,x+.34,11.1,12.63,-4.56,-3.44)
  }
  // The raised shutter spans three glazing modules between the shelves.
@@ -36,13 +37,15 @@ export function commonMarket(solid,k,ivy){
  }
  tradingHall(solid,k,ivy,block)
  solid?.(-466.42,-445.58,11.16,lip(-10),-10.27,-10.04)
- for(const [x,z,w,side] of tables){
-   const a=side?.457:w/2,b=side?w/2:.457
-   k?.slab(x-a,x+a,deck+.816,deck+.924,z-b,z+b,0xa27c51,'wall')
-   solid?.(x-a,x+a,deck,deck+1.39,z-b,z+b)
- }
- for(const [x,z,n] of crates)solid?.(x-.36,x+.36,deck,deck+.48*n+.18,z-.36,z+.36)
- for(const [l,r] of shelves)solid?.(l,r,deck,10.17,-10,-9.28)
+ foreground(()=>{
+   for(const [x,z,w,side] of tables){
+     const a=side?.457:w/2,b=side?w/2:.457
+     k?.slab(x-a,x+a,deck+.816,deck+.924,z-b,z+b,0xa27c51,'wall')
+     solid?.(x-a,x+a,deck,deck+1.39,z-b,z+b)
+   }
+   for(const [x,z,n] of crates)solid?.(x-.36,x+.36,deck,deck+.48*n+.18,z-.36,z+.36)
+   for(const [l,r] of shelves)solid?.(l,r,deck,10.17,-10,-9.28)
+ })
  roof(solid,k,ivy)
  if(!k)return
  const {face,slab,beam}=k
@@ -54,20 +57,24 @@ export function commonMarket(solid,k,ivy){
      face(side?q.reverse():q,a===x?red:ash,'wall')
    }
  }
- for(const x of piers){
-   slab(x-.344,x+.344,10.63,10.88,-4.428,-3.572,red,'wall')
-   slab(x-.36,x+.36,deck,deck+.19,-4.48,-3.52,ash)
-   for(const d of [-1,1]){
-     const a=x+d*.266
-     beam([a,deck+.29,-3.589],[a,deck+.71,-3.589],.033,ash)
+ foreground(()=>{
+   for(const x of piers){
+     slab(x-.344,x+.344,10.63,10.88,-4.428,-3.572,red,'wall')
+     slab(x-.36,x+.36,deck,deck+.19,-4.48,-3.52,ash)
+     for(const d of [-1,1]){
+       const a=x+d*.266
+       beam([a,deck+.29,-3.589],[a,deck+.71,-3.589],.033,ash)
+     }
    }
- }
+ })
  stockroom(k)
- stallFittings(k)
- for(let i=0;i<tables.length;i++)stall(k,i,...tables[i])
- for(const [x,z,n] of crates)for(let i=0;i<n;i++){
-   basket(k,x,deck+i*.48,z,.72,.72,.48,i===n-1?(n===2?1:2):null)
- }
+ foreground(()=>{
+   stallFittings(k)
+   for(let i=0;i<tables.length;i++)stall(k,i,...tables[i])
+   for(const [x,z,n] of crates)for(let i=0;i<n;i++){
+     basket(k,x,deck+i*.48,z,.72,.72,.48,i===n-1?(n===2?1:2):null)
+   }
+ })
  cloth(k)
  scraps(k)
  for(const [x,z,y,s] of [[-466.32,2.5,7.44,.55],[-465.92,2.41,7.44,.26],[-445.73,2.54,7.44,.52],
@@ -95,8 +102,10 @@ function tradingHall(solid,k,ivy,block){
  }
  const bays=[[-465.88,-461.68],[-455.2,-451.1],[-450.8,-446.38]]
  for(const [l,r] of bays)solid?.(l,r,deck,10.76,-16.18,-15.49)
- for(const [l,r] of [[-465,-461.9],[-454.92,-450.18]])block(l,r,deck,9.09,-13.86,-12.76,teal,'wall')
- for(const x of [-449.4,-448.21,-447.02])solid?.(x-.45,x+.45,deck,9.68,-11.74,-10.82)
+ foreground(()=>{
+   for(const [l,r] of [[-465,-461.9],[-454.92,-450.18]])block(l,r,deck,9.09,-13.86,-12.76,teal,'wall')
+   for(const x of [-449.4,-448.21,-447.02])solid?.(x-.45,x+.45,deck,9.68,-11.74,-10.82)
+ })
  if(!k)return
  const {slab,beam,face}=k
  // Double guides, folded slat shutters, copper kick plates.
@@ -141,20 +150,22 @@ function tradingHall(solid,k,ivy,block){
      }
    }
  }
- for(const [l,r] of [[-465,-461.9],[-454.92,-450.18]]){
-   slab(l-.05,r+.05,9.09,9.19,-13.91,-12.71,ivory,'wall')
-   slab(l+.044,r-.044,8.12,8.26,-13.9,-12.72,soot,'iron')
-   for(let x=l+.13;x<r-.63;x+=.76){
-     slab(x,x+.69,8.32,8.98,-12.77,-12.73,0x48817d,'wall')
-     slab(x+.17,x+.53,8.83,8.88,-12.73,-12.669,brass,'iron')
+ foreground(()=>{
+   for(const [l,r] of [[-465,-461.9],[-454.92,-450.18]]){
+     slab(l-.05,r+.05,9.09,9.19,-13.91,-12.71,ivory,'wall')
+     slab(l+.044,r-.044,8.12,8.26,-13.9,-12.72,soot,'iron')
+     for(let x=l+.13;x<r-.63;x+=.76){
+       slab(x,x+.69,8.32,8.98,-12.77,-12.73,0x48817d,'wall')
+       slab(x+.17,x+.53,8.83,8.88,-12.73,-12.669,brass,'iron')
+     }
+     basket(k,l+.6,9.19,-13.3,.96,.71,.29,l===-465?2:1)
+     for(let i=0;i<7;i++)jar(k,r-.28-.33*(i%4),9.19,-13.54+.42*(i>>2),1+.16*cos(i*4),i)
    }
-   basket(k,l+.6,9.19,-13.3,.96,.71,.29,l===-465?2:1)
-   for(let i=0;i<7;i++)jar(k,r-.28-.33*(i%4),9.19,-13.54+.42*(i>>2),1+.16*cos(i*4),i)
- }
- // Filter drums at the packing bench. Conduit feeds the pendant lights.
- for(const x of [-449.4,-448.21,-447.02]){
-   solidDrum(k,x,-11.28)
- }
+   // Filter drums at the packing bench. Conduit feeds the pendant lights.
+   for(const x of [-449.4,-448.21,-447.02]){
+     solidDrum(k,x,-11.28)
+   }
+ })
  for(const z of [-14.79,-11.85]){
    beam([-466.3,11.8,z],[-445.7,11.8,z],.069,brass)
    for(const x of [-463.7,-458.6,-453.74,-448.4])pendant(k,x,z,10.98,11.83)
@@ -179,7 +190,7 @@ function jar({beam},x,y,z,s,i){
 function pendant({beam},x,z,y,top){
  for(const [a,b,r,c] of [[.32,top-y,.022,soot],[.28,.38,.113,brass],[.22,.29,.284,teal],[.17,.22,.356,brass],
    [-.09,.17,.19,0xffda81],[-.102,-.06,.196,brass]]){
-   beam([x,y+a,z],[x,y+b,z],r,c,c===0xffda81?'lit':'iron',12,true)
+   beam([x,y+a,z],[x,y+b,z],r,c,c===0xffda81?'lamp':'iron',12,true)
  }
  for(let i=0;i<6;i++){
    const a=x+.191*cos(PI*i/3),b=z+.191*sin(PI*i/3)
@@ -294,18 +305,20 @@ function stockroom(k){
    }
  }
  slab(-445.665,-445.5,deck,12.8,-10.42,-9.87,soot,'iron')
- for(const [l,r] of shelves){
-   for(const y of [8.17,9.09,10.17]){
-     slab(l,r,y-.072,y,-10,-9.28,0x735442,'wall')
-     if(y>10)continue
-     for(let x=l+.06;x<r-.7;x+=.81){
-       const h=y+.47+.16*sin(x*21)
-       slab(x,x+.73,y,h,-9.86,-9.35,cos(x*6)>.35?teal:0xb18a56,'wall')
-       slab(x+.25,x+.48,h-.133,h-.058,-9.36,-9.332,soot,'iron')
+ foreground(()=>{
+   for(const [l,r] of shelves){
+     for(const y of [8.17,9.09,10.17]){
+       slab(l,r,y-.072,y,-10,-9.28,0x735442,'wall')
+       if(y>10)continue
+       for(let x=l+.06;x<r-.7;x+=.81){
+         const h=y+.47+.16*sin(x*21)
+         slab(x,x+.73,y,h,-9.86,-9.35,cos(x*6)>.35?teal:0xb18a56,'wall')
+         slab(x+.25,x+.48,h-.133,h-.058,-9.36,-9.332,soot,'iron')
+       }
      }
+     for(const x of [l+.04,r-.04,(l+r)/2])beam([x,deck,-9.36],[x,10.23,-9.36],.068,soot)
    }
-   for(const x of [l+.04,r-.04,(l+r)/2])beam([x,deck,-9.36],[x,10.23,-9.36],.068,soot)
- }
+ })
 }
 
 function stall(k,index,x,z,w,side=false){
@@ -519,7 +532,7 @@ function roof(solid,k,ivy){
      const a=[x,lip(z)-.705,z],b=[x,lip(z+2.13)-.705,z+2.13]
      beam(a,b,.165,soot,'iron',4,true)
      if(x!==-457.72||z> -6){
-       beam([x,a[1]-.124,z+.08],[x,b[1]-.124,z+2.05],.088,0xffc56a,'lit',6,true)
+       beam([x,a[1]-.124,z+.08],[x,b[1]-.124,z+2.05],.088,0xffc56a,'lamp',6,true)
      }
    }
  }

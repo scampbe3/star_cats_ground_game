@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
 import {patch} from './botany.js'
 
@@ -22,8 +23,10 @@ export function commonPump(solid,k,ivy,scene){
      if(u)box(0,u,.5,z,.104)
      for(const s of [-1,1])box(s*(r+u)/2,(r-u)/2,lip,z,.104)
    }
-   box(1.85,.13,1.59,-1.39,.13,lip)
-   box(1.51,.25,1.59,-1.13,.21,1.29)
+   foreground(()=>{
+     box(1.85,.13,1.59,-1.39,.13,lip)
+     box(1.51,.25,1.59,-1.13,.21,1.29)
+   })
    for(const [x,z,h,w] of crates)box(x,.21,h,z,w/2)
    return
  }
@@ -61,45 +64,47 @@ export function commonPump(solid,k,ivy,scene){
  }
  // Brass gooseneck with a single continuous cross section through
  // both bends. Patina at the foot, union nuts and a red valve handle.
- let prev
- function ring(u,h,a){
-   const q=[]
+ foreground(()=>{
+   let prev
+   function ring(u,h,a){
+     const q=[]
+     for(let j=0;j<12;j++){
+       const b=j*PI/6,r=.088*cos(b)
+       q.push(tap(u+r*cos(a),h-r*sin(a),.088*sin(b)))
+     }
+     if(prev)for(let j=0;j<12;j++){
+       const n=(j+1)%12
+       k.face([prev[j],prev[n],q[n],q[j]],j===1||j===10?gold:brass,'iron')
+     }
+     prev=q
+   }
+   ring(0,lip,0)
+   for(let j=0;j<=5;j++){
+     const a=j*PI/10
+     ring(.16*(1-cos(a)),1.36+.16*sin(a),a)
+   }
+   for(let j=5;j<=9;j++){
+     const a=j*PI/10
+     ring(.58-.16*cos(a),1.36+.16*sin(a),a)
+   }
+   rod(tap(0,.82),tap(0,.9),.208,bronze,12)
+   rod(tap(0,.89),tap(0,1.18),.121,teal)
+   for(const [h,r,c] of [[.91,.16,gold],[1.16,.152,brass],[1.31,.105,bronze]])
+     rod(tap(0,h),tap(0,h+.046),r,c)
+   for(const u of [.18,.49]){
+     rod(tap(u,1.52),tap(u+.057,1.52),.111,bronze)
+     rod(tap(u+.011,1.52),tap(u+.047,1.52),.113,gold)
+   }
+   rod(tap(.71,1.45),tap(.75,1.33),.102,brass)
+   rod(tap(.75,1.33),tap(.753,1.32),.076,iron)
+   rod(tap(0,1.09),tap(0,1.09,.215),.038,bronze)
    for(let j=0;j<12;j++){
-     const b=j*PI/6,r=.088*cos(b)
-     q.push(tap(u+r*cos(a),h-r*sin(a),.088*sin(b)))
+     const spoke=a=>tap(.128*cos(a),1.09+.128*sin(a),.21)
+     const p=spoke(j*PI/6)
+     rod(p,spoke((j+1)*PI/6),.021,paint,6)
+     if(j%4===0)rod(tap(0,1.09,.21),p,.015,paint,5)
    }
-   if(prev)for(let j=0;j<12;j++){
-     const n=(j+1)%12
-     k.face([prev[j],prev[n],q[n],q[j]],j===1||j===10?gold:brass,'iron')
-   }
-   prev=q
- }
- ring(0,lip,0)
- for(let j=0;j<=5;j++){
-   const a=j*PI/10
-   ring(.16*(1-cos(a)),1.36+.16*sin(a),a)
- }
- for(let j=5;j<=9;j++){
-   const a=j*PI/10
-   ring(.58-.16*cos(a),1.36+.16*sin(a),a)
- }
- rod(tap(0,.82),tap(0,.9),.208,bronze,12)
- rod(tap(0,.89),tap(0,1.18),.121,teal)
- for(const [h,r,c] of [[.91,.16,gold],[1.16,.152,brass],[1.31,.105,bronze]])
-   rod(tap(0,h),tap(0,h+.046),r,c)
- for(const u of [.18,.49]){
-   rod(tap(u,1.52),tap(u+.057,1.52),.111,bronze)
-   rod(tap(u+.011,1.52),tap(u+.047,1.52),.113,gold)
- }
- rod(tap(.71,1.45),tap(.75,1.33),.102,brass)
- rod(tap(.75,1.33),tap(.753,1.32),.076,iron)
- rod(tap(0,1.09),tap(0,1.09,.215),.038,bronze)
- for(let j=0;j<12;j++){
-   const spoke=a=>tap(.128*cos(a),1.09+.128*sin(a),.21)
-   const p=spoke(j*PI/6)
-   rod(p,spoke((j+1)*PI/6),.021,paint,6)
-   if(j%4===0)rod(tap(0,1.09,.21),p,.015,paint,5)
- }
+ })
  // Reused enamel battery trays with folded returns and inset handles.
  for(const [x,z,h,w] of crates){
    plate(x,0,z,.42,h,w,teal)

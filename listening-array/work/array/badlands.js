@@ -1,10 +1,11 @@
+import {foreground} from './foreground.js'
 import {onPlains} from './plains-bend.js'
 import {arid,wash,extension} from './badlands-plan.js'
 import {ground} from './heights.js'
 import {driftAt} from './badlands-dust.js'
 import {random} from './highland-stone.js'
 import {inland} from './plains-plan.js'
-import {apronStart,clearance,craterS,craterT,craterFloor,crossings,plainStart,westFork,homesteadS,homesteadT} from './wastes-land.js'
+import {apronStart,clearance,craterS,craterT,craterFloor,crossings,plainStart,westFork,homesteadS,homesteadT,sinkhole} from './wastes-land.js'
 
 const {sin,cos,abs,min,max,PI,hypot}=Math
 const gorge=crossings[1]
@@ -313,7 +314,7 @@ export function dryGarden(solid,k){
    if(tree){
      const d=.056*h
      if(solid)solid(x-d,x+d,y-.3,y+h*.58,z-d,z+d,{tree:true})
-     if(k)snag(k,wood,x,y,z,h)
+     if(k)foreground(()=>snag(k,wood,x,y,z,h))
    }else{
      boulder(solid,k,random(stone(1,1e9)),x,y,z,w,h)
    }
@@ -381,6 +382,18 @@ export function dryGarden(solid,k){
  // Just inside the left fork, on the outside of the first bend.
  place(1152,wash(1152)+11.5,2.62,5,true,random(1741))
  if(!k)return
+ // Scree along the broken lip gives a low rider warning of the drop.
+ // Leave the centre of the wash and the sheer sides free of loose rock.
+ const grit=random(1337)
+ for(const [u,v,w] of [[8,-3,.47],[7,2,.28],[4,6,.56],[-3,6.7,.42],
+    [-8,2,.61],[-6,-5,.53],[1,-6.7,.36],[10,3,.21]]){
+   for(let i=0;i<10;i++){
+     const x=sinkhole.x+u+(i?grit(-1.5,1.5):0),z=sinkhole.z+v+(i?grit(-1.3,1.3):0)
+     const y=ground(x,z),r=i?w*grit(.12,.53):w
+     if(y>5.4&&min(ground(x+r,z),ground(x-r,z),ground(x,z+r),ground(x,z-r))>y-r)
+       shard(k,grit,x,y,z,r)
+   }
+ }
  washGrass(k,clumps)
  plainGrass(k,clumps)
  // Small drifts of brush fill the sheltered banks. As with grass

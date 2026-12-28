@@ -1,6 +1,7 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
 import {random} from './highland-stone.js'
-import {homes} from './common-plan.js'
+import {homes,streetLights as lights} from './common-plan.js'
 import {commonHome} from './common-home.js'
 import {commonPump} from './common-pump.js'
 import {commonDew} from './common-dew.js'
@@ -14,11 +15,6 @@ const teal=0x266568,cream=0xe3d6b7,rust=0xac4c30,brass=0xbb813d,
 const {sin,cos,PI}=Math
 // The lamp housings follow the wind instruments up the track. Slotted
 // ceramic diffusers and hoops of tarnished brass survive on dead poles.
-const lights=[
- [-414,15.4,false],[-433,5.6,true],[-442,15.1,true],[-462,14.6,false],
- [-470,4.45,true],[-484,15.3,false],[-502,5.8,true],[-430,36.1,false],
- [-475,-12,false],[-441,-13,true]
-]
 function lamp(k,x,z,lit){
  const p=(a,h,d=0)=>[x+d,floor+h,z+a]
  const rod=(a,b,r,c,n=8,m='iron')=>k.beam(a,b,r,c,m,n,true)
@@ -31,11 +27,11 @@ function lamp(k,x,z,lit){
  box(-.185,.185,.92,1.51,-.13,.21,brass)
  box(-.155,.155,.948,1.48,.21,.239,teal)
  for(let j=0;j<5;j++)box(-.117,.117,1.02+j*.055,1.052+j*.055,.237,.25,black)
- box(-.103,.103,1.375,1.414,.237,.25,lit?0xffc165:iron,lit?'lit':'iron')
+ box(-.103,.103,1.375,1.414,.237,.25,lit?0xffc165:iron,lit?'lamp':'iron')
  rod(p(0,h,-.16),p(0,h,.16),.609,brass,24)
  rod(p(0,h,-.17),p(0,h,.17),.557,iron,24)
- rod(p(0,h,-.18),p(0,h,.18),.488,lit?0xffce79:0x627373,24,lit?'lit':'iron')
- rod(p(0,h,-.194),p(0,h,.194),.376,lit?0xfff4ce:0x374546,24,lit?'lit':'iron')
+ rod(p(0,h,-.18),p(0,h,.18),.488,lit?0xffce79:0x627373,24,lit?'lamp':'iron')
+ rod(p(0,h,-.194),p(0,h,.194),.376,lit?0xfff4ce:0x374546,24,lit?'lamp':'iron')
  for(let i=0;i<8;i++){
    const t=PI*i/4
    rod(p(.571*cos(t),h+.571*sin(t),-.179),p(.571*cos(t),h+.571*sin(t),.179),.027,black)
@@ -168,19 +164,21 @@ export function longCommon(solid,k,ivy,scene){
  commonGarage(solid,k,ivy,scene)
  const pump=commonPump(solid,k,ivy,scene)
  if(solid){
-   for(const [x,z] of lights)solid(x-.154,x+.154,floor,floor+5.14,z-.154,z+.154)
-   solid(-440.76,-439.24,floor,floor+1.02,12.7,13.55)
+   foreground(()=>{
+     for(const [x,z] of lights)solid(x-.154,x+.154,floor,floor+5.14,z-.154,z+.154)
+     solid(-440.76,-439.24,floor,floor+1.02,12.7,13.55)
+   })
    solid(-412.12,-411.88,floor,floor+.59,15.8,16.9,{step:true})
    solid(-426,-412,floor,floor+.14,15.52,16.28,{step:true})
    for(const x of [-426,-412])solid(x-.17,x+.17,floor,floor+.41,15.5,16.3,{step:true})
    return
  }
  k.group('plainCommon')
- for(const site of lights)lamp(k,...site)
+ foreground(()=>{for(const site of lights)lamp(k,...site)})
  channel(k)
  kitchenGarden(k)
  fragments(k)
- handcart(k,-440,13.12)
+ foreground(()=>handcart(k,-440,13.12))
  // The feeds to the last occupied plots droop from ceramic terminals.
  for(const [i,j] of [[2,3],[3,5],[8,9]]){
    const [x,z]=lights[i],[X,Z]=lights[j]
@@ -193,6 +191,7 @@ export function longCommon(solid,k,ivy,scene){
  falloff.addColorStop(0,'#ffbf66a6');falloff.addColorStop(.31,'#ffae5345');falloff.addColorStop(1,'#ff993300')
  ctx.fillStyle=falloff;ctx.fillRect(0,0,128,128)
  const halo=new T.SpriteMaterial({map:new T.CanvasTexture(sprite),transparent:true,depthWrite:false,blending:T.AdditiveBlending})
+ k.lampHalo(halo)
  const lamps=lights.filter(p=>p[2]).map(([x,z])=>{
    const glow=new T.Sprite(halo)
    glow.position.set(x,floor+4.6,z);glow.scale.setScalar(3.35)

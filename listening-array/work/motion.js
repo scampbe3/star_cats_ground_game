@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {bladePose} from './blade.js'
-import {exchange,katanaWrist} from './weapon-exchange.js'
+import {drawPistol,exchange,katanaWrist,pistolReach} from './weapon-exchange.js'
 import {dropArm,throwArm,tumble} from './actions.js'
 import {rocketPose,aimRocket} from './wrist.js'
 import {vexAction,vexMotion} from './vex-motion.js'
@@ -20,6 +20,9 @@ function curve(u,knots){
 }
 // One weight transfer. The mass is still descending as the heel touches down.
 const centerLine=[[0,.016,-.422],[.107,-.035,0],[.21,-.012,.41],[.313,.029,.278],[.39,.04,0],[.5,.016,-.422]]
+// Breaker's lead foot lands at .65. Let the hips sink past contact.
+const breakerRise=[[0,0,0],[.115,-.105,0],[.24,.104,1.65],[.412,.273,0],
+ [.64,.068,-1.94],[.747,-.084,0],[.91,0,0],[1,0,0]]
 // Toe-off through recovery, knee drive and swing-through. Tangents match
 // the roll at departure and the velocity of the deck at touchdown.
 function runningFoot(u,c,path,cat,s,race){
@@ -69,7 +72,7 @@ function swivel(dir,up,rest,rt){
  return frame(dir,up).multiply(frame(rest,rt).invert())
 }
 // Solve each limb in model space. The pole fixes the plane of the knee/elbow.
-export function motion(model,cat,gun,back=null,offhand=null){
+export function motion(model,cat,gun,back=null,offhand=null,holster=null){
  const B={},P={},R={},D={},parents={}
  let forwardRig=0,hingeLift=0
  model.traverse(b=>{if(b.isBone){let n=b.name;B[n]=b;R[n]=b.position.clone();parents[n]=b.parent.isBone?b.parent.name:null;P[n]=V();D[n]=Q()}})
@@ -109,7 +112,7 @@ export function motion(model,cat,gun,back=null,offhand=null){
  const handR=euler(0,PI/2,0),handL=euler(0,-PI/2,0)
  handR.premultiply(euler(0,0,1.18));handL.premultiply(euler(0,0,-1.92))
 
- return function pose({t=0,loop=null,phase=0,move=0,side=0,forward=1,diagonal=1,speed=4.4,pitch=0,kick=0,reload=0,dash=0,hurt=0,down=0,aim=0,air=0,land=0,drive=0,bank=0,turn=0,pivot:turnStep=0,crouch=0,sprint=0,shooting=0,climb=null,slash=null,block=0,blockHit=0,pistol=0,toss=0,rocket=0,rocketTarget=null,drop=0,roll=0,jet=0,feet=null,relax=0,draw=gun.userData.primary,vex=null}={}){
+ return function pose({t=0,loop=null,phase=0,move=0,side=0,forward=1,diagonal=1,speed=4.4,pitch=0,kick=0,reload=0,dash=0,hurt=0,down=0,aim=0,air=0,land=0,drive=0,bank=0,turn=0,pivot:turnStep=0,crouch=0,sprint=0,shooting=0,climb=null,slash=null,block=0,blockHit=0,pistol=0,toss=0,rocket=0,rocketTarget=null,drop=0,roll=0,jet=0,feet=null,relax=0,draw=gun.userData.primary===1?1:0,sidearm=gun.userData.primary===2?1:0,handsFree=0,vex=null}={}){
  // The reload clock keeps running. Blend only the arm and torso motion
  // out of the tuck and back into the current phase of the reload.
  let reloadWeight=1
@@ -130,13 +133,28 @@ export function motion(model,cat,gun,back=null,offhand=null){
    pitch*=1-.82*action.weight
  }
  let held=gun.userData.primary
+ const shortGun=cat&&sidearm>=.5
+ if(shortGun)pistol=1
+ const freeHands=soft(0,1,handsFree)
+ const reachDown=cat&&!climb?pistolReach(sidearm)*(1-freeHands):0
+ if(freeHands===1)draw=0
  const swap=cat&&!climb&&draw>0&&draw<1?draw:0
  if(cat)gun.userData.edgeLength=1
  if(swap)draw=soft(0,1,swap)
+ draw*=1-freeHands
+ pitch*=1-.75*freeHands
  const blade=cat&&draw>0?bladePose(slash,sprint,dash,air,sin(phase*TAU)*move,relax,block,blockHit,move):null
  const breaker=blade&&slash?.kind==='heavy',beat=breaker?slash.u:0
  const plant=breaker?soft(0,.16,beat)*(1-soft(.71,.96,beat))*(1-(slash.fade||0)):0
- const lift=sin(PI*soft(.155,.68,beat))*plant
+ // Breaker loads the rear leg, drives the hips around first and lets
+ // the shoulders overtake them as the lead boot catches the cut.
+ const loadLeg=plant*(1-soft(.11,.255,beat))
+ const driveKnee=plant*soft(.105,.375,beat)*(1-soft(.39,.65,beat))
+ const throwCut=plant*soft(.39,.715,beat)
+ const coil=plant*(.4*soft(.095,.29,beat)-.61*soft(.41,.68,beat))
+ const tiltBody=plant*(-.27+.59*soft(.19,.43,beat))-.62*throwCut
+ const sweepHair=plant*soft(.125,.355,beat)*(1-soft(.59,.86,beat))
+ const elevation=plant?plant*curve(beat,breakerRise):0
  // Spin only the rig. Ground sampling, aim and the follow camera stay
  // in their original frame. A cancel takes the shortest turn to neutral.
  let orbit=TAU*soft(.115,.69,beat)-(slash?.steer||0)*plant
@@ -144,6 +162,8 @@ export function motion(model,cat,gun,back=null,offhand=null){
  if(plant){
    move*=1-plant;drive*=1-plant;bank*=1-plant;turn*=1-plant
    sprint*=1-plant;side*=1-plant;pitch*=1-.8*plant
+   // Flatten the edge through the higher apex to keep it in striking range.
+   blade.b-=.13*driveKnee
  }
  const guard=blade?draw*(1-blade.race)*(1-move)*(1-air):0
  if(blade){
@@ -155,6 +175,8 @@ export function motion(model,cat,gun,back=null,offhand=null){
  const launch=rocket>0&&rocket<1?rocketPose(rocket):null
  if(launch)sprint*=1-launch.weight
  const a=phase*TAU,contact=stance(cat,speed,side,forward,crouch,sprint,diagonal),freq=cadence(cat,speed,side,forward,crouch,sprint,diagonal)
+ // Sample the forward stride before turning diagonal steps into rig space.
+ const forwardReload=cat&&!draw&&!shortGun&&reload>0?load*move*soft(.72,.99,forward)*(1-crouch)*(1-air)*(1-dash):0
  // Turn the stride into the direction of travel before solving the legs.
  // The upper body can still face the sight independently.
  const yawStep=strideYaw(cat,speed,side,forward,crouch,sprint,diagonal)
@@ -172,11 +194,12 @@ export function motion(model,cat,gun,back=null,offhand=null){
  // Leave the split stance, pelvis and knee bend alone, then distribute
  // the blade's missing hip turn between the spine and chest.
  let stanceBlade=blade
- if(blade&&slash?.walking){
+ const planting=breaker&&slash.from?.walking&&beat<.16
+ if(blade&&(slash?.walking||planting)){
    stanceBlade=bladePose(null,sprint,dash,air,0,0,0,0,move)
-   // If the first step comes mid-cut, ease out of the planted stance.
-   if(slash.walkAt&&slash.time-slash.walkAt<.08){
-     const w=soft(0,.08,slash.time-slash.walkAt)
+   // Ease between a moving cut and the planted stance in either direction.
+   if(planting||slash.walkAt&&slash.time-slash.walkAt<.08){
+     const w=planting?1-plant:soft(0,.08,slash.time-slash.walkAt)
      for(const k of ['turn','drop','strength'])stanceBlade[k]=mix(blade[k],stanceBlade[k],w)
    }
  }
@@ -201,6 +224,8 @@ export function motion(model,cat,gun,back=null,offhand=null){
  // counter-rotate within the reach of both hands on the stock.
  const brace=cat?bound*(1-load):0
  forwardRig=mix(soft(.6,.975,front)*soft(.02,.68,move),1,soft(0,.57,max(low,air)))
+ // Keep the knee hinge facing forward as the spin takes over from a run.
+ if(plant)forwardRig=mix(forwardRig,1,plant)
  hingeLift=.29*4*forwardRig*(1-forwardRig)*soft(0,.17,max(low,air))
  const step=phase%0.5
  // The pelvis moves toward the loaded leg, dropping between contact and toe-off.
@@ -216,20 +241,43 @@ export function motion(model,cat,gun,back=null,offhand=null){
  const pelvisRoll=(.07-.028*bound)*shift-.05*lean-.02*bank-.18*down
  const compression=(stanceBlade?.drop||0)+.058*legPoise+.208*dash+.053*air+.133*land+.28*down+.078*setDown+(launch?.041*launch.weight:0)
  const base=(cat?.084:.069)+.015*Math.abs(lean)-(cat?.023:.02)*bound
- B.hips.position.copy(R.hips).add(V((.036+.01*lateral-.016*bound+.012*low)*shift+sway+.025*bank+.044*legPoise,
-    -base+breath+bob-.018*stride-.018*Math.abs(drive)-compression*(1-.75*low)-.474*low-.025*race+.083*lift,
-    -.016+.015*dip+.016*bound+.018*drive-.032*land-.118*low+.011*race+.05*legPoise))
- put('hips',euler(.027-.038*dip,-.09+.082*bound+hipTwist+.23*lean-.32*turn+.23*lowerTwist,pelvisRoll))
+ B.hips.position.copy(R.hips).add(V((.036+.01*lateral-.016*bound+.012*low)*shift+sway+.025*bank+.044*legPoise-.102*loadLeg+.09*throwCut,
+    -base+breath+bob-.018*stride-.018*Math.abs(drive)-compression*(1-.75*low)-.474*low-.025*race+elevation,
+    -.016+.015*dip+.016*bound+.018*drive-.032*land-.118*low+.011*race+.05*legPoise-.104*loadLeg+.127*throwCut))
+ put('hips',euler(.027-.038*dip,-.09+.082*bound+hipTwist+.23*lean-.32*turn+.23*lowerTwist+coil,pelvisRoll+.165*driveKnee))
  const push=(blade?.push||0)+.063*poise+.14*setDown+mix(.205*move*front+.076*bound+.02*brace+.135*drive+.128*land+.38*dash+.158*race,.367+.074*stride+.045*drive,low)
+    +.24*loadLeg+.225*driveKnee+.175*throwCut
  put('spine',euler(.105+push+.037*dip-.26*pitch-.19*hurt-.164*wind+.20*strike-.135*burst+.46*down,
-    -.102+.027*brace-.56*hipTwist+.46*chestTwist-.112*lean+.146*turn+.259*wind-.243*strike+.46*twist+.55*followThrough,
-    -.71*pelvisRoll-.65*bankAngle+.036*pace*sin(a-.31)+.05*hurt))
+    -.102+.027*brace-.56*hipTwist+.46*chestTwist-.112*lean+.146*turn+.259*wind-.243*strike+.46*twist+.55*followThrough-.82*coil,
+    -.71*pelvisRoll-.65*bankAngle+.036*pace*sin(a-.31)+.05*hurt+.6*tiltBody))
  put('chest',euler(-.19*pitch-.05*kick+.065*load+.034*pace*sin(2*a-1.55)+.015*drift*(1-move),
-   -.12+.039*brace-.44*hipTwist+.54*chestTwist-.118*lean+.174*turn+.064*load+.146*wind-.181*strike+.31*twist-.158*setDown+.45*followThrough,
-    -.43*pelvisRoll-.35*bankAngle+.034*pace*sin(a-.71)+.03*load+.09*hurt))
- put('neck',euler(-.026-.38*push-.16*pitch-.033*dip,.157-.052*bound-.039*brace-.225*wind+.195*strike-chestTwist*.44-.29*twist,.28*bankAngle))
- put('head',euler(-.38*pitch-.056-.22*push-.067*bound-.061*race-.085*low+.16*load+.015*drift-.032*pace*sin(2*a-1.7)+.15*setDown,
-    .125-.03*bound-.025*brace-.142*wind+.157*strike+.104*burst+.031*drift-chestTwist*.42+.032*turn-.33*twist,.028+.22*bankAngle-.038*pace*sin(a-.83)))
+   -.12+.039*brace-.44*hipTwist+.54*chestTwist-.118*lean+.174*turn+.064*load+.146*wind-.181*strike+.31*twist-.158*setDown+.45*followThrough-.46*coil,
+    -.43*pelvisRoll-.35*bankAngle+.034*pace*sin(a-.71)+.03*load+.09*hurt+.4*tiltBody))
+ const spot=plant*soft(.14,.38,beat)*(1-soft(.495,.69,beat))
+ // As the shoulders bank, keep the chin down and lead the turn to the left.
+ const look=spot*soft(.23,.37,beat)*(1-soft(.435,.62,beat))
+ put('neck',euler(-.026-.38*push-.16*pitch-.033*dip,.157-.052*bound-.039*brace-.225*wind+.195*strike-chestTwist*.44-.29*twist+.52*spot,.28*bankAngle-.44*tiltBody))
+ put('head',euler(-.38*pitch-.056-.22*push-.067*bound-.061*race-.085*low+.16*load+.015*drift-.032*pace*sin(2*a-1.7)+.15*setDown+.235*look,
+    .125-.03*bound-.025*brace-.142*wind+.157*strike+.104*burst+.031*drift-chestTwist*.42+.032*turn-.33*twist+.075*look,
+    .028+.22*bankAngle-.038*pace*sin(a-.83)-.30*spot))
+ // Look over the right shoulder as the back sweep passes behind Rose.
+ // Split the turn across the neck and head, keeping the gaze level
+ // as the chest rolls into the cut.
+ if(blade?.kind==='sweep'){
+   const glance=draw*soft(.07,.48,slash.u)*(1-soft(.58,.975,slash.u))*(1-(slash.fade||0))
+   const backLook=euler(.13,-2.16,-.025)
+   put('neck',D.neck.clone().slerp(D.chest.clone().slerp(backLook,.5),glance),true)
+   put('head',D.head.clone().slerp(backLook,glance),true)
+ }
+ // Spot the landing, then follow the angled guard as the blade comes
+ // down. Release the neck fully before the swing ends.
+ if(breaker&&beat>.5){
+   const weight=soft(.5,.67,beat)*(1-soft(.92,1,beat))*(1-(slash.fade||0))
+   const ready=guard*soft(.70,.98,beat)
+   const gaze=D.head.clone().slerp(euler(.11,-.23*ready,.09*ready),weight)
+   put('neck',D.neck.clone().slerp(euler(.39,0,0),.6*weight),true)
+   put('head',gaze,true)
+ }
  // Side steps and backpedalling keep the torso upright. Release the
  // hair tuck only as the stride turns forward and Rose leans into it.
  const walking=soft(0,1,move)
@@ -239,15 +287,15 @@ export function motion(model,cat,gun,back=null,offhand=null){
    const tuck=.34*upright
    // Progressively later pitch and roll down the hair and tail chains.
    put('mane',euler(-.078-tuck-.125*move-.072*race-.165*low-.21*burst-.035*osc(4)+.54*pitch+.046*pace*sin(2*a-1.98)-.09*drive,
-     -.062*sin(a-.32)*pace-.083*turn-.23*lift,.042*drift+.067*pace*cos(a-1.44)))
+     -.062*sin(a-.32)*pace-.083*turn-.45*sweepHair,.042*drift+.067*pace*cos(a-1.44)+.22*sweepHair))
    put('locks',euler(-.082+.16*pitch-.13*move-.072*race-.095*low-.061*osc(5)+.067*pace*sin(2*a-2.66)-.15*drive+.16*land,
-     .054*drift-.12*turn,.11*lean+.105*pace*cos(a-2.24)+.09*bank))
+     .054*drift-.12*turn-.32*sweepHair,.11*lean+.105*pace*cos(a-2.24)+.09*bank+.21*throwCut))
    put('tail0',euler(.013+.075*drift+.14*move+.09*pace*sin(2*a-1.16)+.14*air+.223*low+.136*race-.293*burst,
-     .51+.32*move+.28*osc(2.15)+lean*.32-.22*turn-.6*hipTwist+.137*pace*sin(a-.33)-.83*lift,.076*pace*sin(a-.1)))
+     .51+.32*move+.28*osc(2.15)+lean*.32-.22*turn-.6*hipTwist+.137*pace*sin(a-.33)-1.08*sweepHair,.076*pace*sin(a-.1)))
    put('tail1',euler( .12+.22*move-.21*bound+.168*low-.052*race+.08*osc(2.35,-.6)+.116*pace*sin(2*a-1.98)-.15*land,
-     .11+.235*bound+.19*osc(2.15,-.8)+.18*pace*sin(a-1.03)-.14*turn,-.04+.08*osc(4)))
+     .11+.235*bound+.19*osc(2.15,-.8)+.18*pace*sin(a-1.03)-.14*turn-.48*plant*soft(.25,.53,beat),-.04+.08*osc(4)))
    put('tail2',euler(-.13-.26*move+.39*bound+.17*osc(2.5,-1.3)+.135*pace*sin(2*a-2.71),
-     .11*drift+.144*pace*sin(a-1.76),.13*osc(3,-1)+.14*pace*cos(a-1.23)))
+     .11*drift+.144*pace*sin(a-1.76)-.33*throwCut,.13*osc(3,-1)+.14*pace*cos(a-1.23)))
    put('tail3',euler(-.225-.08*bound+.13*osc(2.5,-2)+.15*pace*sin(2*a-3.46),
      .12*osc(3,PI/2)+.14*pace*sin(a-2.53),.15*osc(3,-1.6)+.14*pace*cos(a-2.07)))
    put('tail4',euler(-.12+.18*osc(3,-2.4)+.16*pace*sin(2*a-4.13),
@@ -319,16 +367,18 @@ export function motion(model,cat,gun,back=null,offhand=null){
      yaw=mix(yaw,s*.066,burst)
    }
    if(plant){
-     // Push off the right toe, fold the trailing knee, then reach
-     // the left boot out to absorb the cut in a low split stance.
-     const lead=s===1,fold=sin(PI*soft(lead?.14:.22,lead?.65:.77,beat))
-     const reach=soft(.46,.71,beat)
-     const angle=lead?.39*fold:.26+.79*fold
-     x=mix(x,s*(.188-.078*fold+.042*reach),plant)
-     z=mix(z,lead?.24+.16*reach-.16*fold:-.16-.18*reach-.145*fold,plant)
-     y=mix(y,-.951+.178*cos(angle)+.264*sin(angle)+(lead?.18:.28)*fold,plant)
+     // Drive the left knee up while the right toe is still pushing.
+     // Open the stride before the .65 footfall, then bring the heel down.
+     const lead=s===1,reach=soft(.42,.65,beat)
+     const trail=soft(.181,.465,beat)*(1-soft(.49,.755,beat))
+     const angle=lead?.61*driveKnee:.16+.58*soft(.125,.29,beat)+.48*trail-.44*reach
+     const clearance=lead?.54*driveKnee:.42*trail+.15*soft(.741,.86,beat)
+     x=mix(x,s*(lead?.227+.075*driveKnee+.064*reach:.212-.107*trail+.041*reach),plant)
+     z=mix(z,lead?.31-.129*driveKnee+.216*reach-.102*soft(.65,.735,beat):
+       -.216-.289*soft(.105,.312,beat)+.182*trail+.054*reach+.09*soft(.759,.866,beat),plant)
+     y=mix(y,-.951+.178*cos(angle)+.264*sin(angle)+clearance,plant)
      tilt=mix(tilt,angle,plant)
-     yaw=mix(yaw,lead?.09:-.46+.32*fold,plant)
+     yaw=mix(yaw,lead?.16+.24*driveKnee:-.52+.56*trail,plant)
    }
    if(feet){
      const dx=x-P.hips.x,dz=z-P.hips.z
@@ -341,6 +391,9 @@ export function motion(model,cat,gun,back=null,offhand=null){
    forwardRig=1;hingeLift=0
    return vexMotion({model,B,P,R,D,put,ik,gun,offhand},action,{vex,a,move,sprint,pitch,aim,kick,air,down,drift,yawStep})
  }
+ // Reach from the shoulder without tilting the torso. The grip travels
+ // a little farther from the hand when the leg swings through a stride.
+ if(cat)B.armR.position.y=R.armR.y-(.02+.035*move)*reachDown
  // Forward movement uses the same two-handed sight line as firing.
  // The elbows take up the stride. Keep a little roll and vertical travel
  // without sweeping the barrel off target before the first shot.
@@ -382,6 +435,26 @@ export function motion(model,cat,gun,back=null,offhand=null){
  const sightWeight=max(aim,shooting)*(launch?1-launch.weight:1)
  if(sling&&sightWeight)rot.slerp(euler(-pitch-.092*kick,-.035,-.05),sightWeight)
  const grip=origin.add(V(-.019,.006+(.052*sight-.067*carry)*(1-resting)-.066*dash,(cat?.255:.28)+.107*pistol-.052*kick-.067*load-.032*carry).applyQuaternion(tilted))
+ if(shortGun){
+   // Hold the compact frame a little farther out. Lift the sights at
+   // the wrist on each tap and cant the empty well toward the left hand.
+   const line=max(aim,shooting)*(1-load)*(1-throwWeight)
+   rot.slerp(euler(-pitch-.092*kick,-.022,-.024),line)
+   rot.multiply(euler(-.14*kick,0,.19*load))
+   // Bring the sights up just outside the hilt in the shoulder view.
+   // Ease the elbows back in as the pistol drops to the belt.
+   const ready=(1-load)*(1-throwWeight)*(1-resting)*max(0,1-carrySwing)*(1-dash)
+   grip.x-=.145*ready
+   grip.y+=(.102+.045*line)*ready-.085*load
+   grip.add(V(0,-.018*(1-line),.08+.022*load).applyQuaternion(rot))
+ }
+ // Leaning into the stride can fold the wrist back onto the right shoulder.
+ // Give the elbow room below the stock before solving both hands.
+ if(forwardReload){
+   grip.z+=.074*forwardReload
+   grip.x+=.034*forwardReload
+   grip.y-=(.018+.035*aim+.06*max(0,pitch))*forwardReload
+ }
  // Keep the support wrist within its reachable sphere while strafing.
  put('armL')
  const support=pistol?V(.064,-.045,.024):V(.078,-.035,.109)
@@ -400,7 +473,13 @@ export function motion(model,cat,gun,back=null,offhand=null){
  for(let s of [-1,1]){
    const j=s===1?'L':'R'
    const dst=s===-1?V(-.052,-.022,-.069):support
-   if(s===1){dst.x+=.115*load;dst.y-=load*(.12+.081*flip);dst.z-=load*(.17+.096*flip)}
+   if(s===1&&shortGun){
+     // Reach down, press a fresh cell into the grip, then settle.
+     const reach=load*(1-soft(.38,.65,reload))
+     dst.x+=.102*reach
+     dst.y-=.134*load+.19*reach
+     dst.z-=.062*load+.11*reach
+   }else if(s===1){dst.x+=.115*load;dst.y-=load*(.12+.081*flip);dst.z-=load*(.17+.096*flip)}
    dst.applyQuaternion(rot).add(grip)
    let wrist=rot.clone().multiply(s===1?handL:handR)
    if(s===1)wrist.premultiply(euler(-.1,-.39,0))
@@ -412,7 +491,8 @@ export function motion(model,cat,gun,back=null,offhand=null){
  }
  let rightPole,leftPole,seat
  if(blade&&(!swap||swap>=.5)){
-   const {x,y,z,a,b,turn,roll,strength,kind,race,trail,idle}=blade
+   const {turn}=blade
+   const {x,y,z,a,b,roll,strength,kind,race,trail,idle}=blade.arm||blade
    const freeGrip=1-strength
    const lowGuard=(1-trail)*freeGrip
    const rot=euler(PI/2-b-.16*low*lowGuard,a,roll)
@@ -438,14 +518,21 @@ export function motion(model,cat,gun,back=null,offhand=null){
    // A stride swings the whole arm from the shoulder. Keep the wrist
    // just short of full extension so the elbow never locks or flips.
    const span=R.forearmR.length()+R.handR.length()
-   const slack=mix(.0016,.00012,groundMove)
-   const carry=V(-.226-.023*low,-.32-.014*idle+.035*low,.019-.02*idle)
+   // Bend the elbow in the low guard to keep the glove above the pistol.
+   const slack=mix(.0016+.019*lowGuard,.00012,groundMove)
+   const carry=V(-.226-.03*lowGuard-.023*low,-.32-.014*idle+.035*low,.019-.02*idle)
      .lerp(V(-.186-.085*low,-.36+.009*swing+.055*low,-.048+.04*swing)
        .lerp(V(-.166,-.36+.008*swing,-.095+.036*swing),race),trail)
    carry.x-=(.04-.03*low)*groundMove
    carry.z-=.05*groundMove
-   const reach=carry.setLength(span-slack).lerp(grip.add(right).sub(P.armR),strength)
+   const target=grip.add(right).sub(P.armR)
+   const reach=carry.setLength(span-slack).lerp(target,strength)
      .clampLength(.155,span-mix(slack,.006,strength))
+   // Follow a shoulder arc into and out of guard so the elbow doesn't
+   // fold as the hand crosses the body.
+   if(blade.arm||kind==='sweep'||kind==='medium'&&slash.u===1||breaker&&beat<.16){
+     reach.setLength(mix(span-slack,min(target.length(),span-.006),strength))
+   }
    const elbow=V(-1.1,-.11,.93)
      .lerp(block?V(.16,-.91,-.34):V(-.84,-.9,-.31+turn*.23),strength)
    // Take the elbow around the ribs on the way into and out of guard.
@@ -458,9 +545,19 @@ export function motion(model,cat,gun,back=null,offhand=null){
    gun.position.copy(P.handR).sub(right)
    gun.quaternion.copy(rot)
    const both=kind==='plunge'?strength:0
-   const cut=block?0:strength
+   const cut=block?0:blade.strength
    const free=P.chest.clone().add(V(.352-.039*swing-.11*turn,-.205+.077*swing-.06*low,.276-.24*turn-.29*cut))
-   if(plant)free.lerp(P.armL.clone().add(V(.18+.22*lift,-.26+.23*lift,-.18+.24*lift)),plant)
+   // Keep the free arm alongside the turning ribs, in front of the
+   // scabbard. Carry this pose into the spin until its arm swing takes over.
+   const rising=kind==='medium'?cut*soft(.04,.52,slash.u):breaker&&beat<.16?cut:0
+   if(rising)free.lerp(V(.204,-.308,.116).applyQuaternion(D.chest).add(P.armL),rising)
+   if(plant){
+     // Pull in to turn, then throw the free arm back for balance.
+     const gather=soft(.145,.38,beat),open=soft(.41,.695,beat)
+     const arc=V(.19,-.081,.356).lerp(V(-.13,-.036,.208),gather).lerp(V(.307,.038,-.296),open)
+     arc.x+=.92*open*(1-open)
+     free.lerp(arc.add(P.armL),plant)
+   }
    const lead=guard*(1-cut)
    free.lerp(P.armL.clone().add(V(.063-.125*poise,-.055+.057*poise-.052*idle,.335)),lead)
    free.lerp(V(.051,-.179,-.068).applyQuaternion(rot).add(gun.position),both)
@@ -468,7 +565,7 @@ export function motion(model,cat,gun,back=null,offhand=null){
      .slerp(euler(-.53,-.42,.16).multiply(handL),lead).slerp(rot.clone().multiply(handL),both)
    // Swing the free arm from the shoulder. A chest-relative target
    // used to fold the wrist as the shoulder overtook the hand.
-   const looseArm=groundMove*freeGrip
+   const looseArm=groundMove*(1-blade.strength)
    if(looseArm){
      const length=R.forearmL.length()+R.handL.length()-.012-.008*swing
      const clearance=.1*low+.055*max(lateral,Math.abs(yawStep))
@@ -484,13 +581,45 @@ export function motion(model,cat,gun,back=null,offhand=null){
      balance.slerp(euler(-.25,-1.28,.58).multiply(handL),brace)
    }
    const pole=V(.92,-.87,-.49)
+   if(rising)pole.lerp(V(1,-.38,-.3).applyQuaternion(D.chest),rising*(1-plant))
+   if(plant){
+     // Keep the elbow behind the sweeping hand as the wrist turns out.
+     const out=soft(.435,.645,beat)*soft(0,.62,plant)
+     pole.lerp(V(-.16,-.94,-1.18),out)
+     balance.premultiply(euler(-.47*driveKnee,2.28*out,0))
+   }
    if(swap)leftPole=pole.clone()
    ik('armL','forearmL','handL',free,pole,balance,true,1)
+   if(plant)put('handL',balance.slerp(D.forearmL,plant*.86),true)
    put('gripL',euler(0,0,mix(-.99*.78,-.77+.53*lead,draw)))
    put('tipL',euler(0,0,mix(-1.16*.78,-.9+.59*lead,draw)))
  }
- if(swap)held=exchange({P,D,ik,put,gun,back,handR,handL,seat},swap,rightPole||riflePole(-1),leftPole||riflePole(1))
- gun.visible=!blade||!(climb||roll>0&&roll<1)
+ if(cat&&!climb&&sidearm>0&&sidearm<1){
+   held=drawPistol({P,D,ik,put,gun,back,holster,handR,handL},sidearm,riflePole(-1),riflePole(1))
+ }else if(swap)held=exchange({P,D,ik,put,gun,back,handR,handL,seat},swap,rightPole||riflePole(-1),leftPole||riflePole(1))
+ gun.visible=!climb||(!blade&&!shortGun)
+ if(freeHands){
+   held=-1
+   gun.visible=false
+   // Ease away from the rack in joint space. Swing opposite the leg
+   // on each side, bending the elbow farther as the pace increases.
+   for(const s of [-1,1]){
+     const j=s===1?'L':'R'
+     const arc=s*cos(a-.3)*run*(forward||0)
+     // Leave the relaxed right hand just outside the thigh pockets.
+     const clear=s<0?(1-move)*(1-air):0
+     const sweep=.14+.05*clear+.23*run+.16*race+.018*drift+arc*(.52+.34*race)+s*.29*air
+     const outward=.17+.14*clear+.075*low+.23*air+.1*lateral*move+.14*dash
+     const upper=euler(sweep,0,-s*(PI/2-outward))
+     const bend=.29+.46*clear+.49*run+.39*race+.2*low+.24*air-.13*arc
+     const blend=(n,q)=>put(n,B[n].quaternion.clone().slerp(q,freeHands))
+     blend('arm'+j,D.chest.clone().invert().multiply(upper))
+     blend('forearm'+j,euler(0,-s*bend,0))
+     blend('hand'+j,euler(-s*.18,0,-s*.035))
+     blend('grip'+j,euler(0,0,-s*(.34+.1*clear+.37*run)))
+     blend('tip'+j,euler(0,0,-s*(.43+.4*run)))
+   }
+ }
  if(palm)dropArm({put,ik,P,D,B},drop,palm)
  if(launch)aimRocket({model,put,P,R,D,B},launch,pitch,rocketTarget)
  else if(toss>0)throwArm({put,D},toss,pitch)
@@ -499,7 +628,7 @@ export function motion(model,cat,gun,back=null,offhand=null){
    // Let a lowered weapon follow Rose's shoulders. Keep a raised shotgun
    // pointed down the sight even when she is walking without zoom.
    const carry=cat?max(sprint,relax,draw*(1-block)*(1-(blade?.strength||0))):1
-   const follow=yawStep*(1-max(aim,shooting))*.62*carry
+   const follow=yawStep*mix((1-max(aim,shooting))*.62*carry,1,reachDown)
    const upper=euler(0,follow,0)
    const rel=D.hips.clone().invert().multiply(euler(0,follow-yawStep,0)).multiply(D.hips)
    B.spine.quaternion.premultiply(rel)
@@ -522,7 +651,7 @@ export function motion(model,cat,gun,back=null,offhand=null){
    back.quaternion.identity()
  }
  if(roll>0&&roll<1){
-   forwardRig=1;hingeLift=0;tumble({B,P,D,put,ik,gun,cat},roll)
+   forwardRig=1;hingeLift=0;tumble({B,P,D,put,ik,gun,cat,handR,sword:cat&&held===1},roll)
    // Flatten the stowed weapon along its own diagonal on contact.
    if(back&&roll>.31&&roll<.786){
      const normal=V(0,1,0).applyQuaternion(B.chest.getWorldQuaternion(Q()).invert())
@@ -536,7 +665,7 @@ export function motion(model,cat,gun,back=null,offhand=null){
      const contact=soft(.454,.565,roll)*(1-soft(.624,.71,roll))
      back.quaternion.slerp(Q().setFromUnitVectors(axis,flat),weight)
      back.position.copy(pivot).sub(pivot.applyQuaternion(back.quaternion))
-     const lift=(held===1?.209:.138)*contact
+     const lift=(held!==0?.209:.138)*contact
      B.hips.position.y+=lift
      gun.position.y+=lift
    }

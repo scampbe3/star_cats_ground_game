@@ -60,7 +60,7 @@ function crossings(solid,k){
        if(j%2===0)k.slab(x-.3,x+.3,1.79,2.98,z-.19,z+.19,0x948b7b)
      }
    }
-   for(const x of [-2.3,2.3])k?.slab(x-.1,x+.1,1.895,1.941,a,b,0xffd183,'lit')
+   for(const x of [-2.3,2.3])k?.slab(x-.1,x+.1,1.895,1.941,a,b,0xffd183,'lamp')
    // Two opposing pit stairs, broad enough to find from either bend.
    for(let i=0;i<17;i++){
      const x=s*(45.2+8.8*i/17),X=x+s*8.8/17,l=min(x,X),r=max(x,X),h=-1.8+4.4*(i+1)/17

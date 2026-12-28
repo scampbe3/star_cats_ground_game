@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {handrail} from './incline.js'
 
 const bone=0xbeb5aa,cement=0x928d90,ash=0x6a6872,slate=0x424251,shadow=0x292938,
@@ -170,14 +171,16 @@ export function ruinFacade(solid,kit){
  }
  // Pair of risers in the last bay, sweeping into the rear wall.
  const shafts=[[-137.22,-290.02,cream],[-135.58,-290.04,faded]]
- for(const [x,z] of shafts)solid?.(x-.57,x+.57,4,20.16,z-.57,z+.57)
- for(const [l,r,y,c] of [[-189,-180.6,5.19,red],[-189,-180.6,6.52,cream],
-        [-165,-141.6,10.17,faded],[-165,-141.6,15.11,cream]]){
-   const turn=l===-165
-   solid?.(l,turn?r-.33:r,y-.59,y+.59,-294.75,-293.62)
-   if(turn)solid?.(r-.57,r+.57,y-.59,y+.59,-298.27,-294.66)
-   if(kit)galleryPipe(kit,l,r,y,c)
- }
+ foreground(()=>{
+   for(const [x,z] of shafts)solid?.(x-.57,x+.57,4,20.16,z-.57,z+.57)
+   for(const [l,r,y,c] of [[-189,-180.6,5.19,red],[-189,-180.6,6.52,cream],
+          [-165,-141.6,10.17,faded],[-165,-141.6,15.11,cream]]){
+     const turn=l===-165
+     solid?.(l,turn?r-.33:r,y-.59,y+.59,-294.75,-293.62)
+     if(turn)solid?.(r-.57,r+.57,y-.59,y+.59,-298.27,-294.66)
+     if(kit)galleryPipe(kit,l,r,y,c)
+   }
+ })
  // The sloping western blade has a stepped hull for camera and player.
  const sections=[[4,-189.86,-186.2,-284.46],[10.2,-189.5,-186.38,-285.01],
    [12.8,-189.3,-186.51,-285.31],[16.9,-188.98,-186.65,-285.67],
@@ -190,13 +193,15 @@ export function ruinFacade(solid,kit){
  if(!kit)return
  let seed=3817
  const rnd=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
- for(const [x,z,c] of shafts){
-   beam([x,4,z],[x,20.18,z],.57,c,'iron',12)
-   for(const y of [4.16,7.12,9.72,12.88,16.8,19.26])
-     beam([x,y,z],[x,y+.23,z],.69,ash,'iron',10)
-   line([[x,20.04,z],[x,20.79,z-.37],[x,21.1,z-1.17],[x,21.1,-298.54]],.56,c,'iron',10)
-   beam([x,21.1,-298.35],[x,21.1,-297.92],.69,ash,'iron',12)
- }
+ foreground(()=>{
+   for(const [x,z,c] of shafts){
+     beam([x,4,z],[x,20.18,z],.57,c,'iron',12)
+     for(const y of [4.16,7.12,9.72,12.88,16.8,19.26])
+       beam([x,y,z],[x,y+.23,z],.69,ash,'iron',10)
+     line([[x,20.04,z],[x,20.79,z-.37],[x,21.1,z-1.17],[x,21.1,-298.54]],.56,c,'iron',10)
+     beam([x,21.1,-298.35],[x,21.1,-297.92],.69,ash,'iron',12)
+   }
+ })
  // Face the returning pier with the same worn orange band as the gate.
  function ring([h,l,r,z]){
    return [[l,h,z],[r,h,z],[r,h,-288.26],[l,h,-288.26]]

@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {cloudPine} from './cloud-pine.js'
 import {maple} from './maple.js'
 import {patch} from './botany.js'
@@ -180,22 +181,24 @@ export function campus(solid,k,ivy,scene){
  }
  // Split advertising fins from the former campus colonnade. One beam
  // survives with the thermal-system motif repeated on the low benches.
- for(const [x,z,h] of [[139,-377,5.1],[151,-378,8.4],[139,-394,4.8],[150.43,-390.37,7.8],
-    [138,-430,9],[153,-430,2.6],[157,-444,6.2],[137,-444,6.2]]){
-   block(x-1,x+1,0,h-.47,z-.72,z+.72)
-   block(x-1,x+1,h-.47,h,z-.72,z+.72,paint)
-   if(!k)continue
-   k.slab(x-.59,x+.59,.66,h-.84,z+.722,z+.76,ink)
-   for(let j=0;j<3;j++)k.slab(x-.39+j*.29,x-.24+j*.29,1,h-1.12,z+.762,z+.79,j===1?gold:grey)
-   if(h>5){
-     k.profile([[x-1,h],[x-1.38,h+1.21],[x-.1,h+1.14],[x+1,h]],z-.72,z+.72,ivory)
-     ivy.push([x,h+.91,z+.77,1.44,2.8,'x',0,1])
+ foreground(()=>{
+   for(const [x,z,h] of [[139,-377,5.1],[151,-378,8.4],[139,-394,4.8],[150.43,-390.37,7.8],
+      [138,-430,9],[153,-430,2.6],[157,-444,6.2],[137,-444,6.2]]){
+     block(x-1,x+1,0,h-.47,z-.72,z+.72)
+     block(x-1,x+1,h-.47,h,z-.72,z+.72,paint)
+     if(!k)continue
+     k.slab(x-.59,x+.59,.66,h-.84,z+.722,z+.76,ink)
+     for(let j=0;j<3;j++)k.slab(x-.39+j*.29,x-.24+j*.29,1,h-1.12,z+.762,z+.79,j===1?gold:grey)
+     if(h>5){
+       k.profile([[x-1,h],[x-1.38,h+1.21],[x-.1,h+1.14],[x+1,h]],z-.72,z+.72,ivory)
+       ivy.push([x,h+.91,z+.77,1.44,2.8,'x',0,1])
+     }
    }
- }
+ })
  block(136.34,158.35,6.02,7.12,-445,-443.05)
  for(let j=0;j<4;j++){
    k?.slab(138.5+j*4,141.61+j*4,5.93,6.03,-444.76,-443.18,ink)
-   k?.slab(139+j*4,141+j*4,5.86,5.96,-444.5,-444.08,j===2?grey:light,'lit')
+   k?.slab(139+j*4,141+j*4,5.86,5.96,-444.5,-444.08,j===2?grey:light,j===2?'lit':'lamp')
    ivy?.push([138+j*5.46,7.14,-443,3.8,1.61+j%3,'x',0,1])
  }
  // Face the avenue from the grass just before the Seed Bank turn.
@@ -224,7 +227,7 @@ export function campus(solid,k,ivy,scene){
    const a=-386-j*.5,b=133-j*.4
    for(const [l,r,n,s,h] of [[132,135.5,a-.5,a,.2*(j+1)],[b-.4,b,-407.6,-404.1,7+.2*(j+1)]]){
      block(l,r,h-.79,h,n,s,ivory,'floor',{step:true})
-     if(j%7===5)block(l+.23,l+.59,-1,h-.82,n+.06,n+.36,grey)
+     if(j%7===5)foreground(()=>block(l+.23,l+.59,-1,h-.82,n+.06,n+.36,grey))
    }
  }
  block(132,135.5,6.17,7,-407.6,-403.5,ivory,'floor',{step:true})
@@ -246,69 +249,77 @@ export function campus(solid,k,ivy,scene){
  for(const x of [105,128.54])block(x,x+.46,14,17.82,-403.71,-382.55,grey)
  solid?.(105,129,14,17.71,-382.64,-382.33,{safety:true})
  k?.group('labNear')
- for(const x of [108.1,125.88])block(x-.85,x+.85,14,15.27,-398.28,-385,grey,'wall')
- block(114.43,119.57,14,15.02,-394.43,-391.57,ink,'wall')
+ foreground(()=>{
+   for(const x of [108.1,125.88])block(x-.85,x+.85,14,15.27,-398.28,-385,grey,'wall')
+   block(114.43,119.57,14,15.02,-394.43,-391.57,ink,'wall')
+ })
  if(!k)return
  receiverRear(k,ivy)
  const {slab,beam}=k
- for(const x of [108.1,125.88])for(let i=0;i<6;i++){
-   const z=-397.5+i*2.08
-   slab(x-.69,x+.69,15.27,15.42,z-.65,z+.66,ink)
-   beam([x,15.4,z],[x,16.25,z],.44,i===4?blue:0x79989b,'iron',10)
-   beam([x,16.23,z],[x,16.34,z],.46,ink,'iron',12)
-   for(let j=0;j<3;j++)slab(x-.52+j*.28,x-.35+j*.28,15.42,15.45,z+.4,z+.58,i%3?light:blue,'lit')
- }
+ foreground(()=>{
+   for(const x of [108.1,125.88])for(let i=0;i<6;i++){
+     const z=-397.5+i*2.08
+     slab(x-.69,x+.69,15.27,15.42,z-.65,z+.66,ink)
+     beam([x,15.4,z],[x,16.25,z],.44,i===4?blue:0x79989b,'iron',10)
+     beam([x,16.23,z],[x,16.34,z],.46,ink,'iron',12)
+     for(let j=0;j<3;j++)slab(x-.52+j*.28,x-.35+j*.28,15.42,15.45,z+.4,z+.58,i%3?light:blue,'lit')
+   }
+ })
  for(let i=0;i<5;i++){
    const z=-401+i*3.77
    slab(105.1,128.9,17.27,17.72,z,z+.31,ink)
-   for(const x of [110,121])slab(x,x+2.44,17.2,17.27,z,z+.28,i%3?light:grey,i%3?'lit':'iron')
+   for(const x of [110,121])slab(x,x+2.44,17.2,17.27,z,z+.28,i%3?light:grey,i%3?'lamp':'iron')
  }
  // Some of the signal drawers are still live. Missing panels reveal
  // connection looms and the instruments fixed to the surviving racks.
- for(let i=0;i<6;i++)for(const s of [-1,1]){
-   const z=-397.55+2.08*i,x=s<0?109:125
-   for(let j=0;j<2;j++){
-     const h=14.23+j*.51
-     slab(x-.081,x+.081,h,h+.47,z-.71,z+.71,i===2&&j?ink:0x635a54)
-     slab(x-.098,x+.098,h+.28,h+.35,z-.25,z+.25,ink)
-     if(j)for(let v=0;v<5;v++){
-       const b=z-.61+v*.074
-       slab(x-.11,x+.11,h+.12,h+.21,b,b+.04,i%3===2?grey:v===2?light:blue,'lit')
+ foreground(()=>{
+   for(let i=0;i<6;i++)for(const s of [-1,1]){
+     const z=-397.55+2.08*i,x=s<0?109:125
+     for(let j=0;j<2;j++){
+       const h=14.23+j*.51
+       slab(x-.081,x+.081,h,h+.47,z-.71,z+.71,i===2&&j?ink:0x635a54)
+       slab(x-.098,x+.098,h+.28,h+.35,z-.25,z+.25,ink)
+       if(j)for(let v=0;v<5;v++){
+         const b=z-.61+v*.074
+         slab(x-.11,x+.11,h+.12,h+.21,b,b+.04,i%3===2?grey:v===2?light:blue,'lit')
+       }
+     }
+     for(let j=0;j<6;j++){
+       const a=x+s*(2.22-.11*j)
+       slab(a-.036,a+.036,14.14,17.68,z-.5,z+.49,j===4?umber:ink)
+       beam([a,17.51,z],[a,15.07,z+.4],.043,j%3?grey:gold)
+     }
+     if(i%2===0){
+       const u=x+s*2.57
+       k.line([[u,17.68,z],[u-s*1.28,17.34,z],[x,16.66,z+.58],[x-s*.31,16.74,z+1.2],[x-s*.62,17.5,z+1.8]],.048,ink)
+       ivy.push([x+s*1.6,17.55,z+.41,.82,2.22,'z',0,-s])
      }
    }
-   for(let j=0;j<6;j++){
-     const a=x+s*(2.22-.11*j)
-     slab(a-.036,a+.036,14.14,17.68,z-.5,z+.49,j===4?umber:ink)
-     beam([a,17.51,z],[a,15.07,z+.4],.043,j%3?grey:gold)
-   }
-   if(i%2===0){
-     const u=x+s*2.57
-     k.line([[u,17.68,z],[u-s*1.28,17.34,z],[x,16.66,z+.58],[x-s*.31,16.74,z+1.2],[x-s*.62,17.5,z+1.8]],.048,ink)
-     ivy.push([x+s*1.6,17.55,z+.41,.82,2.22,'z',0,-s])
-   }
- }
+ })
  for(const x of [111.5,122.5]){
    slab(x-.05,x+.05,14.082,14.096,-401,-383,0xbaa158)
    for(let i=0;i<20;i++)slab(x+.24,x+.64,14.082,14.096,-401+i*.87,-400.91+i*.87,0x877962)
  }
- for(const z of [-394.39,-391.64]){
-   for(let i=0;i<6;i++){
-     const x=114.53+i*.83
-     slab(x,x+.79,14.26,14.89,z-.13,z+.13,i===1?grey:0x475359)
-     for(let j=0;j<4;j++)slab(x+.1,x+.68,14.36+j*.097,14.41+j*.097,z-.17,z+.17,i%4===2&&j===3?gold:ink,'iron')
+ foreground(()=>{
+   for(const z of [-394.39,-391.64]){
+     for(let i=0;i<6;i++){
+       const x=114.53+i*.83
+       slab(x,x+.79,14.26,14.89,z-.13,z+.13,i===1?grey:0x475359)
+       for(let j=0;j<4;j++)slab(x+.1,x+.68,14.36+j*.097,14.41+j*.097,z-.17,z+.17,i%4===2&&j===3?gold:ink,'iron')
+     }
    }
- }
- // Channel plot in luminous sounding contours. Outlying points denote the
- // last returning echoes from the ruined crossing.
- for(let i=0;i<8;i++){
-   const line=[]
-   for(let j=0;j<=29;j++){
-     const a=j*PI*2/29,r=(1+.17*sin(3*a+i*.12)+.14*cos(5*a))*(1-i*.116)
-     line.push([117+2.12*cos(a)*r,15.07+i*.149,-393+1.19*sin(a)*r])
+   // Channel plot in luminous sounding contours. Outlying points denote the
+   // last returning echoes from the ruined crossing.
+   for(let i=0;i<8;i++){
+     const line=[]
+     for(let j=0;j<=29;j++){
+       const a=j*PI*2/29,r=(1+.17*sin(3*a+i*.12)+.14*cos(5*a))*(1-i*.116)
+       line.push([117+2.12*cos(a)*r,15.07+i*.149,-393+1.19*sin(a)*r])
+     }
+     k.line(line,.021,i===7?light:0x87ffff,'lit')
    }
-   k.line(line,.021,i===7?light:0x87ffff,'lit')
- }
- for(let i=0;i<7;i++)beam([115.4+i*.56,15.05,-392],[115.4+i*.56,15.19+.48*sin(i)**2,-392],.04,light,'lit')
+   for(let i=0;i<7;i++)beam([115.4+i*.56,15.05,-392],[115.4+i*.56,15.19+.48*sin(i)**2,-392],.04,light,'lit')
+ })
  for(let j=0;j<6;j++){
    const x=107.6+j*3.63
    slab(x,x+.18,14,17.71,-382.83,-382.29,ink)

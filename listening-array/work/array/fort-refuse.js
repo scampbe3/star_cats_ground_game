@@ -156,7 +156,6 @@ export function yardWear(a){
  scraps(8.14,-16.88,.46,.69,5)
  scraps(-5.89,-1.06,.71,.44,4)
  scraps(8.39,.02,.83,.6,4)
- drainCart(a)
  // A frayed shop rag caught under the workbench lid.
  for(let i=0;i<5;i++){
    const p=(n,h,d)=>[-7.41+d+.022*(n%2),h,-14.78+.075*n]
@@ -165,74 +164,6 @@ export function yardWear(a){
       p(i,.67+.073*sin(i),-.015)],i===1?clay:rust)
  }
  if(k?.scene)apron(a)
-}
-
-// A portable jetting reel at the right-hand drain. Only the wheeled
-// frame has a collision volume. The loose hose lies flat on the apron.
-function drainCart({k,solid,bounds,rod,box,sheet}){
- const x=-3.45,z=6.35,paint=0x38716b,brass=0xd79940
- solid?.(...bounds(x-.81,x+.81,0,1.54,z-.66,z+.66))
- if(!k)return
- const p=(u,h,v)=>[x+.866*u+.5*v,h,z-.5*u+.866*v]
- const tube=(a,b,r,c,n=7)=>rod(p(...a),p(...b),r,c,n)
- const disc=(v,w,r,c)=>tube([0,.97,v],[0,.97,w],r,c,16)
- for(const v of [-.47,.47]){
-   tube([-.81,.27,v],[.81,.27,v],.093,paint)
-   for(const u of [-.65,.65]){
-     tube([u,.27,v],[0,.97,v],.068,paint)
-     tube([u,.2,v-.063],[u,.2,v+.063],.204,tar,10)
-     tube([u,.2,v-.076],[u,.2,v+.076],.115,tin,8)
-   }
-   tube([-.71,.27,v],[-1.06,1.06,v],.051,paint)
- }
- tube([-1.06,1.06,-.5],[-1.06,1.06,.5],.064,tar)
- for(const u of [-.71,.71])tube([u,.27,-.47],[u,.27,.47],.072,iron)
- for(let i=0;i<6;i++){
-   const v=-.33+.11*i
-   disc(v,v+.092,.49,0x252933)
- }
- disc(-.32,.32,.461,tar)
- for(const side of [-1,1]){
-   const v=side*.35
-   disc(v,v+side*.067,.611,brass)
-   disc(v+side*.061,v+side*.074,.506,rust)
-   for(let i=0;i<6;i++){
-     const t=i*PI/3+.14,d=v+side*.075
-     tube([0,.97,d],[.514*cos(t),.97+.514*sin(t),d],.034,brass,4)
-   }
-   disc(v,v+side*.188,.163,iron)
-   disc(v+side*.18,v+side*.21,.088,tin)
- }
- tube([0,.97,-.57],[.14,1.24,-.57],.047,iron)
- tube([.14,1.24,-.53],[.14,1.24,-.78],.056,tar)
- // Slack on the inboard side, with a weighted nozzle in the grate.
- const line=new T.CatmullRomCurve3([p(.41,.78,-.23),p(.74,.53,-.23),p(1.05,.12,-.23),
-    [-1.83,.065,5.24],[-1.67,.065,5.97],[-2.35,.065,6.08],[-2.62,.2,5.39],
-    [-2.35,.065,4.36],[-2.8,.065,3.82],[-3.68,.065,3.91],[-4.33,.16,4.33]
- ].map(q=>new T.Vector3(...q))).getPoints(50)
- for(let j=1;j<line.length;j++)rod(line[j-1].toArray(),line[j].toArray(),.067,tar,6)
- rod([-4.03,.13,4.13],[-4.34,.16,4.34],.093,brass,8)
- rod([-4.34,.04,4.34],[-4.34,.22,4.34],.126,iron,8)
-
- // The spare couplings are set out in a shallow tray by the other grille.
- box(3.84,5.14,.006,.218,5.13,5.76,rust)
- box(3.88,5.1,.216,.225,5.17,5.72,tar)
- for(const u of [3.88,5.08]){
-   box(u-.032,u+.032,.01,.233,5.11,5.78,iron)
-   rod([u,.21,5.43],[u,.47,5.43],.029,tin)
- }
- rod([3.88,.47,5.43],[5.08,.47,5.43],.039,tin)
- rod([4.33,.47,5.43],[4.63,.47,5.43],.06,tar,7)
- for(const u of [4.06,4.38,4.87]){
-   rod([u,.21,5.23],[u,.21,5.65],.121,tin,8)
-   rod([u,.21,5.25],[u,.21,5.33],.15,brass,8)
-   rod([u,.21,5.22],[u,.21,5.24],.083,tar,8)
- }
- sheet([[4.54,.28,5.34],[4.78,.29,5.34],[4.81,.24,5.09],[4.51,.24,5.09]],rag)
- sheet([[4.51,.24,5.09],[4.81,.24,5.09],[4.78,.04,5.03],[4.52,.11,5.02]],rag)
- rod([3.58,.12,4.37],[3.86,.12,4.63],.119,ash,8)
- rod([3.62,.12,4.4],[3.68,.12,4.46],.134,brass,8)
- rod([3.57,.12,4.36],[3.6,.12,4.39],.082,tar,8)
 }
 
 // A single translucent wear map follows the flat, 42 m high loading pad.
@@ -278,13 +209,33 @@ function apron({k,X,Y,Z}){
      ctx.stroke()
    }
  }
- stain(-3.46,6.34,1.46,.94,.37)
- stain(-3.55,4.18,1.23,.59,.24)
- stain(4.42,5.36,1.17,.57,.31)
- // Dust caught under the two heaps of broken stair treads.
- stain(10.18,1.85,1.39,1.31,.28)
- stain(13.22,2.04,1.71,1.45,.31)
- stain(11.93,3.22,2.37,.71,.18)
+ // Grease around the bike lift and the footprint of the collapse.
+ for(const [x,z,w,d] of [[4.64,7.88,1.19,.98],[-1.79,7.57,1.08,.7],
+   [1.47,7.55,2.4,.91],[1.36,7.44,1.83,.66],[3.4,11.8,2.11,1.09],[-1.89,11.84,1.02,.92],
+   [10.32,1.72,1.52,1.46],[13.98,2.17,2.49,1.57],[15.7,2.31,1.64,1.18],[11.78,5.9,2.21,3.83],
+   [-26.86,-1.14,1.26,1.2],[-29.13,-1.41,.72,1.36],[-27.1,1.14,1.34,.42],
+   [-16.2,8.25,2.02,.84],[-14,4,.71,.77],[-34.2,6.54,3.55,1.55],[-35.6,1.32,1.43,.89],[-35.4,-2.86,1.5,1.08]]){
+   stain(x,z,w,d,.31)
+ }
+ // Soft contact at the feet of the salvaged equipment. Bake these
+ // into the apron so no extra planes compete with the sand or grates.
+ for(const [x,z,w,d] of [[-3.74,4.68,.4,.31],[6.68,4.68,.4,.31],[1.41,7.55,1.89,.99],
+   [4.61,7.89,1.13,.83],[-1.88,7.64,1.09,.71],[1.63,7.55,2.03,1.2],
+   [3.3,11.96,2.22,.96],[-1.88,11.9,1.08,.88],[-13.46,-6.57,1.32,1.21],
+   [-11.65,-6.37,.76,.7],[-15.96,-6.34,1.26,.68],[-26.86,-1.14,1.66,1.5],[-29.12,-1.42,1.02,1.04],
+   [-27.23,1.07,1.9,.7],[-16.12,8.46,2.34,1.1],[-35.39,1.12,1.98,1.61]]){
+   ctx.save()
+   ctx.translate(x,z)
+   ctx.scale(w,d)
+   ctx.globalAlpha=1
+   const shade=ctx.createRadialGradient(0,0,.12,0,0,1)
+   shade.addColorStop(0,'#23191496')
+   shade.addColorStop(.5,'#2e211b59')
+   shade.addColorStop(1,'#37282000')
+   ctx.fillStyle=shade
+   ctx.fillRect(-1,-1,2,2)
+   ctx.restore()
+ }
  const tex=new T.CanvasTexture(map)
  tex.colorSpace=T.SRGBColorSpace
  const mat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,

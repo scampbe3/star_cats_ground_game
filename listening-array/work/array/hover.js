@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {makeBike} from './hover-model.js'
 import {bikeBay,makeCover} from './hover-service.js'
-import {ridePose,releasePose,rideWeapon,advanceRideWeapon,cancelRideWeapon} from './ride-pose.js'
-import {saddleTransfer} from './saddle-transfer.js'
+import {ridePose,releasePose,rideWeapon,advanceRideWeapon,cancelRideWeapon,rideBladeHint} from './ride-pose.js'
+import {saddleTransfer,beginRide,finishRide} from './saddle-transfer.js'
 import {bikeAudio} from './hover-audio.js'
 import {drive,landing,hitBoost,recharge,cruise} from './hover-drive.js'
 import {parkBike} from './layout.js'
@@ -14,6 +14,13 @@ export const garageEntry=[bay.x-2.22,bay.z-.89,-1.61,-.22,bay.y]
 
 export function fieldBike(scene,player,audio,map,obstacles,walls,range,hint){
  const bike=makeBike(),body=bike.root,cover=makeCover(),sound=bikeAudio(audio)
+ // The twin lenses share a dipped beam. Mount both ends to the frame so
+ // it follows the grade and turns with the bike even when the camera orbits.
+ const headlight=new T.SpotLight(0xffe2b2,0,32,.38,.62,0)
+ headlight.name='Bike headlight'
+ headlight.position.set(0,.8,1.56)
+ headlight.target.position.set(0,-.55,15)
+ body.add(headlight,headlight.target)
  const dial=document.getElementById('drive'),speed=document.getElementById('speed')
  const meter=document.getElementById('reserve'),status=document.getElementById('ignition')
  const shade=new T.Mesh(new T.PlaneGeometry(2.12,4.7),new T.MeshBasicMaterial({
@@ -31,7 +38,15 @@ export function fieldBike(scene,player,audio,map,obstacles,walls,range,hint){
  body.traverse(o=>o.castShadow=false)
  cover.position.set(bay.x,bay.y,bay.z)
  cover.rotation.y=bay.yaw
- const b={},eye=new T.Vector3(),dir=new T.Vector3()
+ const b={lift:0},eye=new T.Vector3(),dir=new T.Vector3()
+ let darkness=0
+ function setHeadlight(power){
+   darkness=power
+   const level=b.splash?0:b.lift*power
+   // Keep the light in the scene so switching it on never recompiles materials.
+   headlight.intensity=19*level
+   bike.glass.color.setScalar(.14+1.86*level)
+ }
  function bounds(){
    // Four overlapping sections keep the parked silhouette narrow across
    // diagonals. They also support jumping onto the saddle or rear rack.
@@ -59,6 +74,7 @@ export function fieldBike(scene,player,audio,map,obstacles,walls,range,hint){
      if(rear)plume.position.z=-1.26-b.flare*.34
    }
    bike.update(t,b.gear,b.lift,b.flare,b.speed)
+   setHeadlight(darkness)
  }
  function reset(parked){
    sound.stop()
@@ -102,14 +118,7 @@ export function fieldBike(scene,player,audio,map,obstacles,walls,range,hint){
    b.warning=0
    b.gear=b.launch?0:1
    b.transfer=saddleTransfer(player,body,g)
-   Object.assign(g,{riding:true,saddle:0,rideBlade:null,lookUntil:0,
-     jumpQueue:0,stepView:0,stepHold:0,coyote:0,speedY:0,air:0,aim:0,kick:0,raised:0,hold:0,
-     sprint:0,sprinting:false,crouched:false,crouch:0,jetTime:0,jetTrail:false,move:0,impact:0,
-     sighted:null,canClimb:false,bladeExit:null,drive:0,bank:0,pivot:0,turn:0,gaitSpeed:0})
-   g.velocity.set(0,0,0)
-   player.gun.parent.position.y=.952
-   hint.hidden=true
-   hint.textContent=''
+   beginRide(g,player,hint)
  }
  function control(code,g){
    if(b.transfer||b.stop||b.splash)return
@@ -117,7 +126,7 @@ export function fieldBike(scene,player,audio,map,obstacles,walls,range,hint){
      b.stop=true
      cancelRideWeapon(g)
    }
-   if(code==='KeyF'||code==='Mouse0'||code==='Mouse2')rideWeapon(g,code)
+   if(rideWeapon(g,code))return
    if((code==='ShiftLeft'||code==='ShiftRight')&&hitBoost(b))sound.cue('kick')
  }
  function leave(g){
@@ -126,12 +135,7 @@ export function fieldBike(scene,player,audio,map,obstacles,walls,range,hint){
    sound.stop()
    bounds()
    releasePose(player)
-   player.root.position.set(x,y,z)
-   player.root.rotation.set(0,g.yaw+PI,0,'YXZ')
-   Object.assign(g,{riding:false,saddle:0,rideBlade:null,draw:g.primary,floor:y,oldYaw:g.yaw,grounded:true,
-     jetAvailable:g.boots,stepHold:0,stepOnto:null,jetTrail:false,lastContact:g.time,rest:0,staminaLow:0})
-   dial.hidden=true
-   hint.textContent='';hint.hidden=true
+   finishRide(g,player,hint,dial,x,y,z)
  }
  function display(g){
    dial.hidden=!!g.hideHero
@@ -142,7 +146,7 @@ export function fieldBike(scene,player,audio,map,obstacles,walls,range,hint){
    if(status.textContent!==text)status.textContent=text
    const msg=b.stop?'Parking…':b.transfer?'Mounting…':b.hold?'Back on land   ·   Release throttle to ride':b.warning>g.time?'Find level ground with room to step off':
      b.launch?'Lifting off stand':g.rideBlade?.drawn?
-     (g.time<g.rideBlade.hintUntil?'Left click ×2   Foreswing → Backswing     ·     Right click   Backswing     ·     F   Sheath':''):
+     (g.time<g.rideBlade.hintUntil?rideBladeHint:''):
      g.time-b.start<8?'W / S   Throttle / reverse     ·     A / D   Steer     ·     Space   Brake     ·     F   Draw     ·     E   Park':''
    hint.hidden=!msg||!!g.hideHero
    if(hint.textContent!==msg)hint.textContent=msg
@@ -257,5 +261,5 @@ export function fieldBike(scene,player,audio,map,obstacles,walls,range,hint){
    }
    return true
  }
- return {reset,prompt,use,ride,control,idle,carry,state:b,body,cover}
+ return {reset,prompt,use,ride,control,idle,carry,state:b,body,cover,headlight,setHeadlight}
 }

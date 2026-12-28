@@ -27,6 +27,20 @@ export const basin={x:offsetX+craterT,z:offsetZ+craterS,radius:260}
 export function inBasin(x,z){
  return z>basin.z-basin.radius&&(x-basin.x)**2+(z-basin.z)**2<basin.radius**2
 }
+// The end of the wash beyond the cable bridge. Include the crumbling
+// shoulder in the dry area so the last safe footing is on level sand.
+export const sinkhole={x:offsetX-99,z:offsetZ+1337,radius:10.5}
+export function inSinkhole(x,z){
+ return abs(x-sinkhole.x)<sinkhole.radius&&(x-sinkhole.x)**2+(z-sinkhole.z)**2<sinkhole.radius**2
+}
+export function collapsedBed(x,z,y){
+ // A fluted opening, longer along the wash. The sandy lip gives
+ // way to broken rock and a nearly vertical drop below sea level.
+ const a=atan2(z,x)
+ const rim=hypot(.8*x,z+.14*x)-6.1+.44*sin(3*a)+.39*cos(5*a)+.29*sin(9*a)
+ return y-.38*smooth(2.2,0,rim)-2.1*smooth(.48,-.8,rim)
+   -32*smooth(-.54,-2.35,rim)-3.5*smooth(-2,-4,rim)
+}
 // Survey stations in metres. The gravel track stays low, while a
 // separate shelf on the west carries a suspension span to the mine.
 const knots=[[1100,11],[1140,3],[1190,46],[1245,33],[1300,15],[1355,34],
@@ -364,8 +378,12 @@ function rearScarp(s,t,y,g){
  // The missing section of the curtain opens onto the broken rim.
  // The rock drops onto the lower road just beyond the footings.
  if(s>1631&&s<1675&&t> -14){
+   // The rock has sheared back beside the torn end of the wall.
+   // Leave no narrow shelf around the outside of the lower yard.
+   const notch=smooth(-3,0,t)*smooth(11,9,t)
    const d=.707*(s+t-1650.64)+.42*sin(.57*s)+.21*g
-   const face=.16*smooth(0,1.87,d)+.66*smooth(.51,2.43,d)+.18*smooth(1.78,4.44,d)
+   const shoulder=.16*smooth(0,1.87,d)+.66*smooth(.51,2.43,d)+.18*smooth(1.78,4.44,d)
+   const face=mix(shoulder,smooth(.6,1.55,d),notch)
    const lip=mix(terraceY,min(y,16.3+.77*g+.49*sin(.27*t)),face)
    y=mix(y,lip,smooth(1631,1640,s)*smooth(1675,1661,s)*smooth(-14,-6,t)*smooth(18,12,t))
  }

@@ -1,6 +1,7 @@
-import {inQuay,quayEntry} from './quay-plan.js'
+import {inQuay,quayEntry,cradleEntry,berthsEntry} from './quay-plan.js'
+import {dockX,dockY,dockZ,inPit} from './dry-dock/plan.js'
 import {MathUtils} from 'three'
-import {inBasin,craterFloor} from './wastes-land.js'
+import {inBasin,craterFloor,inSinkhole} from './wastes-land.js'
 import {north} from './plains-plan.js'
 import {ground as coastLand} from './heights.js'
 import {bluffReturn} from './bluff-plan.js'
@@ -20,7 +21,30 @@ const middle=[-113.89,24.05,-251,-1.39,-.1]
 const last=[-105.8,26.25,-259.77,-1.57,0]
 const port=[-97.8,26.7,-260.1,-.52,.31]
 export const home=[-96.66,38.53,-268.75,-.29,-.037]
+export const dockEntry=[dockX-4.3,dockZ+22.9,-.17,.065,dockY]
+function dockRecovery(g,p){
+ // A partial foothold at the lip or on machinery is not a safe landing.
+ // Save the approach before Rose reaches the edge of either service pit.
+ if(g.grounded&&abs(p.y-dockY)<.02){
+   for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)
+     if(inPit(p.x-dockX+x*.8,p.z-dockZ+z*.8))return false
+   g.dockSafe=[p.x,p.z,g.yaw,g.pitch]
+ }
+ if(p.y>=dockY-5)return false
+ const [x,z,yaw,pitch]=g.dockSafe||dockEntry
+ p.set(x,dockY,z)
+ g.climb=null;g.catchTime=0
+ return reset(g,p,dockY,yaw,pitch)
+}
 export function recover(g,p){
+ if(g.inDryDock)return dockRecovery(g,p)
+ // Let Rose reach the bottom sea steps before recovering to dry paving.
+ if(p.x<=-185&&p.z>=-333&&p.z<=-163){
+   if(p.y> -15.05)return false
+   const [x,z,yaw,pitch,y]=p.z< -246?cradleEntry:berthsEntry
+   p.set(x,y,z)
+   return reset(g,p,y,yaw,pitch)
+ }
  if(inQuay(p.x,p.z)){
    if(p.y> -12.8)return false
    const [x,z,yaw,pitch,y]=quayEntry
@@ -31,7 +55,10 @@ export function recover(g,p){
  if(p.z>=332||p.z>=93&&p.x<0&&Math.hypot(p.x,p.z-224)>119||p.x< -25&&(p.z<93&&p.z> -76||p.x< -75&&p.z>north&&p.z<93||p.x< -110&&p.z>=93)){
    const dry=inBasin(p.x,p.z)
    if(g.grounded&&p.y>(dry?craterFloor-2:0)&&Math.abs(coastLand(p.x,p.z)-p.y)<.16){
-     g.plainSafe=[p.x,p.y,p.z]
+     // Hold the approach through the loose lip. If Rose parked here
+     // after riding in, prefer the dismount to a distant saved position.
+     const safe=g.plainSafe
+     if(!inSinkhole(p.x,p.z)||!safe||Math.hypot(p.x-safe[0],p.z-safe[2])>12)g.plainSafe=[p.x,p.y,p.z]
    }
    if(p.y<(dry?craterFloor-12:-13)){
      const [x,y,z]=g.plainSafe||[-30,coastLand(-30,40),40]
@@ -120,7 +147,7 @@ export function climb(g,keys,player,dt,audio){
  p.set(lerp(a.entry.x,l.x+gap*l.nx,start),lerp(a.entry.y,a.height,start),lerp(a.entry.z,l.z+gap*l.nz,start))
  player.root.rotation.y=turn(turn(a.yaw,yaw+PI,start),g.yaw+PI,leave)
  player.gun.parent.position.y=.952
- poseLadder(player,(a.height-l.base)/.74,start*(1-leave),remaining,g.time)
+ poseLadder(player,(a.height-l.base)/.74,start*(1-leave),remaining,g.time,g.handsFree)
  if(a.jump&&start===1&&!a.exit){
    p.x=l.x+.64*l.nx;p.z=l.z+.64*l.nz
    g.velocity.set(l.nx*4,0,l.nz*4)

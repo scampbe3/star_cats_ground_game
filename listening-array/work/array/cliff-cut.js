@@ -78,7 +78,7 @@ export function cliffCut(solid,k,ivy){
      k.slab(x-w-.035,x+.04,5.66,6.24,z-.68,z+.68,oxide,'wall')
      for(const d of [-w-.035,.035]){
        k.line([pt(3.6,3.8,d),pt(3.6,7.52,d),pt(1.72,10.54,d),pt(.08,10.54,d)],.107,iron)
-       k.line([pt(3.59,6.86,d),pt(3.59,7.51,d),pt(2.45,9.32,d)],.063,glow,'lit')
+       k.line([pt(3.59,6.86,d),pt(3.59,7.51,d),pt(2.45,9.32,d)],.063,glow,'lamp')
      }
    }
    if(!k)continue

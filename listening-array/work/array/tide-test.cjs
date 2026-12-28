@@ -222,12 +222,14 @@ function wastesTrips(){
      p.set(x,y,z)
      Object.assign(g,{floor:y,grounded:true,speedY:0,jumpQueue:0})
    }
-   function walk(x,z,y){
+   function walk(x,z,y,smooth=false){
      const distance=()=>Math.hypot(x-p.x,z-p.z)
      const end=frames+hz*(distance()/4+1)
      while(distance()>.19){
        g.yaw=Math.atan2(p.x-x,p.z-z)
+       const prev=p.y
        qa.movePlayer(1/hz)
+       if(smooth&&(!g.grounded||Math.abs(p.y-prev)>1.5/hz||p.y>42.17))fail('Rough crossing on buried flight')
        if(++frames>end||!Number.isFinite(p.x+p.y+p.z)||p.y<qa.waterAt(p.x,p.z)+1)fail('Blocked toward '+[x,z])
      }
      if(!g.grounded||Math.abs(p.y-(y??qa.ground(p.x,p.z)))>.09)fail('Lost floor toward '+[x,z])
@@ -285,32 +287,70 @@ function wastesTrips(){
    walk(...qa.onPlains(-1788,30.55))
    const low=t=>1348+6*Math.sin((t+64)*.053)+3*Math.cos((t+64)*.081)-3
    place(...qa.onPlains(-low(30),30))
-   for(let t=28;t>=-106;t-=2)trail(low(t),t)
+   for(let t=28;t>=-88;t-=2)trail(low(t),t)
+   // Walk through the dead end, then release movement during the fall.
+   const [pitX,pitZ]=qa.onPlains(-1337,-99)
+   if(qa.ground(pitX,pitZ)>-20||qa.waterAt(pitX,pitZ)>-20)fail('Shallow or flooded sinkhole')
+   g.yaw=Math.atan2(p.x-pitX,p.z-pitZ)
+   for(let i=0;i<4*hz&&p.y> -10;i++)qa.movePlayer(1/hz)
+   if(p.y> -10||g.grounded)fail('Blocked sinkhole')
+   qa.keys.KeyW=false
+   const safe=g.plainSafe
+   for(let i=0;i<hz;i++)qa.movePlayer(1/hz)
+   if(!g.grounded||p.x<pitX+9||p.x>pitX+13||Math.hypot(p.x-safe[0],p.y-safe[1],p.z-safe[2])>.1)
+     fail('Did not recover on the wash approach')
+   qa.keys.KeyW=true
    // The leaves must be solid while raised. Operate the actual switch
    // from the captain's cabin, check a partial rotation and the latch.
    place(...qa.onPlains(-1816,24))
    g.yaw=Math.PI
    for(let i=0;i<3*hz;i++)qa.movePlayer(1/hz)
    if(p.z>qa.onPlains(-1822.5,24)[1]||p.z<qa.onPlains(-1819,24)[1]||qa.bridge.position)fail('Raised bridge')
-   // Walk both ways between the fallen stringers. The old steps and
-   // upright rails must leave no invisible ledge above the rubble.
-   place(...qa.onPlains(-1599,-28.54))
-   g.velocity.set(0,0,0)
-   walk(...qa.onPlains(-1604.5,-28.54),42.23)
-   walk(...qa.onPlains(-1599,-28.54))
+   // Check the front of both rooms and their shared passage from
+   // the yard, plus the side door and front porch of the barracks.
+   for(const [x,z,u,v,end] of [[5.7,-15.33,16.1,-15.33,42.145],[12.55,-15.26,12.55,-6.4,42.145],
+     [5.8,-6.29,17.1,-6.29,42.145],[-22,18.7,-30,18.7,42.145],[-30,18.7,-30,12.8,42]]){
+     place(...qa.onPlains(-1600-z,x-40),x>10||x<-24?42.145:42)
+     g.velocity.set(0,0,0)
+     walk(...qa.onPlains(-1600-v,u-40),end)
+   }
+   for(const h of [.85,1.61]){
+     const [x,z]=qa.onPlains(-1622,-40.225)
+     const gap=qa.range(p.clone().set(x,42+h,z),p.clone().set(0,0,1),9)
+     if(Math.abs(gap-2.45)>.02)fail('Missing cover beside the dish')
+   }
+   // The bandits can pass behind the lift, through the gap under
+   // the landing and into either open bay of the ruined bungalow.
+   for(const [x,z,u,v,h] of [[-5.6,9.76,7.68,9.76,42],[.11,9.21,.11,15.52,42],
+     [14.1,6.38,20.4,6.38,42.119],[14.1,4.6,19.74,4.6,42.119]]){
+     const start=qa.onPlains(-1600-z,x-40)
+     place(...start,42)
+     g.velocity.set(0,0,0)
+     walk(...qa.onPlains(-1600-v,u-40),h)
+     walk(...start,42)
+   }
+   // Cross the buried treads in both directions, including the
+   // spread to the east. Check the entire walk for sudden bumps.
+   for(const [x,z,u,v] of [[11.46,-1,11.46,4.5],[13.82,-1,13.82,9.43],[8.75,2.3,17.25,2.3]]){
+     const a=qa.onPlains(-1600-z,x-40)
+     place(...a)
+     g.velocity.set(0,0,0)
+     walk(...qa.onPlains(-1600-v,u-40),x===11.46?42.07:42,true)
+     walk(...a,42,true)
+   }
    for(const t of [-29.92,-28,-26.08]){
      const [x,z]=qa.onPlains(-1600.5,t)
      const origin=p.clone().set(x,43,z)
      if(qa.range(origin,p.clone().set(0,0,1),3)<3)fail('Stair remnant above rubble')
    }
-   // Launch from the highest broken tread. The first landing must
+   // Launch from the crown of the rubble. The first landing must
    // still be out of reach even with a running double jump.
    qa.keys.KeyW=false
-   place(...qa.onPlains(-1602.14,-27.64),43.4)
+   place(...qa.onPlains(-1602.47,-26.17),43.4)
    g.grounded=false
    g.velocity.set(0,0,0)
    for(let i=0;i<hz;i++)qa.movePlayer(1/hz)
-   if(!g.grounded||p.y<42.75||p.y>42.92)fail('Missed the top slab')
+   if(!g.grounded||p.y<42.15||p.y>42.17)fail('Missed the rubble crown')
    const takeoff=p.y
    qa.keys.KeyW=true
    g.velocity.set(0,0,7.25)

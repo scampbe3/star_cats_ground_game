@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {onPlains} from './plains-bend.js'
 import {craterLane,westFork} from './wastes-land.js'
 import {ground} from './heights.js'
@@ -11,6 +12,9 @@ function site(s,t){
 // Same low, red-banded guide lights as the edge of the ore yard.
 // A few caps still glow. The rest have lost a lens or the whole head.
 export function waymarks(solid,k){
+ foreground(()=>guideLights(solid,k))
+}
+function guideLights(solid,k){
  k?.group('plainMine')
  for(const [s,h] of [[1165,.94],[1191,1.24],[1228,.41],
    [1251,.97],[1276,.65],[1300,1.02],[1323,1.24],[1373,.49],
@@ -21,7 +25,7 @@ export function waymarks(solid,k){
    const cap=(a,b,w,d,c,m='iron')=>k.slab(x-w,x+w,y+a,y+b,z-d,z+d,c,m)
    cap(-.62,Math.min(h,1.16),.26,.25,0x485256)
    if(h>.92)cap(.74,.92,.275,.28,0xb9412b)
-   if(h>1.12)cap(1.12,h,.305,.28,0xffce6e,'lit')
+   if(h>1.12)cap(1.12,h,.305,.28,0xffce6e,'lamp')
    else {
      cap(h-.01,h+.015,.211,.21,0x182226)
      const d=s%3?1:-1
@@ -43,7 +47,7 @@ export function waymarks(solid,k){
    band(h-.32,h-.12,.146,oxide)
    band(h-.12,h,.15,iron)
    if(h>1){
-     band(h,h+.21,.117,0xffce71,'lit')
+     band(h,h+.21,.117,0xffce71,'lamp')
      band(h+.21,h+.27,.15,turquoise)
    }
  }

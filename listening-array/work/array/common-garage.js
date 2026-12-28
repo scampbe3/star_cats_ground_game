@@ -1,5 +1,6 @@
 // Long Common's battery exchange and three-wheel tractor repair.
 // In the local shop frame, +v points out of the open bay onto the lane.
+import {foreground} from './foreground.js'
 import {CanvasTexture,RepeatWrapping,SRGBColorSpace} from 'three'
 import {fabric} from './fabric.js'
 import {workStand} from './hover-service.js'
@@ -45,33 +46,35 @@ export function commonGarage(solid,k,ivy,scene){
    stop(-12.27,-8.49,3.38,4.61,-6.11,-2.06)
    stop(-12.27,-8.49,3.38,4.61,1.21,1.49)
    stop(-9.01,-8.49,2.2,4.05,-.78,1.48)
-   stop(-1.86,-1.15,.16,1.49,-3.31,-.17)
+   foreground(()=>stop(-1.86,-1.15,.16,1.49,-3.31,-.17))
    stop(-1.2,9.88,1.13,3.79,-5.91,-5.29)
-   // The suspended tread surrounds a through-bore. Short strips follow
-   // the tilt, leaving room for a shot between the two sidewalls.
-   for(let i=-5;i<5;i++){
-     const u=(i+.5)*.2,v=2.78-.224*u
-     const h=Math.sqrt(1-u*u),gap=Math.sqrt(Math.max(0,.48**2-u*u))
-     const rubber=(a,b)=>stop(6.63+u,6.83+u,2.11+a,2.11+b,v-.394,v+.394)
-     if(gap){rubber(-h,-gap);rubber(gap,h)}
-     else rubber(-h,h)
-   }
-   stop(6.58,6.88,3.55,4.88,2.58,2.98)
-   for(const d of [-1,1])for(let i=0;i<4;i++){
-     const u=6.73+d*(i+.5)*.18,v=2.78-d*(i+.5)*.045
-     stop(u-.116,u+.116,3.39-i*.22,3.68-i*.22,v-.07,v+.07)
-   }
+   foreground(()=>{
+     // The suspended tread surrounds a through-bore. Short strips follow
+     // the tilt, leaving room for a shot between the two sidewalls.
+     for(let i=-5;i<5;i++){
+       const u=(i+.5)*.2,v=2.78-.224*u
+       const h=Math.sqrt(1-u*u),gap=Math.sqrt(Math.max(0,.48**2-u*u))
+       const rubber=(a,b)=>stop(6.63+u,6.83+u,2.11+a,2.11+b,v-.394,v+.394)
+       if(gap){rubber(-h,-gap);rubber(gap,h)}
+       else rubber(-h,h)
+     }
+     stop(6.58,6.88,3.55,4.88,2.58,2.98)
+     for(const d of [-1,1])for(let i=0;i<4;i++){
+       const u=6.73+d*(i+.5)*.18,v=2.78-d*(i+.5)*.045
+       stop(u-.116,u+.116,3.39-i*.22,3.68-i*.22,v-.07,v+.07)
+     }
+   })
    stop(-1.85,10.08,4.77,5.71,2.38,3.08)
    stop(-1.83,10.07,5.12,5.66,1.94,2.29)
    stop(9.45,10.06,.16,1.22,-4.29,.28)
-   tractorHull(solid)
+   foreground(()=>tractorHull(solid))
    return
  }
  const kit={B,L,F,P,vine,mul:k.mul}
  canopy(kit)
  exchange(kit)
  workshop(kit)
- tractor(kit,scene)
+ foreground(()=>tractor(kit,scene))
  wreck(kit)
  service(kit)
 }
@@ -120,14 +123,14 @@ function canopy({B,L,P,F,vine}){
    B(u-.11,u+.11,.24,1.13,2.06,2.34,ochre)
    for(const y of [.38,.72])B(u-.12,u+.12,y,y+.112,2.05,2.35,ink)
    L([u+.28*s,2.85,2.88],[u+.28*s,2.85,3.12],.35,iron,12)
-   L([u+.28*s,2.85,3.12],[u+.28*s,2.85,3.24],.285,glow,12,'lit')
+   L([u+.28*s,2.85,3.12],[u+.28*s,2.85,3.24],.285,glow,12,'lamp')
    for(const d of [-1,1])L([u+.28*s+d*.1,2.56,3.25],[u+.28*s+d*.1,3.14,3.25],.018,brass)
    L([u+.28*s-.29,2.85,3.25],[u+.28*s+.29,2.85,3.25],.018,brass)
  }
  for(const u of [-.89,2.4,5.69,8.98]){
    const disc=(a,b,r,c,m)=>L([u,a,5.42],[u,b,5.42],r,c,16,m)
    disc(5.55,5.69,.55,iron);disc(5.47,5.56,.48,brass)
-   disc(5.33,5.48,.41,glow,'lit');disc(5.29,5.34,.22,0xffedb1,'lit')
+   disc(5.33,5.48,.41,glow,'lamp');disc(5.29,5.34,.22,0xffedb1,'lamp')
  }
  for(let j=0;j<4;j++)B(-1.86,10.06,5.12+j*.14,5.246+j*.14,2.05,2.19,j?0x627976:iron)
  for(let j=0;j<20;j++){
@@ -151,13 +154,15 @@ function canopy({B,L,P,F,vine}){
    B(u-.06,u+.06,4.76,5.35,2.47,3.036,u>6&&u<7?iron:brass)
    for(const y of [4.89,5.18])L([u,y,3.01],[u,y,3.078],.04,black)
  }
- L([6.73,4.58,2.43],[6.73,4.58,3.13],.326,ochre,12)
- L([6.73,4.58,3.14],[6.73,4.58,3.19],.183,black,10)
- for(const d of [-1,1]){
-   L([6.73+d*.118,4.46,2.78],[6.73+d*.095,3.8,2.78],.031,iron)
-   L([6.73,3.63,2.78],[6.73+d*.83,2.6,2.78-d*.21],.055,brass)
- }
- L([6.73,3.82,2.78],[6.73,3.55,2.78],.143,ochre)
+ foreground(()=>{
+   L([6.73,4.58,2.43],[6.73,4.58,3.13],.326,ochre,12)
+   L([6.73,4.58,3.14],[6.73,4.58,3.19],.183,black,10)
+   for(const d of [-1,1]){
+     L([6.73+d*.118,4.46,2.78],[6.73+d*.095,3.8,2.78],.031,iron)
+     L([6.73,3.63,2.78],[6.73+d*.83,2.6,2.78-d*.21],.055,brass)
+   }
+   L([6.73,3.82,2.78],[6.73,3.55,2.78],.143,ochre)
+ })
 }
 
 function exchange({B,L,F,vine}){
@@ -170,8 +175,8 @@ function exchange({B,L,F,vine}){
    const p=(f,y,t=.018)=>edge(i,y,t).map((x,j)=>x+(edge(i+1,y,t)[j]-x)*f)
    for(let j=0;j<(i===1?4:1);j++){
      const a=j/(i===1?4:1),b=(j+1)/(i===1?4:1)
-     F([p(a,5.31),p(b,5.31),p(b,6.76),p(a,6.76)],j===2?0xe69f52:0xffce7e,'lit')
-     F([p(a,5.96,.029),p(b,5.8,.029),p(b,6.38,.029),p(a,6.64,.029)],0xffe6a7,'lit')
+     F([p(a,5.31),p(b,5.31),p(b,6.76),p(a,6.76)],j===2?0xe69f52:0xffce7e,'window')
+     F([p(a,5.96,.029),p(b,5.8,.029),p(b,6.38,.029),p(a,6.64,.029)],0xffe6a7,'window')
      L(p(a,5.27,.059),p(a,6.98,.059),.06,iron)
    }
    L(edge(i,6.32,.072),edge(i+1,6.32,.072),.039,iron)
@@ -253,7 +258,7 @@ function workshop({B,L,F,vine}){
  }
  for(const u of [.55,6.28])for(const v of [-3.66,.21]){
    B(u-1.33,u+1.33,5.36,5.7,v-.18,v+.18,iron)
-   B(u-1.26,u+1.26,5.31,5.36,v-.129,v+.129,glow,'lit')
+   B(u-1.26,u+1.26,5.31,5.36,v-.129,v+.129,glow,'lamp')
  }
  for(let i=0;i<4;i++){
    const v=.89-i*1.79
@@ -262,11 +267,13 @@ function workshop({B,L,F,vine}){
    for(let j=0;j<8;j++)B(10.76,10.86,2.23+j*.23,2.34+j*.23,v-1.31,v-.1,0x536664)
  }
  // Spare hydraulic oil, scuffed parking marks and grated drains.
- for(let i=0;i<3;i++){
-   const v=-2.92+i*1.11
-   L([-1.53,.16,v],[-1.53,1.42,v],.414,i?rust:teal,12,'wall')
-   for(const y of [.24,1.34,.61])L([-1.53,y,v],[-1.53,y+.088,v],.431,y>.3&&y<1?ivory:iron,12)
- }
+ foreground(()=>{
+   for(let i=0;i<3;i++){
+     const v=-2.92+i*1.11
+     L([-1.53,.16,v],[-1.53,1.42,v],.414,i?rust:teal,12,'wall')
+     for(const y of [.24,1.34,.61])L([-1.53,y,v],[-1.53,y+.088,v],.431,y>.3&&y<1?ivory:iron,12)
+   }
+ })
  for(const u of [-.18,4.9]){
    for(let i=0;i<12;i++){
      const v=-3.76+i*.737
@@ -402,7 +409,7 @@ function tractor(kit,scene){
    line([d*1.724,2.477,2.068],[d*1.724,2.477,-2.18],.027,0x862e1c)
    for(const z of [-1.45,-.33,1.27])line([d*.42,2.716,z],[d*1.411,2.716,z],.012,0x93745d)
  }
- // Oversized slatted grille, lens cluster and rotating beacons.
+ // The tractor is parked for repairs. Its lenses and beacons are unpowered.
  const front=(a,y)=>[a,y,2.44-.674*(y-1.94)]
  panel([front(-.93,1.96),front(.93,1.96),front(.93,2.43),front(-.93,2.43)],black)
  for(let i=0;i<5;i++){
@@ -411,9 +418,9 @@ function tractor(kit,scene){
  }
  for(const s of [-1,1]){
    line([s*1.32,1.46,2.33],[s*.73,1.46,2.33],.141,ink)
-   line([s*1.27,1.46,2.43],[s*.78,1.46,2.43],.064,glow,6,'lit')
+   line([s*1.27,1.46,2.43],[s*.78,1.46,2.43],.064,0x627476,6)
    line([s*1.1,2.66,.92],[s*1.1,2.87,.92],.17,iron,8)
-   line([s*1.1,2.87,.92],[s*1.1,3.01,.92],.142,glow,8,'lit')
+   line([s*1.1,2.87,.92],[s*1.1,3.01,.92],.142,0x824324,8)
    line([s*.43,2.728,1.62],[s*.43,2.728,-1.77],.058,rust)
    // Side louvers and worn white fleet stripe.
    const side=(h,z)=>[s*(1.98-(h-1.94)*.43),h,z]
@@ -504,7 +511,7 @@ function service({L,F,B,vine}){
    }
  }
  B(9.66,10.06,2.92,3.04,-4.39,.38,black)
- B(9.7,9.78,2.869,2.92,-4.29,.26,glow,'lit')
+ B(9.7,9.78,2.869,2.92,-4.29,.26,glow,'lamp')
  // Air hose coiled on the post, the compressor line feeding it from behind.
  for(const x of [-1.98,-1.97])for(let i=0;i<18;i++){
    const p=t=>[x+.216*cos(t*.349),1.45+.42*sin(t*.349),3.03+(x+1.98)*6]
@@ -528,3 +535,4 @@ function service({L,F,B,vine}){
    for(let i=0;i<12;i++)F([[x,y,z],p(i),p(i+1)],x>3?0x776954:0x857768,'floor')
  }
 }
+

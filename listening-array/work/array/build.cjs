@@ -14,7 +14,10 @@ const shared=[
  part('const obstacles=','function addGroundActor(')
    .replace('X-r);pos.z','coastEdge(pos.z,pos.y)-r);pos.z')
    .replace('limit=120,padded=false','limit=120,padded=false,skipBike=false')
-   .replace('const box=shapes[item.id]',`if(item.safety || (skipBike && item.bike) || (padded ? item.cameraPass : item.glass))continue
+   // Boarding also uses padded rays, but must still respect solid foreground equipment.
+   .replace('const box=shapes[item.id]',`if(item.safety || (skipBike && (item.bike || item.skimmer)))continue
+   if(padded && !skipBike && item.cameraFade)continue
+   if(padded ? item.cameraPass : item.glass)continue
    const box=shapes[item.id]`)
    .replace('if(ray.intersectBox(box,point))',`if(item.rayRange){
      const hit=item.rayRange(p,dir,len,padded?.17:0)
@@ -38,14 +41,17 @@ const shared=[
  part('function interruptGuard()','function camera()')
    .replace("if(mode!=='play'||player.death||!e.deltaY)", "if(g.riding||mode!=='play'||player.death||!e.deltaY)"),
  part('function shoot(power','function bolt(e,')
-   .replace(' const previousRoll=g.roll', ' if(g.riding){bikeFrame(dt);return}\n if(g.ladder){ladderFrame(dt);return}\n const previousRoll=g.roll')
+   .replace(' const previousRoll=g.roll', ' if(g.riding){rideFrame(dt);return}\n if(g.ladder){ladderFrame(dt);return}\n const previousRoll=g.roll')
 ].join('\n').replace('function movePlayer(dt)','function stepPlayer(dt)')
+ .replace('function range(', 'function coastRange(')
+ .replace('function collide(', 'function coastCollide(')
+ .replaceAll('scene.add(', 'activeScene.add(')
 const keydown=part('   e.preventDefault();keys[e.code]=true','   if(e.code===\'KeyP\')').replace(/.*KeyQ.*\n|.*Tab.*\n/g,'')
 const mouse=part(' canvas.onauxclick','\n}\nasync function init()')
  .replace('if(!document.pointerLockElement)', `if(g.ladder)return
    if(g.riding){
      e.preventDefault()
-     bike.control('Mouse'+e.button,g)
+     vehicle().control('Mouse'+e.button,g)
      return
    }
    if(!document.pointerLockElement)`)
@@ -53,7 +59,10 @@ const mouse=part(' canvas.onauxclick','\n}\nasync function init()')
  .replace('const sensitivity=', 'if(g.riding&&(e.movementX||e.movementY))g.lookUntil=g.time+1.18\n  const sensitivity=')
 const state=part(' g={hp:100',' player.root.position.set(0,0,14)')
 const entry=read('play.js').replace('/*PLAYER*/',()=>shared)
- .replace('/*STATE*/',()=>state).replace('/*ACTIONS*/',()=>keydown).replace('/*POINTER*/',()=>mouse)
+ .replace('/*POINTER*/',()=>mouse.replace('canvas.onmousedown=e=>{','canvas.onmousedown=e=>{if(passage.busy)return;')
+    .replace('window.onmousemove=e=>{','window.onmousemove=e=>{if(passage.busy)return;')
+    .replace("window.addEventListener('wheel',wheelSlot","window.addEventListener('wheel',e=>{if(!passage.busy)wheelSlot(e)}"))
+ .replace('/*STATE*/',()=>state).replace('/*ACTIONS*/',()=>keydown)
 const alias={
   './ground.js':'terrain.js','./world.js':'layout.js'
 }

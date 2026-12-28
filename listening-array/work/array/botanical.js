@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
 import {patch} from './botany.js'
 import {maple} from './maple.js'
@@ -311,7 +312,7 @@ export function botanical(solid,k,ivy,scene){
            beam(P(t,r,h+.08),P(t,r+.03,h+.85),.135,0x7d8751,'iron',6)
            beam(P(t,r+.03,h+.73),P(t,r+.03,h+.84),.139,brass,'iron',6)
          }
-         if(j===2||j===7)beam(P(a,r+.1,h),P(b,r+.1,h),.041,amber,'lit')
+         if(j===2||j===7)beam(P(a,r+.1,h),P(b,r+.1,h),.041,amber,'lamp')
        }
      }
      const rib=cassettes.includes(i)||cassettes.includes(i-1)
@@ -346,21 +347,23 @@ export function botanical(solid,k,ivy,scene){
    }
    // Both watering heads pivot from the tank's front cassette frames.
    const heads=[]
-   for(const [a,b,r] of [beds[0],beds[2]]){
-     const angle=(a+b)*.5
-     const arm=(v,y,u=0)=>[v*sin(angle)+u*cos(angle),y,v*cos(angle)-u*sin(angle)]
-     pipe([arm(3.26,5.42),arm(4.37,4.22),arm(6.26,4.58),arm(r,3.51),arm(r,3.15)],.22,white,'shell')
-     pipe([arm(3.28,5.22),arm(4.66,3.9),arm(5.52,4.05),arm(6.26,4.58)],.052,coal)
-     for(const [u,y] of [[4.37,4.22],[6.26,4.58],[r,3.51]]){
-       beam(arm(u,y,-.26),arm(u,y,.26),.263,coal,'iron',10,true)
-       beam(arm(u,y,-.28),arm(u,y,.28),.15,brass,'iron',10,true)
+   foreground(()=>{
+     for(const [a,b,r] of [beds[0],beds[2]]){
+       const angle=(a+b)*.5
+       const arm=(v,y,u=0)=>[v*sin(angle)+u*cos(angle),y,v*cos(angle)-u*sin(angle)]
+       pipe([arm(3.26,5.42),arm(4.37,4.22),arm(6.26,4.58),arm(r,3.51),arm(r,3.15)],.22,white,'shell')
+       pipe([arm(3.28,5.22),arm(4.66,3.9),arm(5.52,4.05),arm(6.26,4.58)],.052,coal)
+       for(const [u,y] of [[4.37,4.22],[6.26,4.58],[r,3.51]]){
+         beam(arm(u,y,-.26),arm(u,y,.26),.263,coal,'iron',10,true)
+         beam(arm(u,y,-.28),arm(u,y,.28),.15,brass,'iron',10,true)
+       }
+       beam(arm(r,3.24),arm(r,3),.39,white,'shell',12,true)
+       beam(arm(r,3.04),arm(r,2.96),.419,brass,'iron',12,true)
+       const head=arm(r,2.96)
+       heads.push(head)
+       hit(head[0]-.35,head[0]+.35,2.96,3.67,head[2]-.35,head[2]+.35)
      }
-     beam(arm(r,3.24),arm(r,3),.39,white,'shell',12,true)
-     beam(arm(r,3.04),arm(r,2.96),.419,brass,'iron',12,true)
-     const head=arm(r,2.96)
-     heads.push(head)
-     hit(head[0]-.35,head[0]+.35,2.96,3.67,head[2]-.35,head[2]+.35)
-   }
+   })
    if(k)keep(mist(scene,clock,p,heads,rnd))
    // Shade cloth over the rear beds, rigged to the roof out of the way
    // of Rose on the upper flight of stairs.
@@ -386,15 +389,17 @@ export function botanical(solid,k,ivy,scene){
      grate(.145,lerp(a,b,.44),0x726d5e)
    }
    // Park the trestle in the outer aisle, past the front bed's end.
-   const lx=4.74,lz=9.86
-   for(const u of [lx-.38,lx+.38])for(const v of [lz-.625,lz+.625]){
-     beam([u,.12,v],[u,2.33,lz],.06,white,'iron',4,true)
-     if(u<lx)for(let j=0;j<7;j++){
-       const z=lerp(v,lz,(.28+j*.28)/2.21)
-       beam([u,.4+j*.28,z],[u+.76,.4+j*.28,z],.05,plaster)
+   foreground(()=>{
+     const lx=4.74,lz=9.86
+     for(const u of [lx-.38,lx+.38])for(const v of [lz-.625,lz+.625]){
+       beam([u,.12,v],[u,2.33,lz],.06,white,'iron',4,true)
+       if(u<lx)for(let j=0;j<7;j++){
+         const z=lerp(v,lz,(.28+j*.28)/2.21)
+         beam([u,.4+j*.28,z],[u+.76,.4+j*.28,z],.05,plaster)
+       }
      }
-   }
-   hit(lx-.425,lx+.425,.12,2.36,lz-.64,lz+.64)
+     hit(lx-.425,lx+.425,.12,2.36,lz-.64,lz+.64)
+   })
    for(const a of [-2.45,-2.84,1.06,2.4,-.47,.63]){
      const [x,,z]=P(a,13.76,0)
      shrub(x,.13,z,2.4,2.89);rosette(x,.12,z,2.46)
@@ -666,7 +671,9 @@ export function botanical(solid,k,ivy,scene){
        }
      }
    }
-   for(let i=0;i<5;i++)locker(5.12+1.38*i,-8.42,1.38,2.88,i)
+   foreground(()=>{
+     for(let i=0;i<5;i++)locker(5.12+1.38*i,-8.42,1.38,2.88,i)
+   })
    // A failed tiled partition between two disused shower stations.
    for(const x of [4.72,8.12,11.52]){
      const broken=x===8.12,h=broken?1.23:2.57
@@ -717,33 +724,35 @@ export function botanical(solid,k,ivy,scene){
    locker(-10.64,4.67,.96,2.62,6)
 
    // Corroded pressed-metal bench on two stone feet by the indoor pool.
-   const bx=-6.04,bz=-10.93
-   hit(bx-1.81,bx+1.81,.12,.64,bz-.44,bz+.41,{noClimb:false})
-   hit(bx-1.8,bx+1.8,.63,1.41,bz-.51,bz-.34)
-   for(const u of [-1.33,1.33]){
-     const x=bx+u
-     box(x-.16,x+.16,.12,.54,bz-.35,bz+.31,0x8e8879)
-     pipe([[x,.42,bz+.18],[x,.52,bz-.38],[x,1.4,bz-.58]],.082,oxide)
-     pipe([[x,.54,bz+.24],[x,.84,bz+.23],[x,.88,bz-.42]],.043,coal)
-   }
-   for(let j=0;j<3;j++){
-     const x=bx-1.8+1.21*j
-     box(x,x+1.16,.53,.64,bz-.38,bz+.4,patina,'wall')
-     const back=(u,h)=>[x+u,.63+h,bz-.37-.24*h]
-     const height=j===2?.54:.81
-     const panel=[back(0,0),back(1.16,0),back(1.16,height-.12),back(.99,height),back(.12,height),back(0,height-.11)]
-     foil(panel,j===1?0x546766:patina,'wall')
-     pipe(panel.slice(1),.039,oxide)
-     for(let m=0;m<7;m++){
-       const v=.17+.135*m
-       beam(back(v,.125),back(v,height-.17),.028,shadow)
-       beam([x+v,.645,bz-.18],[x+v,.645,bz+.24],.022,shadow)
+   foreground(()=>{
+     const bx=-6.04,bz=-10.93
+     hit(bx-1.81,bx+1.81,.12,.64,bz-.44,bz+.41,{noClimb:false})
+     hit(bx-1.8,bx+1.8,.63,1.41,bz-.51,bz-.34)
+     for(const u of [-1.33,1.33]){
+       const x=bx+u
+       box(x-.16,x+.16,.12,.54,bz-.35,bz+.31,0x8e8879)
+       pipe([[x,.42,bz+.18],[x,.52,bz-.38],[x,1.4,bz-.58]],.082,oxide)
+       pipe([[x,.54,bz+.24],[x,.84,bz+.23],[x,.88,bz-.42]],.043,coal)
      }
-     for(let m=0;m<6;m++){
-       const u=rnd(.01,1.04)
-       foil([[x+u,.644,bz-.359],[x+u+.113,.644,bz-.359],[x+u+.042,.63+rnd(.09,.29),bz-.378]],oxide,'wall')
+     for(let j=0;j<3;j++){
+       const x=bx-1.8+1.21*j
+       box(x,x+1.16,.53,.64,bz-.38,bz+.4,patina,'wall')
+       const back=(u,h)=>[x+u,.63+h,bz-.37-.24*h]
+       const height=j===2?.54:.81
+       const panel=[back(0,0),back(1.16,0),back(1.16,height-.12),back(.99,height),back(.12,height),back(0,height-.11)]
+       foil(panel,j===1?0x546766:patina,'wall')
+       pipe(panel.slice(1),.039,oxide)
+       for(let m=0;m<7;m++){
+         const v=.17+.135*m
+         beam(back(v,.125),back(v,height-.17),.028,shadow)
+         beam([x+v,.645,bz-.18],[x+v,.645,bz+.24],.022,shadow)
+       }
+       for(let m=0;m<6;m++){
+         const u=rnd(.01,1.04)
+         foil([[x+u,.644,bz-.359],[x+u+.113,.644,bz-.359],[x+u+.042,.63+rnd(.09,.29),bz-.378]],oxide,'wall')
+       }
      }
-   }
+   })
    // Broken lips, stained stone and a pair of planters gone to gravel.
    for(const [x,z,w] of [[.05,5.47,2.6],[-13,3.9,2.4],[-16.48,-4.2,2.8],[8.1,3.19,1.84],[12.67,2.6,2.61],[-12.94,-.31,1.49],
       [-1.32,-9.04,1.63],[1.98,.06,1.82],[14.52,-2.54,1.11],[-16.45,10.51,2.91],[16.83,-12,2.18]]){

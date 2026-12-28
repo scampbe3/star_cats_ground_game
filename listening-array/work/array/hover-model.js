@@ -10,7 +10,7 @@ const color=(c,f)=>new T.Color(c).multiplyScalar(f)
 
 // Pepper the enamels with worn dark edges, runs of rust and fine scuffs.
 // A small, mipmapped swatch gives the moving model a stable pattern at range.
-function patina(){
+export function patina(){
  const size=512,data=new Uint8Array(size*size*4)
  let seed=314
  function rand(){seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296}
@@ -34,7 +34,7 @@ function patina(){
  return map
 }
 
-function batch(){
+export function batch(){
  const pos=[],rgb=[],uv=[],idx=[],normal=[]
  function face(points,c,tris){
    const start=pos.length/3,tint=new T.Color(c)
@@ -392,11 +392,13 @@ function rag(root,metal){
 export function makeBike(){
  const root=new T.Group()
  root.name='Salvaged hover bike'
- const frame=batch(),lamps=batch(),exhaust=batch()
+ const frame=batch(),lamps=batch(),lenses=batch(),exhaust=batch()
  const metal=new T.MeshLambertMaterial({vertexColors:true,map:patina(),side:T.DoubleSide})
  const light=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+ const glass=light.clone()
+ glass.color.setScalar(.14)
  const fire=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
- chassis(frame);fairing(frame,lamps);controls(frame,lamps)
+ chassis(frame);fairing(frame,lenses);controls(frame,lamps)
  saddle(frame);cargo(frame,lamps)
  const cloth=rag(root,metal)
  const rotors=[true,false].map(front=>{
@@ -408,6 +410,7 @@ export function makeBike(){
  })
  const gearLegs=[[.31,.46],[-.31,.46],[0,-.54]].map(([x,z])=>landingGear(frame,root,metal,x,z))
  frame.mesh(root,'Enamel and worn metal',metal)
+ lenses.mesh(root,'Headlight lenses',glass)
  lamps.mesh(root,'Running lamps',light)
  exhaust.mesh(root,'Lift coils',fire)
  function update(t,gear,power,boost,speed){
@@ -424,5 +427,5 @@ export function makeBike(){
    }
  }
  update(0,0,0,0,0)
- return {root,update}
+ return {root,update,glass}
 }

@@ -284,6 +284,7 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
  }
  // Ray sweeps use the projectile radius and stop at the first face. The
  // same sweep keeps the throw from starting inside cover beside the hand.
+ const contactNormal=V()
  function sweep(p,move,from=0,to=0){
    const length=move.length(),dir=ray.set(p,move).direction.normalize()
    let fraction=1,normal=null,surface=null,shift=0
@@ -318,8 +319,12 @@ export function createEquipment({scene,player,range,clearLine,tracer,glow,effect
      }
    }
    let d=length*fraction
-   const at=groundRange(p,dir,d,radius)
-   if(at<d){d=at;surface=null;normal=slope(p.x+dir.x*d,p.z+dir.z*d,V())}
+   // An interior sweep can hit a vertical face before the floor.
+   const at=groundRange(p,dir,d,radius,contactNormal.set(0,0,0))
+   if(at<d){
+     d=at;surface=null
+     normal=contactNormal.lengthSq()?contactNormal.clone():slope(p.x+dir.x*d,p.z+dir.z*d,V())
+   }
    // Low perimeter rails deflect a low throw. A high arc may leave the deck.
    for(const axis of ['x','z']){
      const sign=Math.sign(dir[axis]),bound=(axis==='x'?(sign<0?westLimit(p.z):X):sign>0?south:Z)+.48

@@ -113,7 +113,7 @@ function civilWorks(solid,k,ivy){
  for(let i=0;i<5;i++){
    const z=-502.82-i
    slab(183,188,11.51,11.81,z-.19,z,slate,'wall')
-   if(i%2===0)slab(183.16,184.68,11.42,11.52,z-.18,z-.01,0xc6f0db,'lit')
+   if(i%2===0)slab(183.16,184.68,11.42,11.52,z-.18,z-.01,0xc6f0db,'lamp')
  }
  // Fractured concrete jambs and delaminated reinforcing bars at the opening.
  for(const s of [-1,1]){

@@ -1,8 +1,12 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
+import {crosscut} from './crosscut/index.js'
+import {crosscutPlan} from './crosscut/collision.js'
+import {dryness,dryCrown,fanScale,weatherTrail} from './highland-foliage.js'
 import {fabric} from './fabric.js'
 import {patch} from './botany.js'
 import {cloudPine} from './cloud-pine.js'
-import {station,highlandGround as ground,driveDistance} from './highland-plan.js'
+import {station,highlandGround as ground,driveDistance,vergeClearance} from './highland-plan.js'
 import {ridgeHouse} from './ridge-house.js'
 import {geology,strata,random} from './highland-stone.js'
 import {garden,gardenPlan,tendril,blossoms} from './highland-garden.js'
@@ -39,6 +43,7 @@ function plan(solid){
  for(const [x,z,w,d,h] of portal)solid(x-w*.84,x+w*.84,31,h,z-d*.89,z+d*.89)
  solid(369,385,55.1,60.14,-605.3,-598.5)
  gardenPlan(solid)
+ crosscutPlan(solid)
 }
 // A tapering trunk supports flat, windswept heads of leaf clusters.
 function woodland(k,rnd){
@@ -68,6 +73,12 @@ function woodland(k,rnd){
  }
  function crown(x,y,z,r){
    const base=0x738f35
+   const fan=fanScale(x,y,z)
+   // Consume the same random sequence even on bare branches. Later
+   // rocks and ground cover depend on it.
+   const leafFace=(points,color)=>{if(fan>.1)face(points,dryCrown(color,x,z),'iron')}
+   // Draw the leaf clusters in towards their twig as the crown thins.
+   r*=fan
    for(let i=0;i<6;i++){
      const angle=i*2.4,reach=r*rnd(.14,.91)
      const a=x+reach*cos(angle),b=z+reach*sin(angle),h=y+r*rnd(-.31,.27)
@@ -75,15 +86,20 @@ function woodland(k,rnd){
      const leaf=(v,u,d)=>[a+u*w*cos(v),h+d*w,b+u*w*sin(v)]
      for(let j=0;j<8;j++){
        const t=j*PI/4,v=t+PI/4,P=leaf(t,1,.07*sin(3*t)),Q=leaf(v,1,.07*sin(3*v))
-       face([top,Q,P],k.mul(base,rnd(.69,1.53)),'iron')
-       face([bottom,P,Q],j%3?0x204539:0x364f29,'iron')
-       face([P,Q,leaf(t+.31,1.12,rnd(.16,.45))],j%3?0x638d2c:0xc5ca43,'iron')
-       if(j%3===1)face([leaf(t,.62,.22),leaf(v,.81,.11),leaf(t+.42,.94,.51)],j%2?0xd1d94e:0x9dc947,'iron')
+       leafFace([top,Q,P],k.mul(base,rnd(.69,1.53)))
+       leafFace([bottom,P,Q],j%3?0x204539:0x364f29)
+       leafFace([P,Q,leaf(t+.31,1.12,rnd(.16,.45))],j%3?0x638d2c:0xc5ca43)
+       if(j%3===1)leafFace([leaf(t,.62,.22),leaf(v,.81,.11),leaf(t+.42,.94,.51)],j%2?0xd1d94e:0x9dc947)
      }
    }
  }
  return (x,y,z,h,kind,rootGround)=>{
-   if(!kind){cloudPine({face,group(){},rootGround},x,y,z,h,Math.round(x*131-z));return}
+   if(!kind){
+     // Pine boughs are quads and their needle fans are triangles.
+     const pineFace=(pts,c)=>face(pts,pts.length===3?dryCrown(c,x,z):c,'iron')
+     cloudPine({face:pineFace,group(){},rootGround,fanScale},x,y,z,h,Math.round(x*131-z))
+     return
+   }
    const p=(a,b,c)=>[x+a*h,y+b*h,z+c*h]
    const stem=[p(.01,-.12,.01),p(-.014,.08,-.011),p(.029,.19,.013),p(-.045,.34,.052),
      p(-.053,.4,.051),p(.036,.533,.018),p(.057,.69,-.024),p(.108,.83,.024)]
@@ -101,7 +117,7 @@ function woodland(k,rnd){
      wood(curve,h*.029)
      crown(...tip,h*rnd(.15,.232))
    }
-   crown(...p(.1,.84,.02),h*.259)
+   crown(...(dryness(x,z)>.25?stem[7]:p(.1,.84,.02)),h*.259)
  }
 }
 // A separate green fern silhouette keeps the cool undergrowth distinct
@@ -129,14 +145,16 @@ function maidenhair(){
 function fronds(scene,mat,rnd){
  const positions=[],uv=[],colors=[],index=[]
  function fern(x,y,z,h,shade){
+   const dry=dryness(x,z)
    for(let j=0;j<13;j++){
      const a=j*2.4+rnd(-.08,.08),v=rnd(.54,1.09)*h
-     const lift=v*rnd(.4,.91),bend=v*rnd(.38,1.15)
+     const droop=dry*dry*(.87+.12*sin(3.7*j+x))
+     const lift=v*rnd(.4,.91)*(1-droop),bend=v*rnd(.38,1.15)*(1-.17*droop)
      for(let i=0;i<=4;i++){
        const t=i*.25,n=positions.length/3,d=t*bend,w=.18*v
        const light=(shade?.65:1.05)*(.26+.79*t)
        for(const s of [-1,1]){
-         positions.push(x+cos(a)*d+s*w*sin(a),y-.14+t*lift+.34*v*sin(PI*t)+s*w*.17,z+sin(a)*d-s*w*cos(a))
+         positions.push(x+cos(a)*d+s*w*sin(a),y-.14+t*lift+.34*v*(1-.48*droop)*sin(PI*t)+s*w*.17,z+sin(a)*d-s*w*cos(a))
          uv.push((s+1)*.5,t);colors.push(light,light,light)
        }
        if(i)index.push(n-2,n-1,n,n,n-1,n+1)
@@ -179,7 +197,7 @@ export function highland(solid,k,ivy,scene){
    const {x,z}=station(s,d)
    copse.group(String(Math.floor(s/66)))
    // The pine overlooking the receiver straddles a steep ridge.
-   tree(x,ground(x,z),z,h,type,s===78?ground:null)
+   foreground(()=>tree(x,ground(x,z),z,h,type,s===78?ground:null))
  }
  for(const [s,d,w] of stones){
    const {x,z}=station(s,d),y=ground(x,z)
@@ -199,7 +217,7 @@ export function highland(solid,k,ivy,scene){
    for(let i=0;i<2830;i++){
      const a=n*40+rnd(0,40),side=rnd()<.46?-1:1,d=side*(1.2+rnd()**1.19*(side>0?9.71:6.41))
      let {x,z,y:h}=station(a,d),y=ground(x,z)
-     if(x<246&&z> -524||a<4||y<h-2||y>h+5.5)continue
+     if(vergeClearance(x,z)<1.66||x<246&&z> -524||a<4||y<h-2||y>h+5.5)continue
      if(hypot(y-ground(x+.51,z),y-ground(x,z+.51))>.71)continue
      if(a>270&&a<330&&(driveDistance(x,z)<1.58||x>350&&x<364&&z< -687))continue
      // Move the meadow off the old paved landing, tapering the verge
@@ -212,7 +230,11 @@ export function highland(solid,k,ivy,scene){
      const tall=abs(d)>2.4,leaf=rnd()<(fernWood?.79:.43)
      const size=rnd(.77,1.36)*(tall?1:.62)
      const tex=leaf?rnd()<.64?6:8:Math.floor(rnd(0,5.97))
-     leaves.tuft(x,y,z,size*1.27,size*rnd(.48,1.08),rnd(-2,2),tex,rnd(.92,1.24),ground)
+     // On the last stretch the taller bank breaks into patches of
+     // straw. Keep the tuft roots planted while their tips fall.
+     const drier=dryness(x,z),flat=drier*drier
+     const tile=leaf&&sin(i*17.2+x*.78)>1-1.56*flat?i%6:tex
+     leaves.tuft(x,y,z,size*1.27,size*rnd(.48,1.08)*(1-.65*flat),rnd(-2,2),tile,rnd(.92,1.24),ground)
      if(i%113===1&&tall){
        if(fernWood)blossoms(rim,x,y,z,rnd,rnd(.84,1.42))
        else leaves.poppies(x,y,z,size,rnd,ground)
@@ -228,16 +250,18 @@ export function highland(solid,k,ivy,scene){
    bands.push([station(n*40+20),grass,finish()])
  }
  const margin=rim.finish('scattered boulders')
- const house=ridgeHouse(null,k,scene,geo)
- const under=fronds(scene,material,rnd)
+ const house=ridgeHouse(null,k,scene)
+ const under=fronds(scene,material,random(51352))
  const animate=garden(scene,geo,under.fern)
  const ferns=under.finish()
+ weatherTrail(scene)
+ const updateCrosscut=crosscut(scene,geo,k.onLampPower)
  const groves=copse.finish().map(([m,name])=>{
    m.castShadow=true
    m.name='Highland · grove '+name
    return [m,station(33+66*Number(name))]
  })
- return (t,cam)=>{
+ return (t,cam,visitor)=>{
    const {x,z}=cam.position
    const dist=hypot(x-294,z+610)
    geo.far.visible=dist<540
@@ -248,5 +272,6 @@ export function highland(solid,k,ivy,scene){
    ferns.visible=hypot(x-202,z+692)<122
    house(t,cam)
    animate(t,x,z)
+   updateCrosscut(t,cam,visitor)
  }
 }

@@ -159,7 +159,7 @@ export function patchwork(solid,k,ivy){
    const u=s*2.19
    rod([u,4.94,3.09],[u,3.57,3.09],.036,ink)
    const lamp=(h,H,r,c,m='iron')=>rod([u,h,3.09],[u,H,3.09],r,c,m,8,true)
-   lamp(3.04,3.66,.213,white,'lit')
+   lamp(3.04,3.66,.213,white,'lamp')
    for(const h of [3.01,3.19,3.48,3.64])lamp(h,h+.036,.24,bronze)
    for(const h of [2.95,3.67])lamp(h,h+.079,.152,ink)
    for(const a of [-1,1])rod([u+a*.156,3,3.244],[u+a*.156,3.66,3.244],.021,metal)
@@ -238,7 +238,7 @@ export function patchwork(solid,k,ivy){
    }
  }
  slab(-2.37,2.37,3.39,3.54,.13,.94,metal)
- slab(-1.39,1.84,3.41,3.48,.92,.96,0xd59c51,'lit')
+ slab(-1.39,1.84,3.41,3.48,.92,.96,0xd59c51,'lamp')
  // Bound manuals, enamelled tins, corked bottles and a tied parcel.
  for(let j=0;j<4;j++){
    const x=-1.853+.055*sin(j*4),h=1.134+.132*j,d=.985+.094*cos(j*2)

@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {cloudPine} from './cloud-pine.js'
 import {ShapeUtils,Vector2} from 'three'
 const {sin,cos,max,min,abs,PI}=Math
@@ -74,7 +75,7 @@ function timekeepers(solid,k,ivy){
      face(q,deep,'iron',[[0,2,1],[0,3,2],[0,4,3],[0,5,4],[0,6,5]])
      line(q,.017,0x869495)
    }
-   if(i!==-1)beam(curve(t-1.25,44.26,8.03),curve(t+1.26,44.26,8.03),.055,lamp,'lit')
+   if(i!==-1)beam(curve(t-1.25,44.26,8.03),curve(t+1.26,44.26,8.03),.055,lamp,'lamp')
  }
  for(const t of [-10.6,-8.43,-3.84,1.5,7.76,8.26,10.36]){
    const [x,y,z]=curve(t,43.64,12.65)
@@ -132,7 +133,7 @@ function gantry(solid,k){
      const lens=(t,rad)=>pt(.57*d,r+rad*cos(t),h-.21+rad*sin(t))
      for(let i=0;i<10;i++){
        const u=i*PI/5,v=(i+1)*PI/5
-       both([lens(u,0),lens(u,.34),lens(v,.34)],j===1||j===3?lamp:0x66251b,j===1||j===3?'lit':'iron')
+       both([lens(u,0),lens(u,.34),lens(v,.34)],j===1||j===3?lamp:0x66251b,j===1||j===3?'lamp':'iron')
        both([lens(u,.36),lens(u,.42),lens(v,.42),lens(v,.36)],rust,'iron')
      }
    }
@@ -253,10 +254,11 @@ function damage(solid,k,ivy){
 export function trackside(solid,k,ivy){
  k?.group('cutRaces')
  timekeepers(solid,k,ivy)
- gantry(solid,k)
+ foreground(()=>gantry(solid,k))
  for(const s of [-1,1]){
    const z=s>0?221:228
    solid?.(min(24*s,26.6*s),max(24*s,26.6*s),2.6,20.77,z-3.96,z+3.96)
  }
  damage(solid,k,ivy)
 }
+

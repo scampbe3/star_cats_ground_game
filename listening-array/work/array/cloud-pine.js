@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {Vector3} from 'three'
 
 const tau=2*Math.PI,vec=(...p)=>new Vector3(...p)
@@ -7,6 +8,9 @@ const needles=[0x566830,0x718030,0x4c6831,0x889231,0x365335]
 // A bent leader and horizontal fans of shoots. Everything, down to the
 // needle tips, shares the same opaque static batch across the whole grove.
 export function cloudPine(kit,x,y,z,h,seed=1,rootReach=Infinity){
+ return foreground(()=>grow(kit,x,y,z,h,seed,rootReach))
+}
+function grow(kit,x,y,z,h,seed,rootReach){
  kit.group('cloudPines')
  let state=(Math.imul(seed,2654435761)>>>0)||1
  const rnd=(a,b)=>a+(b-a)*((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
@@ -40,6 +44,10 @@ export function cloudPine(kit,x,y,z,h,seed=1,rootReach=Infinity){
  // Pointed outer fans break the outline of each tuft. The underside stays
  // dark while the folded blades along its upper edge catch the sun.
  function tuft(p,r){
+   if(kit.fanScale){
+     r*=kit.fanScale(...world(p))
+     if(r<.004)return
+   }
    const a0=rnd(0,tau),tilt=rnd(-.16,.16)
    const tip=(a,d,b)=>p.clone().add(vec(Math.cos(a)*d+.27*b,b+tilt*d*Math.cos(a),Math.sin(a)*d*.81).multiplyScalar(r))
    const top=tip(0,.08,.39),bottom=tip(0,-.07,-.27),rim=[]

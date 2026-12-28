@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {spall} from './spall.js'
 
 const {sin,cos,PI,min,max}=Math
@@ -20,10 +21,12 @@ export function lookout(solid,k,ivy){
  for(const x of [230.2,243.8]){
    block(x-.19,x+.19,floor,18.21,-523,-514,bone)
    block(x-.13,x+.13,18.21,18.83,-523,-514,teal,'iron',{cameraPass:true})
-   for(const z of [-522.7,-519.5,-516.3]){
-     block(x-.19,x+.19,18.83,21.63,z-.17,z+.17,ivory)
-     k?.slab(x-.21,x+.21,21.03,21.19,z-.18,z+.18,red)
-   }
+   foreground(()=>{
+     for(const z of [-522.7,-519.5,-516.3]){
+       block(x-.19,x+.19,18.83,21.63,z-.17,z+.17,ivory)
+       k?.slab(x-.21,x+.21,21.03,21.19,z-.18,z+.18,red)
+     }
+   })
    block(x-.24,x+.24,21.61,21.96,-523,-513.97,deep)
    k?.slab(x-.16,x+.16,18.78,18.89,-523,-514,deep)
    k?.slab(x-.19,x+.19,17.14,17.39,-523,-515.6,teal)
@@ -32,7 +35,7 @@ export function lookout(solid,k,ivy){
      const z=-522.86+j*.647
      k?.slab(x-.08,x+.08,18.83,21.61,z-.047,z+.047,deep)
    }
-   solid?.(x-.08,x+.08,18.83,21.61,-522.91,-514.07,{cameraPass:true})
+   solid?.(x-.08,x+.08,18.83,21.61,-522.91,-514.07,{cameraPass:'open'})
    ivy?.push([x,21.93,-522.99,1.54,2.23,'x',0,-1])
  }
  for(const x of [231.1,242.9]){
@@ -76,10 +79,12 @@ export function lookout(solid,k,ivy){
      solid?.(x,X,h,h+.78,z,Z)
    }
  }
- solid?.(238.96,241,17.68,18.23,-509.76,-507.74)
- solid?.(239.37,240.59,18.23,21.48,-509.36,-508.14)
- solid?.(232.76,234.06,17.68,19.41,-506.56,-505.48)
- solid?.(231.22,232.47,17.68,18.82,-508.51,-507.53)
+ foreground(()=>{
+   solid?.(238.96,241,17.68,18.23,-509.76,-507.74)
+   solid?.(239.37,240.59,18.23,21.48,-509.36,-508.14)
+   solid?.(232.76,234.06,17.68,19.41,-506.56,-505.48)
+   solid?.(231.22,232.47,17.68,18.82,-508.51,-507.53)
+ })
  solid?.(230.51,231.49,17.68,19.19,-513.26,-510.78)
  if(!k)return
  const {slab,beam,profile,line,face}=k
@@ -170,48 +175,50 @@ export function lookout(solid,k,ivy){
    face([polar(a-.045,1.28,17.701),polar(a,r,17.701),polar(a+.045,1.28,17.701)].reverse(),i%6?teal:red,'iron')
    beam(polar(a,1.29,17.697),polar(a+PI/12,1.29,17.697),.028,brass)
  }
- hub(1.17,floor,17.92,deep,'wall')
- hub(1.06,17.91,18.11,ivory,'shell')
- hub(.87,18.09,18.23,teal)
- hub(.57,18.21,18.4,brass)
- hub(.42,18.4,19.03,coal)
- hub(.61,19.02,19.16,brass)
- for(let i=0;i<6;i++){
-   const a=i*PI/3,t=a+PI/3
-   const q=polar(a,.46,19.84),p=polar(t,.46,19.84)
-   face([polar(0,0,19.13),q,p],i%2?0x278380:0x5eb4a9,'iron')
-   face([polar(0,0,20.62),p,q],i%2?0x91dcd5:0xc1ede1,'iron')
-   line([polar(a,.44,19.14),polar(a,.78,19.63),polar(a,.63,20.54),polar(a,.19,21.12)],.055,brass,'iron',6)
-   beam(polar(a,.167,21.11),polar(a,.059,21.3),.063,brass,'iron',6)
-   beam(polar(a,.93,18.1),polar(a,.96,18.17),.074,coal,'iron',6,true)
- }
- hub(.216,21.18,21.37,deep)
- hub(.11,21.35,21.69,brass)
- // A chipped enamel field scope, still trained on the mouth of the river.
- const tx=233.41,tz=-506.02
- for(let i=0;i<3;i++){
-   const a=i*PI*2/3+.46,x=tx+.7*cos(a),z=tz+.7*sin(a)
-   beam([x,17.68,z],[tx,18.93,tz],.077,steel,'iron',6)
-   beam([x,17.68,z],[x,17.8,z],.097,coal,'iron',6,true)
-   beam([x,17.68,z],[tx+.41*cos(a),18.17,tz+.41*sin(a)],.089,teal,'iron',6)
- }
- beam([tx,18.83,tz],[tx,18.99,tz],.263,brass,'iron',10)
- beam([tx-.19,19.09,tz],[tx+.19,19.09,tz],.147,coal,'iron',10,true)
- const axis=u=>[tx-.24*u,19.19+.067*u,tz+.966*u]
- for(const [a,b,r,c] of [[-.96,-.78,.087,coal],[-.78,-.58,.105,brass],[-.58,.03,.134,teal],
-   [.02,.53,.172,ivory],[.31,.44,.179,red],[.53,.82,.21,deep],[.81,.87,.22,brass],[.87,.89,.179,sky]]){
-   beam(axis(a),axis(b),r,c,'iron',10,true)
- }
- line([[tx-.19,19.09,tz],[tx-.32,19.02,tz],[tx-.37,18.88,tz-.49]],.035,brass,'iron',6)
- beam([tx-.37,18.88,tz-.49],[tx-.38,18.83,tz-.62],.067,coal,'iron',6,true)
- // Torn vinyl, stripped instrument rack and a last stack of weather strips.
- for(const x of [231.41,232.25]){
-   slab(x-.066,x+.066,floor,18.17,-508.43,-507.62,coal)
-   beam([x,18.22,-508.34],[x,18.86,-508.51],.074,steel)
- }
- slab(231.29,232.39,18.09,18.22,-508.46,-507.59,teal)
- slab(231.36,232.32,18.22,18.34,-508.39,-507.68,0x994431,'wall')
- slab(231.44,232.23,18.32,18.87,-508.51,-508.37,0xb45839,'wall')
+ foreground(()=>{
+   hub(1.17,floor,17.92,deep,'wall')
+   hub(1.06,17.91,18.11,ivory,'shell')
+   hub(.87,18.09,18.23,teal)
+   hub(.57,18.21,18.4,brass)
+   hub(.42,18.4,19.03,coal)
+   hub(.61,19.02,19.16,brass)
+   for(let i=0;i<6;i++){
+     const a=i*PI/3,t=a+PI/3
+     const q=polar(a,.46,19.84),p=polar(t,.46,19.84)
+     face([polar(0,0,19.13),q,p],i%2?0x278380:0x5eb4a9,'iron')
+     face([polar(0,0,20.62),p,q],i%2?0x91dcd5:0xc1ede1,'iron')
+     line([polar(a,.44,19.14),polar(a,.78,19.63),polar(a,.63,20.54),polar(a,.19,21.12)],.055,brass,'iron',6)
+     beam(polar(a,.167,21.11),polar(a,.059,21.3),.063,brass,'iron',6)
+     beam(polar(a,.93,18.1),polar(a,.96,18.17),.074,coal,'iron',6,true)
+   }
+   hub(.216,21.18,21.37,deep)
+   hub(.11,21.35,21.69,brass)
+   // A chipped enamel field scope, still trained on the mouth of the river.
+   const tx=233.41,tz=-506.02
+   for(let i=0;i<3;i++){
+     const a=i*PI*2/3+.46,x=tx+.7*cos(a),z=tz+.7*sin(a)
+     beam([x,17.68,z],[tx,18.93,tz],.077,steel,'iron',6)
+     beam([x,17.68,z],[x,17.8,z],.097,coal,'iron',6,true)
+     beam([x,17.68,z],[tx+.41*cos(a),18.17,tz+.41*sin(a)],.089,teal,'iron',6)
+   }
+   beam([tx,18.83,tz],[tx,18.99,tz],.263,brass,'iron',10)
+   beam([tx-.19,19.09,tz],[tx+.19,19.09,tz],.147,coal,'iron',10,true)
+   const axis=u=>[tx-.24*u,19.19+.067*u,tz+.966*u]
+   for(const [a,b,r,c] of [[-.96,-.78,.087,coal],[-.78,-.58,.105,brass],[-.58,.03,.134,teal],
+     [.02,.53,.172,ivory],[.31,.44,.179,red],[.53,.82,.21,deep],[.81,.87,.22,brass],[.87,.89,.179,sky]]){
+     beam(axis(a),axis(b),r,c,'iron',10,true)
+   }
+   line([[tx-.19,19.09,tz],[tx-.32,19.02,tz],[tx-.37,18.88,tz-.49]],.035,brass,'iron',6)
+   beam([tx-.37,18.88,tz-.49],[tx-.38,18.83,tz-.62],.067,coal,'iron',6,true)
+   // Torn vinyl, stripped instrument rack and a last stack of weather strips.
+   for(const x of [231.41,232.25]){
+     slab(x-.066,x+.066,floor,18.17,-508.43,-507.62,coal)
+     beam([x,18.22,-508.34],[x,18.86,-508.51],.074,steel)
+   }
+   slab(231.29,232.39,18.09,18.22,-508.46,-507.59,teal)
+   slab(231.36,232.32,18.22,18.34,-508.39,-507.68,0x994431,'wall')
+   slab(231.44,232.23,18.32,18.87,-508.51,-508.37,0xb45839,'wall')
+ })
  slab(230.51,231.47,17.68,19.03,-513.24,-510.88,teal)
  slab(230.51,231.56,19.03,19.19,-513.24,-510.86,bone)
  for(let j=0;j<3;j++){

@@ -291,7 +291,7 @@ function pipeRoom({slab,beam,face,line,mul}){
  for(const z of [-268.75,-268.07,-264.94,-264.26])rivet(2.21,z)
  // A single piece of the amber lens remains in the bent hatch lamp.
  slab(-155.61,-155.22,2.22,2.62,-267.9,-265.12,black,'iron')
- slab(-155.63,-155.61,2.33,2.52,-267.72,-267.16,0xebae63,'lit')
+ slab(-155.63,-155.61,2.33,2.52,-267.72,-267.16,0xebae63,'lamp')
  slab(-155.63,-155.61,2.32,2.52,-267.13,-266.89,0x956547,'iron')
  line([[-155.65,2.32,-266.86],[-155.67,2.21,-266.18],[-155.65,2.29,-265.21]],.037,steel)
  for(let x=landing+.17;x<-132.9;x+=.39)slab(x,x+.064,walkY,walkY+.018,-269.89,-267.53,0x807971,'iron')

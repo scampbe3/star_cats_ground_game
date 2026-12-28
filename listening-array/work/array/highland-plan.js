@@ -1,3 +1,4 @@
+import {cutRim} from './highland-rim.js'
 // The coast path and Rose's footing share metre triangles. The third
 // coordinate on the centre line is the height of the trodden earth.
 const {sin,cos,PI,hypot,min,max,abs,floor}=Math
@@ -79,10 +80,10 @@ for(const p of stations){
    h[i]=p.y
  }
 }
+// Record the pre-erosion elevation and distance inland for the seaward
+// side only. Combine the cabin and trail before cutting their shared rim.
+const margin=new Float32Array(size).fill(-6),deck=new Float32Array(size),weight=new Float32Array(size)
 const mouth=(x,z)=>hypot((x-202)/10.81,(z+681)/9.45)
-export function highlandWater(x,z){
- if(z< -669&&z> -693&&mouth(x,z)<1.04)return crown+.033
-}
 for(let z=n;z<=s;z++)for(let x=l;x<=r;x++){
  const i=idx(x,z),d=offset[i],a=arc[i]
  const roll=.76*sin(x*.25-z*.32)+.52*sin(z*.46+x*.17)+.26*sin(z*.77-x*.36)
@@ -97,17 +98,23 @@ for(let z=n;z<=s;z++)for(let x=l;x<=r;x++){
    y=h[i]+smooth(9,20,a)*smooth(0,13,trailLength-a)*
      ((.048*sin(x*.8+z*.6)+.034*cos(x*.24-z*.57))+hill)
    if(x<264&&z< -665)y=76.4+smooth(5,9,abs(d))*(.93+.48*roll)+smooth(7,11,-d)*18
+   margin[i]=brow-d
+   if(d>1)weight[i]=z< -640?1:smooth(242.6,246.6,x)
+   deck[i]=y
    // Wide vestibule where rock and dam meet.
    if(x<248&&z> -560){
-     const t=smooth(240+4*smooth(-526,-523,z),249,x)
+     // Finish the climb onto the outer shoulder before rounding the lip.
+     const t=smooth(240+4*smooth(-526,-523,z),249-1.3*smooth(-524,-518,z),x)
      y=17.56+(y-17.56)*t+(1-t)*smooth(-532,-540,z)*11
      y-=.11*smooth(-525,-523,z)*smooth(246,244,x)+.13*max(0,230-x)
+     deck[i]=y
+     margin[i]=min(margin[i],max(-521-z,x-247.3))
      if(z> -521)y+=(-18.6-y)*smooth(-521,-517,z)*smooth(248,244,x)
    }
    y+=(-18.6-y)*max(cliff,smooth(15,19,-d))
  }
- // Tall sea balcony. Its inland half sinks under the vault, where a
- // concave spring bed visible through the water opens into the fern room.
+ // The dry spring bed still dips below the sea balcony. Blend the back
+ // of this hollow into the level bed under the Crosscut threshold.
  if(x<=230&&z< -640){
    const brink=-721+2.74*cos(.22*x)+1.58*sin(.52*x)
    const rim=min(x-168+1.74*sin(z*.32),z-brink,-z-650)
@@ -115,10 +122,23 @@ for(let z=n;z<=s;z++)for(let x=l;x<=r;x++){
    const slope=x===230?1:0
    const floor=crown+.07*sin(x*.51)*cos(z*.42)+smooth(220,199,x)*(.21+roll*.34)
      +toe*(.21*roll+.31)-smooth(1.16,.72,mouth(x,z))*(.94+.16*roll)
+   const vault=smooth(-681,-677,z)*(1-smooth(6,13,abs(x-200)))
    // Tuck the steep last triangle under the moss ledge. Exposing a few
    // centimetres above its top would stop the uphill stride on return.
-   const lip=x>=228&&x<230&&z>=-713&&z<=-693?crown-.12:floor+(76.4-floor)*slope
+   const lip=x>=228&&x<230&&z>=-713&&z<=-693?crown-.12:floor+(76.4-floor)*slope+(crown-.52-floor)*vault
    y=max(y,lip+(-18.6-lip)*smooth(0,-5.2,rim))
+   if(z>=-707)margin[i]=10
+   else{
+     margin[i]=max(margin[i],min(230.5-x,z-brink))
+     deck[i]=lip
+     weight[i]=smooth(168,174,x)
+   }
+ }
+ // Turn up the side of the higher balcony at the last jump.
+ if(x>230&&x<=233&&z< -707&&z>=-721){
+   margin[i]=max(margin[i],min(230.5-x,z+719))
+   if(deck[i]<70)deck[i]=76.4
+   weight[i]=1
  }
  h[i]=y
 }
@@ -152,20 +172,38 @@ for(let z=-716;z<=-672;z++)for(let x=336;x<=378;x++){
  const rise=smooth(-675,-686,z)
  const approach=61.08-.95*smooth(354,364,x)
  const yard=approach+rise*(level-approach)
+ // Round the tight return beside the meadow so the lip stays outboard
+ // of the path behind the cabin, on the former sloping apron.
+ const garden=rim+1.49*smooth(363,369,x)*smooth(-691,-685,z)*smooth(-675,-679,z)
+ if(garden>margin[i]){
+   deck[i]=yard
+   margin[i]=garden
+   weight[i]=1
+ }
  const shape=yard+(-18.6-yard)*smooth(0,-4.5,rim)
  const blend=smooth(.9,4.25,offset[i])*smooth(-.5,3,rim)
  const join=1-smooth(354,360,x)*smooth(-677,-673,z)
  const surface=max(h[i],shape)
  h[i]+=join*(surface+(shape-surface)*blend-h[i])
+ // Use the blended turf elevation on the inside of the lawn return.
+ if(margin[i]>0&&abs(h[i]-deck[i])<2.5)deck[i]=h[i]
  if(d<4&&d<offset[i]){
    offset[i]=d
    arc[i]=296+min(16,hypot(x-349,z+674))
  }
 }
 export const soil={l,r,n,s,w,h,offset,arc,idx}
+const rim=soil.rim=cutRim(soil,margin,deck,weight)
+export function highlandNormal(x,z,out){
+ if(x<l||x>=r||z<n||z>=s)return false
+ const i=idx(floor(x),floor(z))
+ return rim.cells.has(i)&&rim.surface(i,x,z,out)!==undefined
+}
+export const vergeClearance=rim.clearance
 export function highlandGround(x,z){
  if(x<l||x>=r||z<n||z>=s)return -18.6
  const a=floor(x),b=floor(z),i=idx(a,b),u=x-a,v=z-b
+ if(rim.cells.has(i))return rim.surface(i,x,z)
  return u+v<=1?h[i]+(h[i+1]-h[i])*u+(h[i+w]-h[i])*v:
     h[i+w+1]+(h[i+w]-h[i+w+1])*(1-u)+(h[i+1]-h[i+w+1])*(1-v)
 }

@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {onPlains} from './plains-bend.js'
 import {site,flight,railRun} from './badlands-sites.js'
 import {plainY,cableLane} from './wastes-land.js'
@@ -238,7 +239,7 @@ function checkpoint(a){
    }
    block(x-.87,x+.87,-.66,1.42,-2.26,-1.47,stone)
    box(x-.45,x+.45,4.29,4.84,-2,-1.69,ink)
-   box(x-.32,x+.32,4.36,4.72,-2.03,-1.96,glow,'lit')
+   box(x-.32,x+.32,4.36,4.72,-2.03,-1.96,glow,'lamp')
    // Step the curtain up both banks, burying the last bay inside the
    // rock spur. Keep the first pair tucked under the gallery landing.
    for(const [i,h] of [3.15,4.18,5.11,6.47,7.62,9.12,10.73].entries()){
@@ -269,7 +270,7 @@ function checkpoint(a){
  box(-11.93,10.52,5.69,5.95,-2.2,2.28,red,'wall')
  for(const z of [-1.79,1.82]){
    block(-5.5,5.5,5.19,5.52,z-.19,z+.19,ink,'iron')
-   for(const x of [-2.77,2.77])box(x-.78,x+.78,5.13,5.2,z-.09,z+.09,glow,'lit')
+   for(const x of [-2.77,2.77])box(x-.78,x+.78,5.13,5.2,z-.09,z+.09,glow,'lamp')
  }
  railRun(a,-6.16,10.32,6.1,-2.01)
  railRun(a,-6.16,6.23,6.1,2.11)
@@ -305,7 +306,7 @@ function checkpoint(a){
  }
  wire([-11,8.55,.5],[-11,9.66,1.19],.13,.046)
  box(-9.49,-8.14,9.44,9.63,-.25,.16,ink)
- box(-9.31,-8.3,9.4,9.45,-.19,.1,glow,'lit')
+ box(-9.31,-8.3,9.4,9.45,-.19,.1,glow,'lamp')
  block(-11.42,-10.27,-.74,5.52,-1.87,1.55,stone)
  block(-10.26,-6.85,4.71,5.52,-1.89,-1.34,cast)
  for(let i=0;i<6;i++)box(-10.04,-7.1,1.1+i*.5,1.37+i*.5,-.07,.2,iron)
@@ -394,11 +395,11 @@ function spanPost(a){
    rod([j*4.89,1.13,-1.94],[j*4.89,1.13,-.74],.138,rust,7)
    box(c-.98,c+.98,3.82,4.41,-1.94,-1.68,ink)
    for(const p of [-.61,0,.61])box(c+p-.24,c+p+.24,3.96,4.28,-1.98,-1.92,
-     p===.61&&j>0?steel:glow,p===.61&&j>0?'iron':'lit')
+     p===.61&&j>0?steel:glow,p===.61&&j>0?'iron':'lamp')
  }
  for(const z of [-1.48,1.47]){
    block(-5.33,5.33,4.14,4.54,z-.18,z+.18,ink,'iron')
-   for(const x of [-2.34,2.34])box(x-.8,x+.8,4.08,4.15,z-.08,z+.08,glow,'lit')
+   for(const x of [-2.34,2.34])box(x-.8,x+.8,4.08,4.15,z-.08,z+.08,glow,'lamp')
  }
  // The enclosed controls sit in the flared eastern abutment. The
  // observation slit overlooks both the span and the approaching road.
@@ -429,7 +430,7 @@ function spanPost(a){
  }
  a.trunk(9.36,deck,1.07,1.26,rust)
  box(7.21,8.87,8.46,8.61,-.39,.16,ink)
- box(7.29,8.8,8.43,8.47,-.3,.07,glow,'lit')
+ box(7.29,8.8,8.43,8.47,-.3,.07,glow,'lamp')
  // One dented shroud is missing, exposing the fan and drive shaft.
  block(7.84,10.09,8.97,10,-1.37,.69,iron,'iron')
  for(let i=0;i<5;i++)box(7.94,8.83,9.01+i*.2,9.14+i*.2,-1.45,-1.34,steel)
@@ -493,7 +494,7 @@ function bridgeGate(a){
      rod(at(.56),at(1.37),.112,steel)
    }
    box(x-1.12,x+1.12,7.77,8.26,-3.84,-3.4,ink)
-   for(const v of [-.67,0,.67])box(x+v-.23,x+v+.23,7.86,8.14,-3.87,-3.81,glow,'lit')
+   for(const v of [-.67,0,.67])box(x+v-.23,x+v+.23,7.86,8.14,-3.87,-3.81,glow,'lamp')
    // A short curtain of concrete extends into each slope. Pieces of
    // the wire lean out over the broken coping.
    const end=j>0?20:24
@@ -515,7 +516,7 @@ function bridgeGate(a){
  box(-8.03,8.03,5.75,6.33,-3.22,-3.06,red,'wall')
  for(const z of [-2.85,2.72]){
    block(-7.46,7.46,4.84,5.17,z-.23,z+.23,ink,'iron')
-   for(const x of [-3.2,3.2])box(x-1.14,x+1.14,4.77,4.85,z-.18,z+.18,glow,'lit')
+   for(const x of [-3.2,3.2])box(x-1.14,x+1.14,4.77,4.85,z-.18,z+.18,glow,'lamp')
  }
  block(-5.35,5.35,4.68,5.14,-.58,.58,rust,'iron')
  for(let i=-6;i<=6;i++){
@@ -542,7 +543,7 @@ function bridgeGate(a){
        box(x-2.32,x+2.32,y,y+.413,f-.125,f+.125,i===5?rust:iron)
      }
      box(x-.94,x+.94,4.67,5.01,f-.29,f+.29,ink)
-     box(x-.75,x+.75,4.64,4.69,f-.26,f+.26,glow,'lit')
+     box(x-.75,x+.75,4.64,4.69,f-.26,f+.26,glow,'lamp')
      for(const v of [l+.49,r-.49])block(v-.35,v+.35,-1.2,5.14,z*2.82-.43,z*2.82+.43,cast)
    }
  }
@@ -573,24 +574,28 @@ function watchHouse(a){
    for(const z of [n,s])rod([x,11,z],[x,12.09,z],.076,iron)
    for(const y of [11.58,12.09])rod([x,y,n],[x,y,s],.083,y>12?yellow:steel)
  }
- for(const x of [11.48,19.32]){
-   block(x-.21,x+.21,-.8,10.63,15.22,15.64,iron,'shell')
-   block(x-.39,x+.39,-.8,.96,15.03,15.83,stone)
-   box(x-.23,x+.23,.98,1.56,15.19,15.67,red)
-   rod([x,7.13,15.4],[x,10.66,13.19],.23,rust)
- }
+ foreground(()=>{
+   for(const x of [11.48,19.32]){
+     block(x-.21,x+.21,-.8,10.63,15.22,15.64,iron,'shell')
+     block(x-.39,x+.39,-.8,.96,15.03,15.83,stone)
+     box(x-.23,x+.23,.98,1.56,15.19,15.67,red)
+     rod([x,7.13,15.4],[x,10.66,13.19],.23,rust)
+   }
+ })
  for(const x of [11.34,15.14]){
    block(x-.16,x+.16,10.19,10.66,2.93,13.42,iron,'iron')
    for(let i=1;i<=(x<12?5:4);i++)rod([x,11,3+i*2],[x,12.1,3+i*2],.066,iron)
  }
  // The centre trestle supports both flights and the return walk.
- for(const x of [11.41,19.39]){
-   const y=x<12?10.24:8.29
-   block(x-.14,x+.14,-.6,y,7.86,8.14,iron,'iron')
-   block(x-.29,x+.29,-.6,1.17,7.67,8.33,stone)
-   for(const j of sides)
-     rod([x,y-2.44,8],[x,y+(x<12?0:j*1.09),8+j*2.08],.126,rust)
- }
+ foreground(()=>{
+   for(const x of [11.41,19.39]){
+     const y=x<12?10.24:8.29
+     block(x-.14,x+.14,-.6,y,7.86,8.14,iron,'iron')
+     block(x-.29,x+.29,-.6,1.17,7.67,8.33,stone)
+     for(const j of sides)
+       rod([x,y-2.44,8],[x,y+(x<12?0:j*1.09),8+j*2.08],.126,rust)
+   }
+ })
  block(19.64,20,5.75,10.67,-3,3,stone)
  block(11.74,19.69,5.75,7.27,-2.97,-2.48,cast)
  block(11.74,19.69,8.63,10.65,-2.97,-2.48,teal,'shell')
@@ -640,16 +645,18 @@ function watchHouse(a){
      if(i!==2)box(u+.15,u+1.8,y+2.73,y+3.46,-3.18,-3.06,i===-1?teal:steel)
    }
    // A telegraph and ranging desk under the open slit.
-   const d=x+1.57
-   block(d-1.29,d+1.29,y,y+.96,-2.44,-1.48,iron,'shell')
-   box(d-1.38,d+1.38,y+.95,y+1.04,-2.39,-1.36,steel)
-   for(const t of [-.83,0,.83]){
-     box(d+t-.37,d+t+.37,y+1.04,y+1.51,-2.21,-1.87,ink)
-     box(d+t-.29,d+t+.29,y+1.13,y+1.44,-1.88,-1.84,t?0x7ba397:glow,'lit')
-     for(const v of [-.2,0,.2])box(d+t+v-.07,d+t+v+.07,y+1.04,y+1.13,-1.66,-1.56,v?ink:red)
-   }
+   foreground(()=>{
+     const d=x+1.57
+     block(d-1.29,d+1.29,y,y+.96,-2.44,-1.48,iron,'shell')
+     box(d-1.38,d+1.38,y+.95,y+1.04,-2.39,-1.36,steel)
+     for(const t of [-.83,0,.83]){
+       box(d+t-.37,d+t+.37,y+1.04,y+1.51,-2.21,-1.87,ink)
+       box(d+t-.29,d+t+.29,y+1.13,y+1.44,-1.88,-1.84,t?0x7ba397:glow,'lit')
+       for(const v of [-.2,0,.2])box(d+t+v-.07,d+t+v+.07,y+1.04,y+1.13,-1.66,-1.56,v?ink:red)
+     }
+   })
    box(x-1.01,x+1.01,y+3.52,y+3.67,-.38,.38,ink)
-   box(x-.85,x+.85,y+3.49,y+3.53,-.28,.28,glow,'lit')
+   box(x-.85,x+.85,y+3.49,y+3.53,-.28,.28,glow,'lamp')
    trunk(r-1.66,y,1.54,1.72,teal)
    // Faded swallowtails hanging from the projecting lintels.
    const b=upper?r-1.28:l+1.28,n=upper?-4.26:-3.51
@@ -671,7 +678,7 @@ function watchHouse(a){
  }
  for(const [z,Z,r,c] of [[1.41,.81,.83,teal],[.85,-1.68,1.25,iron],[-1.66,-2,1.45,red],
    [-1.97,-2.48,1.39,ink],[-2.46,-2.53,1.08,glow]])
-   rod([x,12.25,z],[x,12.25,Z],r,c,14,c===glow?'lit':'iron')
+   rod([x,12.25,z],[x,12.25,Z],r,c,14,c===glow?'lamp':'iron')
  for(const u of [-.62,0,.62])rod([x+u,11.18,-2.52],[x+u,13.32,-2.52],.066,iron)
  wire([x,12.21,1.38],[x+2.92,9.84,1.77],1.26,.078)
  // Beacon and a wind-bent radio array over the stair tower.

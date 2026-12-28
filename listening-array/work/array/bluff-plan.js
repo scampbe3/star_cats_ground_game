@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {riverBed} from './river-plan.js'
 import {highlandReturn} from './highland-plan.js'
 import {channelStacks} from './shore.js'
@@ -204,7 +205,7 @@ export function bluffSolids(solid){
  }
  for(const [x,d] of relays){
    const z=pathAt(x)+d,y=bluffHeight(x,z)
-   solid(x-.64,x+.64,y-2,y+2.53,z-.64,z+.64)
+   foreground(()=>solid(x-.64,x+.64,y-2,y+2.53,z-.64,z+.64))
  }
  for(const [a,b,n,s,h] of [[47,72,-313,-303,18],[50,66,-319,-312,13],
     [47,50,-280,-270,23],[66,69,-280,-270,23],[50,66,-275.5,-270,23],[39,47,-277,-271,14],[68,75,-280,-271,11]]){

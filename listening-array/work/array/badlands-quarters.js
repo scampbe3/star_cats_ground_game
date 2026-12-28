@@ -175,7 +175,7 @@ function dustHood({rod,sheet}){
 
 // The four units share the old floor slab. Keep the aisle from each
 // open entrance clear and cluster personal possessions around its edges.
-export function livingQuarters(a){
+export function livingQuarters(a,shopBay){
  const {k,box,block,rod,wire}=a
 
  // Gate watch. A salvaged bunk, a spare sleeping place and a kit chest.
@@ -203,7 +203,7 @@ export function livingQuarters(a){
  }
 
  // Left of the gate. Someone still monitors the mine frequencies.
- bedding(a,12.31,-15.06,floor,-.43,rust,khaki)
+ bedding(a,12.92,-17.81,floor,1.53,rust,khaki)
  bedding(a,18.86,-14.87,floor,1.1,0x506674,sail)
  block(14.1,17.16,.93,1.06,-13.38,-12.36,leather,'iron')
  for(const x of [14.21,16.81])block(x,x+.23,floor,.93,-13.26,-12.48,iron,'iron')
@@ -221,13 +221,19 @@ export function livingQuarters(a){
    for(const y of [1.28,1.63])rod([16.35,y,-13.1],[16.35,y,-13.23],.088,steel,7)
    box(14.98,16.21,1.06,1.13,-13.36,-13.19,ink)
    for(const x of [15.29,15.81])box(x,x+.18,1.13,1.16,-13.33,-13.24,steel)
-   wire([15.22,1.75,-12.68],[13.12,2.71,-12.17],.94,.032)
-   box(12.58,13.36,2.15,2.89,-12.39,-12.14,iron)
-   for(let i=0;i<4;i++)box(12.72,13.22,2.29+i*.113,2.35+i*.113,-12.42,-12.38,ink)
+   wire([15.22,1.75,-12.68],[14.41,2.71,-12.17],.39,.032)
+   box(14.03,14.81,2.15,2.89,-12.39,-12.14,iron)
+   for(let i=0;i<4;i++)box(14.17,14.67,2.29+i*.113,2.35+i*.113,-12.42,-12.38,ink)
    cup(a,14.41,1.06,-13.09,sail)
    roll(a,19.52,-13.12,leather)
  }
 
+ shopBunk(shopBay)
+ crewBunks(a)
+}
+
+function shopBunk(a){
+ const {k,box,block,rod}=a
  // Smaller inner bay. A miner's bent locker, work helmet and field cot.
  cot(a,16.02,-3.59,false)
  block(18.87,20.35,floor,2.45,-3.51,-2.74,iron,'iron')
@@ -253,7 +259,10 @@ export function livingQuarters(a){
    a.sheet([[17.87,.16,-3.75],[17.89,2.18,-2.68],[18.55,2.12,-2.68],[18.54,.16,-3.78]],teal)
    roll(a,15.34,-4.83,rust)
  }
+}
 
+function crewBunks(a){
+ const {k,box,rod}=a
  // Far right. The off-shift crew sleeps around an unfinished card game.
  bedding(a,-35.98,22.09,floor,-.22,teal,khaki)
  bedding(a,-33.94,25.46,floor,-1.12,0xaf643f,sail)

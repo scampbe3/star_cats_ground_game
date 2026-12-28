@@ -9,7 +9,10 @@ const {smoothstep}=T.MathUtils
 // string. Never commit Rose to another string just because LMB is held.
 export function pressBlade(g,keys){
  if(g.climb||g.dash||g.toss||g.slash?.kind==='plunge')return
- const limit=g.slash?g.slash.kind==='light'?2:g.slash.kind==='medium'?1:0:3
+ // Accept one fresh tap just before Breaker ends, without cutting its
+ // landing short or letting early taps carry into a second combo.
+ const restart=g.slash?.kind==='heavy'&&g.slash.spec.seconds-g.slash.time<=1/30
+ const limit=g.slash?g.slash.kind==='light'?2:g.slash.kind==='medium'||restart?1:0:3
  if(g.taps.length>=limit)return
  const f=Number(!!keys.KeyW)-Number(!!keys.KeyS)
  // Back Sweep only opens a string. Once a cut is buffered or underway,
@@ -28,7 +31,12 @@ export function pressBlade(g,keys){
 // blend for the sword arm, never a live hitbox or a pending combo.
 export function interruptBlade(g){
  const s=g.slash
- if(s)g.bladeExit={kind:s.kind,u:s.u,walking:s.walking,steer:s.steer,start:g.time}
+ if(s)g.bladeExit={kind:s.kind,u:s.u,time:s.time,walking:s.walking,steer:s.steer,from:s.from,start:g.time}
+ else if(g.bladeExit?.settle){
+   g.bladeExit.start=g.time
+   g.bladeExit.initialFade=g.bladeExit.fade
+   g.bladeExit.settle=0
+ }
  g.slash=g.chain=null
  g.taps.length=0
 }
@@ -46,16 +54,23 @@ export function breakerVelocity(s,dt,dir,right,forward,side,velocity){
 export function bladeMotion(g){
  const exit=g.bladeExit
  if(!exit)return g.slash
- if(g.slash||g.roll||g.climb||!g.primary||g.block||g.time-exit.start>=.105){
+ const age=g.time-exit.start,duration=exit.settle||.105
+ if(g.slash||g.roll||g.climb||g.primary!==1||g.block||age>=duration){
    g.bladeExit=null
    return g.slash
  }
- exit.fade=smoothstep(g.time-exit.start,0,.105)
+ // Breaker's return is already in progress at the end of the attack.
+ if(exit.settle&&exit.kind==='heavy'){
+   exit.after=age
+   return exit
+ }
+ const hold=exit.settle&&exit.kind==='light'?.055:0
+ exit.fade=T.MathUtils.lerp(exit.initialFade||0,1,smoothstep(age,hold,duration))
  return exit
 }
 
 export function advanceBlade(g,dt,dir,busy,audio,moving=false){
- if(busy||!g.primary){
+ if(busy||g.primary!==1){
    g.taps.length=0;g.slash=g.chain=null
    return
  }
@@ -71,8 +86,13 @@ export function advanceBlade(g,dt,dir,busy,audio,moving=false){
    // A sweep always follows the stride, even if S was released between ticks.
    const walking=kind==='sweep'||(moving&&!!spec.next)
    g.slash={kind,spec,u:0,hits:new Set(),dir:dir.clone(),time:0,walking,walkAt:0}
+   if(g.bladeExit?.settle)g.slash.from=g.bladeExit
+   g.bladeExit=null
    g.lastContact=g.time;g.shots++;g.rest=0
-   g.leap=g.airCarry=false
+   // Downstrike only changes the vertical speed. Keep the jump's carry
+   // and landing rules, but stop the hands-free step onto a nearby ledge.
+   if(kind==='plunge')g.stepOnto=null
+   else g.leap=g.airCarry=false
    if(!walking)g.crouched=false
    g.catchTime=g.jetTime=g.jumpQueue=0;g.jetTrail=false
    if(kind==='lunge'){g.safe=Math.max(g.safe,.29);g.hurtVolley=null}
@@ -98,6 +118,9 @@ export function advanceBlade(g,dt,dir,busy,audio,moving=false){
  s.speed=(portion(s.u)-portion(s.prev))*spec.travel/dt
  if(s.u===1){
    if(spec.next)g.chain={until:g.time+spec.window,next:spec.next}
+   // Settle the sword independently of the active hit, travel
+   // and input clocks. Leave the last pose available on the boundary frame.
+   if(spec.settle)g.bladeExit={kind,u:1,walking:s.walking,start:g.time-(s.time-spec.seconds),settle:spec.settle}
    g.slash=null
  }
 }

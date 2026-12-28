@@ -2,41 +2,20 @@ import {outcrop,face} from './shore-ridge.js'
 import {rim,weight,pastureEast} from './common-bend.js'
 import {townX,townZ} from './plains-bend.js'
 import * as T from 'three'
-import {farmTurf,yard,plot} from './common-plan.js'
+import {farmTurf,yard,plot,streetLights} from './common-plan.js'
 import {exposure} from './plains-cliff.js'
 import {downstream,survey,turnedCell,offsetX,offsetZ} from './plains-bend.js'
 import {wash,arid,stubble} from './badlands-plan.js'
-import {trailDistance,craterS,craterT,craterFloor,apronStart,plainStart,inBasin} from './wastes-land.js'
+import {trailDistance,craterS,craterT,craterFloor,apronStart,plainStart,inBasin,inSinkhole,sinkhole} from './wastes-land.js'
 import {cliffBeds,fortJoints,fortWeather} from './fort-rock.js'
 import {mineRoofTiles} from './mine-plan.js'
 import {dustLedges} from './badlands-dust.js'
+import {limestone} from './coast-rock.js'
 import {rockGrain} from './coast-air.js'
 import {plains} from './heights.js'
 import {guardRock,insideGuardCut} from './guard-cut.js'
 import {crestMargin,farX,lipX,north,south,inland,smooth,tread,plainRoad} from './plains-plan.js'
 const {sin,cos,max,min}=Math
-
-// Shared by the limestone on the plains and the last outcrop by the wash.
-// Site coordinates set the joints while the UVs follow the exposed face.
-const limestone=`
- vec3 limestoneBed(sampler2D rockMap,vec3 site,vec3 N,vec2 uv){
-   vec3 stone=texture2D(rockMap,uv).rgb;
-   vec2 p=texture2D(rockMap,uv*vec2(.32,.67)+stone.g*.023).rg;
-   float vein=stone.r*.44+stone.g*.21+p.x*.35;
-   float rim=smoothstep(.552,.58,vein)-smoothstep(.58,.607,vein);
-   float plane=site.y*.32+.19*sin(site.x*.38)+.15*sin(site.z*.59)+.088*stone.r;
-   float joint=1.-smoothstep(.01,.057,fract(plane));
-   float light=.9+dot(N,vec3(.34,.22,.08))+.3*(p.y-.5)+.44*(stone.b-.5);
-   vec3 base=mix(vec3(.137,.169,.19),vec3(.47,.407,.327),smoothstep(.19,.7,vein));
-   // The dark bluff at the entrance shows through the last few metres
-   // of the pale bed where it meets the grey headwall.
-   if(site.x> -48. && site.z<27.){
-     float grey=smoothstep(-48.,-39.,site.x+2.3*(p.y-.5));
-     base=mix(base,vec3(.19,.18,.16)*(.55+.84*vein),grey);
-   }
-   return base*(light*(1.+.54*rim-.44*joint+.25*floor(fract(plane)+.34)));
- }
-`
 
 // Contour the actual triangulation for the sea foam, including the
 // smaller bays in the far headland. Each crossed edge has a shared key.
@@ -46,7 +25,7 @@ function breakers(trace,pos,ix){
    let first
    for(let j=0;j<3;j++){
      const i=ix[n+j]*3,k=ix[n+(j+1)%3]*3,y=pos[i+1],h=pos[k+1]
-     if((y<-14)===(h<-14)||inBasin(pos[i],pos[i+2]))continue
+     if((y<-14)===(h<-14)||inBasin(pos[i],pos[i+2])||inSinkhole(pos[i],pos[i+2]))continue
      const id=min(i,k)*pos.length+max(i,k),u=(-14-y)/(h-y)
      points.set(id,[pos[i]+(pos[k]-pos[i])*u,-14,pos[i+2]+(pos[k+2]-pos[i+2])*u])
      if(first===undefined){first=id;continue}
@@ -107,7 +86,7 @@ function mineSurface(pos,plan,uv,colors,seams,indices,cells,W){
  })
 }
 
-export function plainsLand(scene,weather,trace,join){
+export function plainsLand(scene,weather,trace,join,lampPower){
  const pos=[],uv=[],indices=[],colors=[],seams=[],plan=[],W=pastureEast-farX+1
  const straw=new T.Color(0xd6ae4e),grass=new T.Color(0x859733),shade=new T.Color(0x426b4d)
  const chalk=new T.Color(0xb7a487),slate=new T.Color(0x6f7975),path=new T.Color(0xe8c776)
@@ -268,9 +247,14 @@ export function plainsLand(scene,weather,trace,join){
  landMap.anisotropy=4
  const mat=new T.MeshLambertMaterial({vertexColors:true,map:landMap})
  const joints=fortJoints()
+ // Project the five working streetlamps onto the track in the same draw.
+ // Sharing pole positions keeps the pools fixed when the camera turns.
+ const poles=streetLights.filter(p=>p[2]).map(([x,z])=>new T.Vector2(x,z))
  mat.customProgramCacheKey=()=> 'plainsLand'
  mat.onBeforeCompile=shader=>{
    shader.uniforms.fortJoints={value:joints}
+   shader.uniforms.lampPower=lampPower
+   shader.uniforms.poles={value:poles}
    const varyings='varying float cliff; varying float meadow; varying float chalk; varying float setback; varying vec3 turf;\n'
    shader.vertexShader='attribute vec2 plan; attribute float seam; attribute vec2 backing; '+varyings+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
@@ -283,7 +267,7 @@ export function plainsLand(scene,weather,trace,join){
        turf.x-=setback;
      }
    `)
-   shader.fragmentShader=rockGrain+limestone+'uniform sampler2D fortJoints; '+varyings+shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>',`
+   shader.fragmentShader=rockGrain+limestone+`uniform vec2 poles[${poles.length}]; uniform sampler2D fortJoints; uniform float lampPower; `+varyings+shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>',`
      #include <color_fragment>
      vec3 grit=texture2D(map,vMapUv).rgb;
      vec3 fleck=texture2D(map,vMapUv*vec2(2.3,1.8)).rgb;
@@ -467,6 +451,12 @@ export function plainsLand(scene,weather,trace,join){
        }
        ${dustLedges}
        ${fortWeather}
+       // Daylight falls away inside the shaft, across the same
+       // sandstone beds as the ravine. Keep the lip sunlit.
+       if(turf.y<6.5 && distance(worldPoint.xz,vec2(${sinkhole.x.toFixed(1)},${sinkhole.z.toFixed(1)}))<${sinkhole.radius}){
+         float light=smoothstep(-8.,6.5,turf.y+.42*(grain-1.));
+         diffuseColor.rgb*=mix(vec3(.008,.009,.014),vec3(1.),light*light);
+       }
      }
      if(cliff>.001){
        // A cold broken face below the upper beds. Use planar projections
@@ -474,19 +464,20 @@ export function plainsLand(scene,weather,trace,join){
        // and across the ends of the canyon without stretching.
        vec3 wN=inverseTransformDirection(cross(dFdx(vViewPosition),dFdy(vViewPosition)),viewMatrix);
        vec3 P=cameraPosition-vViewPosition*mat3(viewMatrix);
-       float across=smoothstep(.18,.82,abs(wN.z));
-       float grain=mix(rockGrain(map,P.zy*vec2(.125,.156)),rockGrain(map,P.xy*vec2(.125,.156)),across);
-       vec2 blocks=P.xz*.21+P.y*vec2(.007,-.006);
-       float fault=sin(blocks.x*2.67+sin(blocks.y*1.73))+.73*cos(blocks.y*3.48+blocks.x);
-       float layer=P.y*.173+.16*sin(.078*P.x-.073*P.z)+.081*fault+.046*grain;
-       float cut=1.-smoothstep(.012,.05,abs(fract(layer+.5)-.5));
-       float seam=1.-smoothstep(.017,.09,abs(fault+.022*P.y+.076*grain));
-       float light=.88+.24*wN.x+.20*wN.y-.13*wN.z+.05*floor(fault*2.);
-       vec3 base=mix(vec3(.105,.126,.137),vec3(.238,.245,.226),.5+.28*fault);
-       base*=grain*light*(1.-.28*cut-.42*seam+.09*floor(fract(layer)*2.));
-       base*=.51+.49*smoothstep(-13.4,-9.2,P.y+.31*grain);
+       vec3 base=sheerRock(map,P,wN);
        diffuseColor.rgb=mix(diffuseColor.rgb,base,smoothstep(.02,.84,cliff));
      }
+   `).replace('#include <opaque_fragment>',`
+     if(lampPower>0. && village.x< -403. && village.x> -514. && abs(village.y)<24.){
+       float pool=0.;
+       for(int i=0;i<${poles.length};i++){
+         vec2 delta=village-poles[i];
+         float falloff=max(0.,1.-dot(delta,delta)/42.);
+         pool+=falloff*falloff*falloff;
+       }
+       outgoingLight+=lampPower*pool*vec3(.96,.49,.15)*(diffuseColor.rgb+.015);
+     }
+     #include <opaque_fragment>
    `)
  }
  // Keep one set of normals and GPU buffers across the whole island.

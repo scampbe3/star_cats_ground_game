@@ -3,50 +3,44 @@ import {strikes} from '../blade.js'
 import {drawKatana} from '../weapon-exchange.js'
 
 const {sin,cos,PI}=Math
-const {clamp,lerp,smoothstep,smootherstep}=T.MathUtils
+const {clamp,lerp,smoothstep}=T.MathUtils
 export const release=.37
+export const rideBladeHint='Left click ×2   Cut right → Cut left     ·     F   Sheath'
+// Only the forward part of each pass deals damage. Carrying the blade
+// across the bars and coming back to guard happen outside that interval.
 const cuts={
- light:{...strikes.light,title:'Foreswing',seconds:.5,start:.23,end:.65,travel:0},
- medium:{...strikes.medium,title:'Backswing',seconds:.57,start:.26,end:.67,travel:0}
+ light:{...strikes.light,title:'Right cut',seconds:.5,start:.26,end:.53,travel:0,window:.155},
+ medium:{...strikes.medium,title:'Left cut',seconds:.47,start:.125,end:.415,travel:0}
 }
-// The forward follow-through already sets up the backhand. Leave a short
-// turn for the edge, keeping the duration of contact and recovery intact.
-const apex=cuts.light.seconds*cuts.light.end
-const back=cuts.medium,turn=.062,skip=back.seconds*back.start-turn
-const reversed={...back,seconds:back.seconds-skip,
- start:turn/(back.seconds-skip),end:(back.seconds*back.end-skip)/(back.seconds-skip)}
 
-// Keep a starter and one reversal, even when both presses arrive between
-// frames or while the sword is still coming out of the scabbard.
+// Queue a pair even if both clicks arrive while drawing or between frames.
 export function rideWeapon(g,code){
+ if(code!=='KeyF'&&code!=='Mouse0')return false
  const w=g.rideBlade??={u:0,drawn:false,queue:[]}
  if(code==='KeyF'){
    w.drawn=!w.drawn
    w.hintUntil=g.time+4
    w.queue.length=0
    w.linkUntil=0
- }else if(w.drawn&&(code==='Mouse0'||code==='Mouse2')){
-   if(w.queue.length>=(g.slash?1:2))return
+ }else if(w.drawn&&w.queue.length<(g.slash?1:2)){
    const last=w.queue[0]||g.slash?.kind||(g.time<w.linkUntil?'light':null)
-   w.queue.push(code==='Mouse2'||last==='light'?'medium':'light')
+   w.queue.push(last==='light'?'medium':'light')
  }
+ return true
 }
 
 export function cancelRideWeapon(g){
  const w=g.rideBlade
  if(!w)return
+ if(g.slash||w.recovery!=null){
+   w.exit=rideCut(g).slice()
+   w.fade=1
+   g.slash=null
+   w.recovery=null
+ }
  w.drawn=false
  w.queue.length=0
  w.linkUntil=0
- if(g.slash){
-   w.exit=g.slash
-   w.fade=1
-   g.slash=null
- }
-}
-
-function reversing(w,s){
- return w.queue.length&&w.queue[0]!==s.kind
 }
 
 export function advanceRideWeapon(g,dt,audio,yaw=g.yaw+PI){
@@ -56,15 +50,15 @@ export function advanceRideWeapon(g,dt,audio,yaw=g.yaw+PI){
    w.fade=Math.max(0,w.fade-dt/.12)
    if(!w.fade)w.exit=null
  }
- // Sample the last forward hit, then pass any fraction of a frame beyond
- // it to the return. A late click still winds up from the current pose.
- let from,carry=0,linked=false
- if(g.slash&&reversing(w,g.slash)&&g.slash.u>=g.slash.spec.end){
-   const s=g.slash
-   linked=s.kind==='light'&&(s.u===s.spec.end||s.time<=apex+turn)
-   if(linked)carry=Math.max(0,s.time-apex)
-   else from=rideCut(g).slice()
-   g.slash=null
+ // Stay loaded on the left for the whole second-click window. With no
+ // second click the return is only a pose, never a live sweep.
+ if(w.recovery!=null){
+   if(w.queue[0]!=='medium'){
+     if(g.time<w.linkUntil)return
+     w.recovery+=dt/(w.queue.length?.19:cuts.medium.seconds)
+     if(w.recovery<1)return
+   }
+   w.recovery=null
  }
  if(!g.slash){
    const before=w.u
@@ -73,85 +67,99 @@ export function advanceRideWeapon(g,dt,audio,yaw=g.yaw+PI){
    if(!w.queue.length||w.u<1)return
    const kind=w.queue.shift()
    w.linkUntil=kind==='light'?g.time+cuts.light.seconds+cuts.light.window:0
-   // The existing bladeCombat pass samples the live hilt and point after
-   // IK. Its world-space sweep includes both forward travel and banking.
-   g.slash={kind,spec:linked?reversed:cuts[kind],dir:new T.Vector3(),hits:new Set(),u:0,time:carry,from}
+   g.slash={kind,spec:cuts[kind],dir:new T.Vector3(),hits:new Set(),u:0,time:0}
    g.lastContact=g.time
    g.shots++
  }
  const s=g.slash
  s.prev=s.u
  s.time+=dt
- // Keep the outgoing hit window through its final tick. The arm can
- // already be rounding the turn on that same frame.
- s.u=Math.min(reversing(w,s)?s.spec.end:1,s.time/s.spec.seconds)
- // Center the close-range intent cone on Rose's sword side. The outer
- // reach of each cut is still tested against the swept katana itself.
- s.dir.set(-cos(yaw),0,sin(yaw))
+ s.u=Math.min(1,s.time/s.spec.seconds)
+ // The blade itself covers the outside of the arc. Aim the near hit
+ // cone at the same side even when steering or drifting.
+ const side=s.kind==='light'?-1:1
+ s.dir.set(side*cos(yaw),0,-side*sin(yaw))
  if(s.u>=s.spec.start-.045&&!s.sounded){
    s.sounded=true
-   audio.play(s.kind==='light'?'slice':'cleave',.24,.9)
+   audio.play(s.kind==='light'?'slice':'cleave',-.24*side,.9)
  }
- if(s.u===1)g.slash=null
-}
-
-// Shoulder sweep, lift, upper-arm roll, elbow flexion, forearm roll,
-// grip angle, torso twist and forward reach. +Z forward, -X right.
-const guard=[-.925,-.55,.28,.205,-.18,.95,-.085,0]
-const arcs={
- light:[[-1.19,-.325,-.10,.09,.20,1.065,-.42,0],[.865,.26,-.05,.75,.90,1.075,.23,1]],
- medium:[[.85,.265,-.05,.75,.86,1.055,.21,1],[-1.36,-.18,-.14,.07,.75,1.095,-.615,0]]
-}
-function cutPose(pose,kind,spec,u,from){
- const [wind,finish]=arcs[kind]
- // One continuous stroke through the turn and contact. Roll the grip
- // while the shoulder is moving so there is no second stop at contact.
- const linked=spec===reversed
- const progress=linked?smootherstep(u,0,spec.end):smoothstep(u,spec.start,spec.end)
- const strength=(linked?1:smoothstep(u,0,spec.start))*(1-smoothstep(u,spec.end,1))
- const start=from&&u<spec.start?from:guard
- const roll=linked?smoothstep(u*spec.seconds,0,.105):1
- for(let i=0;i<guard.length;i++){
-   const entry=linked?lerp(arcs.light[1][i],wind[i],roll):wind[i]
-   pose[i]=lerp(start[i],lerp(entry,finish[i],progress),strength)
- }
- const fore=kind==='light',front=fore?progress:1-progress
- const arc=strength*sin(PI*progress)
- const over=start===guard?sin(PI*strength)*front:0
- // Close across the nose late on the forehand. Open the shoulder on
- // the return so the hand sweeps wide before the blade trails behind.
- pose[0]-=(fore?.575+.18*front:.40-.28*progress)*arc
- // Lift only near the bars, keeping the cut low alongside the bike.
- pose[1]+=.31*over+((fore?.27:.18)*front**3-.11)*arc
- pose[4]+=(fore?.20:.055)*arc+.20*over
- // Carry the sword hand upward as the sweep changes direction. The
- // same tangent on either side rounds the turn without flexing the wrist.
- if(fore||linked){
-   const t=linked?u*spec.seconds:(u-spec.end)*spec.seconds
-   const lift=t*Math.max(0,1-Math.abs(t)/.11)**2
-   pose[1]+=1.4*lift
-   pose[4]-=1.6*lift
+ if(s.time>=s.spec.seconds-1e-8){
+   if(s.kind==='light')w.recovery=0
+   g.slash=null
  }
 }
 
+// Time, shoulder sweep and lift, arm roll, elbow bend, forearm roll,
+// grip angle, torso twist, forward reach, lean across the bars.
+// In the saddle frame +Z is forward and +X is Rose's left.
+const guard=[-.925,-.55,.28,.205,-.18,.95,-.085,0,0]
+const left=[2.42,.44,.04,1.39,.58,1.095,.59,1,1]
+const tracks={
+ light:[
+   [0,...guard],
+   // Pull the elbow back first and let the point load behind the saddle.
+   [.17,-1.31,-.29,.025,.24,.19,1.055,-.46,0,0],
+   [.26,-1.40,-.225,.07,.14,.25,1.075,-.56,0,0],
+   [.395,-.82,-.24,.02,.22,.40,1.07,-.30,.12,0],
+   [.49,-.24,-.01,0,.43,.69,1.08,-.115,.5,0],
+   [.60,.76,.26,-.05,.71,.87,1.075,.19,1,.07],
+   [.80,2.12,.39,-.04,1.07,.67,1.08,.54,1,.86],
+   [1,...left]
+ ],
+ medium:[
+   [0,...left],
+   // Load the left shoulder, then drive through with the torso leading.
+   [.135,2.59,.385,.115,1.225,.60,1.09,.625,1,1.04],
+   [.295,2.34,.235,.135,.795,.77,1.10,.59,1,1],
+   [.39,1.92,.19,.08,.55,.86,1.09,.415,1,.88],
+   [.49,.84,.25,.01,.428,.895,1.08,.11,1,.29],
+   [.55,.07,.175,-.015,.31,.80,1.075,-.23,.57,-.04],
+   // Sweep wide, then cut down past the hip. The chase camera
+   // foreshortens a purely rearward finish into the guard silhouette.
+   [.634,-.575,-.065,.02,.13,.46,1.075,-.38,.125,-.26],
+   [.717,-1.203,-.325,.105,.082,.575,1.09,-.61,0,-.195],
+   [.77,-1.355,-.435,.115,.082,.48,1.09,-.63,0,-.175],
+   [.855,-1.34,-.49,.135,.12,.405,1.07,-.54,0,-.17],
+   [1,...guard]
+ ],
+ recover:[
+   [0,...left],
+   // Relax the wrist across the nose so the point stays low while
+   // the hand clears the grips. Stop at guard without following through.
+   [.105,2.45,.415,.09,1.28,.59,1.09,.61,1,1],
+   [.29,2.34,.245,.14,.80,.77,1.10,.60,1,1],
+   [.415,2.14,.165,.11,.49,.85,1.02,.55,1,.99],
+   [.56,1.14,.17,.045,.46,.82,.765,.21,1,.51],
+   [.69,.26,.125,.035,.43,.72,.76,-.06,.68,.035],
+   [.78,-.21,-.07,.065,.37,.56,.82,-.105,.38,0],
+   [.87,-.59,-.27,.16,.29,.32,1,-.095,.1,0],
+   [1,...guard]
+ ]
+}
+
+// Cubic tangents in normalized time, at rest at the shared endpoints.
 const pose=[]
+function sample(keys,u){
+ let i=0
+ while(i<keys.length-2&&u>keys[i+1][0])i++
+ const a=keys[i],b=keys[i+1],prev=keys[i-1],next=keys[i+2]
+ const span=b[0]-a[0],t=(u-a[0])/span
+ for(let j=1;j<a.length;j++){
+   const m=prev?(b[j]-prev[j])/(b[0]-prev[0]):0
+   const n=next?(next[j]-a[j])/(next[0]-a[0]):0
+   pose[j-1]=lerp(a[j],b[j],t*t*(3-2*t))+span*t*(1-t)*((1-t)*m-t*n)
+ }
+ return pose
+}
 export function rideCut(g){
  const w=g?.rideBlade
  if(!w?.u)return
- const slash=g.slash||w.exit
- if(!slash)return guard
- const {kind,u,spec,from,time}=slash
- if(kind==='light'&&time>=apex){
-   // Both exits share the turn, even if the click arrives mid-turn.
-   // An unchained forehand then peels off smoothly toward guard.
-   const elapsed=time-apex
-   const settle=clamp((elapsed-turn)/(spec.seconds-apex-turn),0,1)
-   cutPose(pose,'medium',reversed,lerp(elapsed,turn,settle)/reversed.seconds)
-   const fade=smoothstep(settle,0,1)
-   for(let i=0;i<pose.length;i++)pose[i]=lerp(pose[i],guard[i],fade)
- }else cutPose(pose,kind,spec,u,from)
- if(w.exit)for(let i=0;i<pose.length;i++)pose[i]=lerp(guard[i],pose[i],w.fade)
- return pose
+ if(w.exit){
+   for(let i=0;i<guard.length;i++)pose[i]=lerp(guard[i],w.exit[i],w.fade)
+   return pose
+ }
+ if(g.slash)return sample(tracks[g.slash.kind],g.slash.u)
+ return w.recovery!=null?sample(tracks.recover,w.recovery):guard
 }
 
 const angle=new T.Euler(),edge=new T.Quaternion(),wrist=new T.Quaternion(),waypoint=new T.Quaternion()

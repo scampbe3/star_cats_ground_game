@@ -1,6 +1,8 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
 import {maple} from './maple.js'
 import {incline} from './incline.js'
+import {liftNorth,liftSouth} from './dock-lift.js'
 
 const concrete=0xd2cac2,ash=0x91949b,steel=0x515369,coal=0x252737,rust=0xa44c28,gold=0xe59742
 const tau=2*Math.PI,{cos,sin,min,max}=Math,X=-161,Z=-223
@@ -134,7 +136,9 @@ export function lantern(solid,kit,ivy,scene){
  mass(-189.97,-132.04,4,4.73,-192.55,-192,ash)
  rail(-189.74,quay+.3,-132.27,quay+.3,4.73,true)
  rail(-189.74,-192.28,-132.27,-192.28,4.73,true)
- rail(-189.74,quay+.3,-189.74,-192.28,4,true)
+ // Open the western edge for the hydraulic platform and stair landing.
+ rail(-189.74,quay+.3,-189.74,liftNorth,4,true)
+ rail(-189.74,-224.6,-189.74,-192.28,4,true)
  // A ring of overlapping chords keeps the planter round underfoot.
  for(let j=-10;j<=10;j++){
    const dx=Math.sqrt(4.4**2-(j*.415)**2)
@@ -166,8 +170,10 @@ export function lantern(solid,kit,ivy,scene){
    solarRacks(solid,kit,y+4.4,level)
    rail(-176.92,-207.94,-176.92,-204.65,y)
    if(level>0)rail(-176.92,-207.94,level===1?-165.7:-164.1,-207.94,y)
-   mass(-175.7,-173.25,y,y+.78,-198.46,-197.12,0xb07855,'wall',{noClimb:false})
-   mass(-166.42,-164.6,y,y+.67,-201.68,-197.29,0x623a34,'wall',{noClimb:false})
+   foreground(()=>{
+     mass(-175.7,-173.25,y,y+.78,-198.46,-197.12,0xb07855,'wall',{noClimb:false})
+     mass(-166.42,-164.6,y,y+.67,-201.68,-197.29,0x623a34,'wall',{noClimb:false})
+   })
  }
  const e=-154.32
  mass(e,-151,9.24,9.6,-207.75,-201.5,ash,'floor',step)
@@ -232,34 +238,40 @@ export function lantern(solid,kit,ivy,scene){
  mass(-145.95,-134.48,4.7,8.2,-199.5,-195.06,coal,'wall')
  // Pairs turn towards each other, or away from the prevailing wind.
  // Approximate each rotated seat with four short collidable sections.
- const seats=[[-141.7,-211.85,.42,1],[-171.9,-230.3,2.68,0],[-177.15,-227.46,1.36,2],
+ const seats=[[-141.7,-211.85,.42,1],[-171.9,-230.3,2.68,0],[-160,-233.75,-3.049,2],
    [-182.31,-216.25,1.78,0],[-149.47,-231.03,-2.89,0]]
  function local(x,z,a){
    const c=cos(a),s=sin(a)
    return (u,y,d)=>[x+c*u-s*d,y,z+s*u+c*d]
  }
- for(const [x,z,a] of seats){
-   const p=local(x,z,a)
-   for(let i=0;i<4;i++){
-     const [l,,n]=p(-1.29+.86*i,4,0),w=.453*(Math.abs(cos(a))+Math.abs(sin(a)))
-     solid?.(l-w,l+w,4,4.59,n-w,n+w,{noClimb:false})
-     const [u,,v]=p(-1.29+.86*i,4,.42)
-     const r=.43*Math.abs(cos(a))+.115*Math.abs(sin(a)),d=.43*Math.abs(sin(a))+.115*Math.abs(cos(a))
-     solid?.(u-r,u+r,4.59,5.42,v-d,v+d)
+ foreground(()=>{
+   for(const [x,z,a] of seats){
+     const p=local(x,z,a)
+     for(let i=0;i<4;i++){
+       const [l,,n]=p(-1.29+.86*i,4,0),w=.453*(Math.abs(cos(a))+Math.abs(sin(a)))
+       solid?.(l-w,l+w,4,4.59,n-w,n+w,{noClimb:false})
+       const [u,,v]=p(-1.29+.86*i,4,.42)
+       const r=.43*Math.abs(cos(a))+.115*Math.abs(sin(a)),d=.43*Math.abs(sin(a))+.115*Math.abs(cos(a))
+       solid?.(u-r,u+r,4.59,5.42,v-d,v+d)
+     }
    }
- }
+ })
  // The break in the suspended track is framed by a surviving west
  // abutment and three lengths of concrete along the sea-facing edge.
  const legs=[[-188.14,-233.91,25],[-185.86,-233.91,24.6],[-178.53,-233.91,20.06],
    [-154.55,-233.91,13.83],[-144,-233.91,17.63],[-135.2,-233.91,18.92],
    [-188.14,-219.31,23.88],[-185.86,-219.31,23.88],[-188.14,-207.65,23.88]]
- for(const [x,z,h] of legs)mass(x-.63,x+.63,4,h,z-.66,z+.66,ash,'wall')
+ foreground(()=>{
+   for(const [x,z,h] of legs)mass(x-.63,x+.63,4,h,z-.66,z+.66,ash,'wall')
+ })
  const beds=[[-182.2,-232.78,2.44],[-166.9,-233.19,2.85],[-150.37,-233.22,2.16],
-   [-139.87,-233.18,2.16],[-187.3,-228.61,1.61],[-187.17,-213.51,1.78]]
- for(const [x,z,w] of beds){
-   mass(x-w,x+w,4,4.6,z-.84,z+.84,0x959396,'wall',{noClimb:false})
-   mass(x-w+.12,x+w-.12,4.6,4.71,z-.76,z+.76,0x604e41,'wall')
- }
+   [-139.87,-233.18,2.16],[-187.17,-213.51,1.78]]
+ foreground(()=>{
+   for(const [x,z,w] of beds){
+     mass(x-w,x+w,4,4.6,z-.84,z+.84,0x959396,'wall',{noClimb:false})
+     mass(x-w+.12,x+w-.12,4.6,4.71,z-.76,z+.76,0x604e41,'wall')
+   }
+ })
  // Irregular capped chunks sit on their local slab, including the two
  // different foundations which project from the ruined block.
  const rubble=[]
@@ -268,7 +280,7 @@ export function lantern(solid,kit,ivy,scene){
    solid?.(x-w*.81,x+w*.81,y,y+h*.87,z-d*.82,z+d*.82,{noClimb:false})
  }
  for(const [x,z,y] of [[-185,-206.18,5.02],[-180.2,-206.18,5.02],
-      [-147.16,-204.92,4],[-141.34,-202.97,4.7],[-150.37,-209.16,4],[-188,-226.64,4]]){
+      [-147.16,-204.92,4],[-141.34,-202.97,4.7],[-150.37,-209.16,4]]){
     broken(x-.32,z,y,1.36,.76,.73)
     broken(x+.62,z-.39,y,.82,.49,.54)
     broken(x-.9,z-.51,y,.57,.58,.41)
@@ -276,17 +288,19 @@ export function lantern(solid,kit,ivy,scene){
  }
  // Low tables, stacked grow boxes and a shaded crop stall.
  const tables=[[-174.98,-229.63],[-180.88,-215.62],[-143.95,-212.25]]
- for(const [x,z] of tables)solid?.(x-.52,x+.52,4,4.72,z-.48,z+.48,{noClimb:false})
  const awning=[[-185.28,-218.36],[-179.37,-218.36],[-185.28,-212.11],[-179.37,-212.11]]
- for(const [x,z] of awning)solid?.(x-.12,x+.12,4,8,z-.12,z+.12)
+ const crops=[[-184.37,-216.4],[-184.37,-214.71],[-184.37,-213.18],[-180.65,-212.87],[-177.3,-231.21]]
+ foreground(()=>{
+   for(const [x,z] of tables)solid?.(x-.52,x+.52,4,4.72,z-.48,z+.48,{noClimb:false})
+   for(const [x,z] of awning)solid?.(x-.12,x+.12,4,8,z-.12,z+.12)
+ })
  for(let j=0;j<6;j++){
    const t=(j+.5)/6,y=8.35-.75*t-.45*sin(Math.PI*t)
    solid?.(-185.49+j*6.31/6,-185.49+(j+1)*6.31/6,y-.1,y+.1,-218.54,-211.96)
  }
- const crops=[[-184.37,-216.4],[-184.37,-214.71],[-184.37,-213.18],[-180.65,-212.87],[-177.3,-231.21]]
- for(const [x,z] of crops){
-   solid?.(x-.68,x+.68,4,4.64,z-.39,z+.39)
- }
+ foreground(()=>{
+   for(const [x,z] of crops)solid?.(x-.68,x+.68,4,4.64,z-.39,z+.39)
+ })
  for(const x of [-150.93,-144.09,-136.82])mass(x,x+1.23,4,23.68,-207.66,-201.38,ash,'wall')
 
  if(!kit)return
@@ -338,27 +352,29 @@ export function lantern(solid,kit,ivy,scene){
    face([F,B,C,G],c,m);face([a,e,h,d],c,m)
    face([h,G,C,d],mul(c,1.17),m);face([a,B,F,e],mul(c,.57),m)
  }
- for(const [x,z,a,blanket] of seats){
-   const p=local(x,z,a),back=(u,h,d)=>p(u,h,d+.16*(h-4.61))
-   for(const u of [-1.26,1.26]){
-     board(p,u-.133,u+.133,4,4.094,-.47,.46,coal)
-     line([p(u,4.04,-.38),p(u,4.45,-.25),p(u,4.45,.29),p(u,4.04,.38)],.094,coal)
-     beam(p(u,4.42,.29),back(u,5.38,.402),.083,steel)
-     line([p(u,4.55,-.27),p(u,4.87,-.33),p(u,4.88,.33)],.058,steel)
-   }
-   for(let i=0;i<4;i++)board(p,-1.71,1.71,4.48,4.57,-.45+i*.207,-.26+i*.207,i%2?0xa66b43:0xab7950)
-   for(let i=0;i<3;i++)board(back,-1.73,1.73,4.658+i*.265,4.89+i*.265,.275,.356,i%2?0x975934:0xb98356)
-   if(blanket){
-     const tint=blanket===1?0xba3952:0x467381
-     for(let i=0;i<9;i++){
-       const u=-.86+i*.104,c=i%3?tint:0xebe2ba
-       board(p,u,u+.103,4.578,4.62,-.46,.246,c,'iron')
-       board(p,u,u+.103,4.276,4.619,-.504,-.452,c,'iron')
-       beam(p(u,4.281,-.48),p(u-.026,4.167,-.49),.012,white)
+ foreground(()=>{
+   for(const [x,z,a,blanket] of seats){
+     const p=local(x,z,a),back=(u,h,d)=>p(u,h,d+.16*(h-4.61))
+     for(const u of [-1.26,1.26]){
+       board(p,u-.133,u+.133,4,4.094,-.47,.46,coal)
+       line([p(u,4.04,-.38),p(u,4.45,-.25),p(u,4.45,.29),p(u,4.04,.38)],.094,coal)
+       beam(p(u,4.42,.29),back(u,5.38,.402),.083,steel)
+       line([p(u,4.55,-.27),p(u,4.87,-.33),p(u,4.88,.33)],.058,steel)
      }
+     for(let i=0;i<4;i++)board(p,-1.71,1.71,4.48,4.57,-.45+i*.207,-.26+i*.207,i%2?0xa66b43:0xab7950)
+     for(let i=0;i<3;i++)board(back,-1.73,1.73,4.658+i*.265,4.89+i*.265,.275,.356,i%2?0x975934:0xb98356)
+     if(blanket){
+       const tint=blanket===1?0xba3952:0x467381
+       for(let i=0;i<9;i++){
+         const u=-.86+i*.104,c=i%3?tint:0xebe2ba
+         board(p,u,u+.103,4.578,4.62,-.46,.246,c,'iron')
+         board(p,u,u+.103,4.276,4.619,-.504,-.452,c,'iron')
+         beam(p(u,4.281,-.48),p(u-.026,4.167,-.49),.012,white)
+       }
+     }
+     herb(...p(1.62,4,.32),.72)
    }
-   herb(...p(1.62,4,.32),.72)
- }
+ })
  for(const [x,z,y,h,w,d] of rubble){
    const pts=[[-1,-.43],[-.45,-1],[.71,-.79],[1,.21],[.36,.94],[-.81,.75]]
    const base=pts.map(([a,b])=>[x+w*a,y-.087,z+d*b])
@@ -371,24 +387,28 @@ export function lantern(solid,kit,ivy,scene){
    if(h>1.2)line([[x-.37,y+h*.71,z],[x-.47,y+h+.27,z],[x-.66,y+h+.31,z-.08]],.024,rust)
    herb(x+w*.53,y,z-d*.63,.56)
  }
- for(const [x,z] of tables){
-   slab(x-.47,x+.47,4,4.63,z-.398,z+.398,0x754934,'wall')
-   for(const u of [-.31,.31])slab(x+u-.073,x+u+.073,4,4.66,z-.411,z+.411,steel,'iron')
-   slab(x-.53,x+.53,4.64,4.72,z-.48,z+.48,0xb18b67,'wall')
-   for(let i=0;i<2;i++){
-     const u=x-.24+.43*i
-     beam([u,4.72,z],[u,4.91,z],.091,i?white:0x59829f,'iron',7)
-     beam([u,4.88,z],[u,4.916,z],.078,coal,'iron',7)
-     line([[u+.051,4.77,z],[u+.14,4.76,z],[u+.14,4.87,z],[u+.06,4.87,z]],.014,ash)
+ // Independent seeds keep the rest of the court fixed as the lift approach clears.
+ seed=490855770
+ foreground(()=>{
+   for(const [x,z] of tables){
+     slab(x-.47,x+.47,4,4.63,z-.398,z+.398,0x754934,'wall')
+     for(const u of [-.31,.31])slab(x+u-.073,x+u+.073,4,4.66,z-.411,z+.411,steel,'iron')
+     slab(x-.53,x+.53,4.64,4.72,z-.48,z+.48,0xb18b67,'wall')
+     for(let i=0;i<2;i++){
+       const u=x-.24+.43*i
+       beam([u,4.72,z],[u,4.91,z],.091,i?white:0x59829f,'iron',7)
+       beam([u,4.88,z],[u,4.916,z],.078,coal,'iron',7)
+       line([[u+.051,4.77,z],[u+.14,4.76,z],[u+.14,4.87,z],[u+.06,4.87,z]],.014,ash)
+     }
    }
- }
- for(const [x,z] of crops)boxGarden(x,4,z,true)
- for(const [x,z] of awning){
-   const y=x<-182?8.31:7.61
-   beam([x,4,z],[x,y+.13,z],.134,rust)
-   slab(x-.19,x+.19,4,4.25,z-.19,z+.19,coal)
-   beam([x,y-.92,z],[x+(x<-182?1:-1),y+(x<-182?-.124:.124),z],.073,steel)
- }
+   for(const [x,z] of crops)boxGarden(x,4,z,true)
+   for(const [x,z] of awning){
+     const y=x<-182?8.31:7.61
+     beam([x,4,z],[x,y+.13,z],.134,rust)
+     slab(x-.19,x+.19,4,4.25,z-.19,z+.19,coal)
+     beam([x,y-.92,z],[x+(x<-182?1:-1),y+(x<-182?-.124:.124),z],.073,steel)
+   }
+ })
  // Five sewn, bowed strips form a little blue drying shelter. The
  // broken rail line overhead makes a natural anchor for utility wires.
  for(const z of [-218.36,-212.11])beam([-185.28,8.31,z],[-179.37,7.61,z],.108,coal)
@@ -426,15 +446,17 @@ export function lantern(solid,kit,ivy,scene){
  }
  // A missing span separates the two broken ends of the elevated track.
  // The long upper opening keeps the sunset visible between the piers.
- for(const [x,z,h] of legs){
-   slab(x-.77,x+.77,4,5.45,z-.81,z+.81,0x69616a,'wall')
-   slab(x-.722,x+.722,5.44,5.71,z-.73,z+.73,0xa94e2f)
-   slab(x-.73,x+.73,h-1.39,h-.84,z-.78,z+.78,concrete)
-   slab(x-.261,x+.261,5.71,h-1.39,z+.66,z+.695,steel,'iron')
-   for(let j=0;j<3;j++)slab(x-.232,x+.232,6.34+j*.25,6.46+j*.25,z+.698,z+.729,gold,'iron')
-   if(x<-180)ivy.push([x+.67,h-.82,z,.85,2.66,'z',0,1])
-   else ivy.push([x,h-.87,z+.79,1.39,2.95,'x',0,1])
- }
+ foreground(()=>{
+   for(const [x,z,h] of legs){
+     slab(x-.77,x+.77,4,5.45,z-.81,z+.81,0x69616a,'wall')
+     slab(x-.722,x+.722,5.44,5.71,z-.73,z+.73,0xa94e2f)
+     slab(x-.73,x+.73,h-1.39,h-.84,z-.78,z+.78,concrete)
+     slab(x-.261,x+.261,5.71,h-1.39,z+.66,z+.695,steel,'iron')
+     for(let j=0;j<3;j++)slab(x-.232,x+.232,6.34+j*.25,6.46+j*.25,z+.698,z+.729,gold,'iron')
+     if(x<-180)ivy.push([x+.67,h-.82,z,.85,2.66,'z',0,1])
+     else ivy.push([x,h-.87,z+.79,1.39,2.95,'x',0,1])
+   }
+ })
  for(const [x,X,y] of [[-188.6,-173.13,19.02],[-161.9,-135.09,12.43],[-144.54,-134.54,16.28]]){
    slab(x,X,y,y+.86,-234.52,-233.16,ash,'wall')
    slab(x+.08,X-.12,y+.86,y+1.11,-234.64,-232.95,concrete)
@@ -514,9 +536,9 @@ export function lantern(solid,kit,ivy,scene){
      const w=(r-l)/6
      for(let j=0;j<6;j++)for(let k=0;k<4;k++){
        const c=[0xe4893b,0xffb55c,0xffcd82,0xef8735][k]
-       slab(l+j*w+.047,l+(j+1)*w-.047,y+.36+k*.675,y+.989+k*.675,z,inside,mul(c,rnd(.64,1.14)),'lit')
+       slab(l+j*w+.047,l+(j+1)*w-.047,y+.36+k*.675,y+.989+k*.675,z,inside,mul(c,rnd(.64,1.14)),'window')
      }
-     for(let j=0;j<6;j++)slab(l+j*w+.019,l+(j+1)*w-.019,y+3.19,y+3.66,z,inside,0xd57a3c,'lit')
+     for(let j=0;j<6;j++)slab(l+j*w+.019,l+(j+1)*w-.019,y+3.19,y+3.66,z,inside,0xd57a3c,'window')
    }
    for(let j=0;j<2;j++){
      const x=-172.27+1.28*j
@@ -528,18 +550,24 @@ export function lantern(solid,kit,ivy,scene){
      for(const d of [-1,1])beam([x+.62,y+2.56,z-.106],[x+.62+d*.19,y+2.77,z-.106],.038,white,'lit')
    }
    // Each door opens into a one-room refuge with a mat, cot and a worktable.
-   slab(-166.34,-164.65,y+.68,y+.87,-201.56,-197.43,paint,'wall')
-   slab(-166.16,-164.83,y+.89,y+1.05,-198.27,-197.54,0xf8d4a6)
+   foreground(()=>{
+     slab(-166.34,-164.65,y+.68,y+.87,-201.56,-197.43,paint,'wall')
+     slab(-166.16,-164.83,y+.89,y+1.05,-198.27,-197.54,0xf8d4a6)
+   })
    slab(-173.7,-168,y+.01,y+.034,-202.8,-198.7,paint,'wall')
    for(const x of [-172.56,-172.45,-169,-168.86])slab(x,x+.06,y+.034,y+.051,-202.77,-198.73,gold)
-   slab(-175.53,-173.4,y+.76,y+.86,-198.51,-197,0xca843e)
-   slab(-175.12,-174.69,y+.86,y+1.49,-198.19,-197.77,white,'lit')
-   slab(-175.16,-174.65,y+1.48,y+1.56,-198.24,-197.72,coal)
+   foreground(()=>{
+     slab(-175.53,-173.4,y+.76,y+.86,-198.51,-197,0xca843e)
+     slab(-175.12,-174.69,y+.86,y+1.49,-198.19,-197.77,white,'lamp')
+     slab(-175.16,-174.65,y+1.48,y+1.56,-198.24,-197.72,coal)
+   })
    slab(-173.62,-168.54,y+1.23,y+3.06,-196.71,-196.66,0x673a2b)
-   slab(-173.47,-168.7,y+1.37,y+2.92,-196.74,-196.71,0xe49848,'lit')
+   slab(-173.47,-168.7,y+1.37,y+2.92,-196.74,-196.71,0xe49848,'window')
    for(let i=0;i<4;i++)slab(-172.67+i,-172.57+i,y+1.36,y+2.93,-196.79,-196.74,0x673a2b)
-   boxGarden(-175.65,y,-206.88,i!==1)
-   if(i!==0)boxGarden(-168.55,y,-207.26,false)
+   foreground(()=>{
+     boxGarden(-175.65,y,-206.88,i!==1)
+     if(i!==0)boxGarden(-168.55,y,-207.26,false)
+   })
  }
  for(let i=0;i<3;i++)home(5.2+i*4.4,i)
  line([[-164.5,12.62,-208.47],[-160.3,12.08,-208.47],[-154.54,12.75,-208.47]],.031,coal)
@@ -572,7 +600,7 @@ export function lantern(solid,kit,ivy,scene){
    for(let j=0;j<10;j++){
      for(let m=0;m<4;m++){
        const [v,r]=mesh[m],[w,R]=mesh[m+1]
-       face([p(j,v,r),p(j,w,R),p(j+1,w,R),p(j+1,v,r)],m===0||m===3?0xffb928:0xfff19a,'lit')
+       face([p(j,v,r),p(j,w,R),p(j+1,w,R),p(j+1,v,r)],m===0||m===3?0xffb928:0xfff19a,'lamp')
      }
      beam(p(j,0,.271),p(j+1,0,.271),.014,coal)
      if(j%2===0)line(mesh.map(([v,r])=>p(j,v,r+.006)),.019,0x874722)
@@ -585,17 +613,20 @@ export function lantern(solid,kit,ivy,scene){
    const point=(b,d)=>[x+r*d*cos(a+b),y+.017*d,z+r*d*sin(a+b)]
    for(let k=-2;k<=2;k++)face([[x,y,z],point(k*.91+.42,.49),point(k*.91,1.27-.19*Math.abs(k)),point(k*.91-.42,.49)],k%2?0xda3e2a:0xf3722c,'lit')
  }
- for(const [x,z,w] of beds){
-   for(let j=0;j<7;j++)herb(x+(j-3)*(w-.38)/3,4.69,z+rnd(-.38,.38),rnd(.65,1.24),j%2?0x789137:0x879a4b)
-   for(let j=0;j<3;j++){
-     const u=x+rnd(-w+.4,w-.4),v=z+rnd(-.53,.53),h=4.98+rnd(.18,.77)
-     beam([u,4.69,v],[u+.13,h,v+.06],.021,0x839836)
-     for(let i=0;i<5;i++){
-       const a=i*tau/5
-       beam([u+.13,h,v+.06],[u+.13+.106*cos(a),h+.034,v+.06+.106*sin(a)],.051,j%2?0xff9655:0xeb4571,'lit')
+ foreground(()=>{
+   for(const [x,z,w] of beds){
+     if(z===-213.51)seed=627838753
+     for(let j=0;j<7;j++)herb(x+(j-3)*(w-.38)/3,4.69,z+rnd(-.38,.38),rnd(.65,1.24),j%2?0x789137:0x879a4b)
+     for(let j=0;j<3;j++){
+       const u=x+rnd(-w+.4,w-.4),v=z+rnd(-.53,.53),h=4.98+rnd(.18,.77)
+       beam([u,4.69,v],[u+.13,h,v+.06],.021,0x839836)
+       for(let i=0;i<5;i++){
+         const a=i*tau/5
+         beam([u+.13,h,v+.06],[u+.13+.106*cos(a),h+.034,v+.06+.106*sin(a)],.051,j%2?0xff9655:0xeb4571,'lit')
+       }
      }
    }
- }
+ })
  // Fluted power trunks, shattered screens and exposed reclaimed service
  // lines give the unoccupied bays a silhouette behind the inhabited stack.
  for(const x of [-148.7,-141.2,-185.8,-182.6]){
@@ -646,7 +677,7 @@ export function lantern(solid,kit,ivy,scene){
  const extra=[]
  function porch(x,y,z){
    beam([x,y+.22,z],[x,y+.58,z],.038,coal)
-   beam([x,y-.22,z],[x,y+.22,z],.183,0xffe69d,'lit',8)
+   beam([x,y-.22,z],[x,y+.22,z],.183,0xffe69d,'lamp',8)
    for(const h of [y-.27,y+.22])beam([x,h,z],[x,h+.067,z],.226,0x662f2c,'iron',8)
    for(let j=0;j<6;j++){
      const u=x+.184*cos(j*tau/6),w=z+.184*sin(j*tau/6)
@@ -676,8 +707,8 @@ export function lantern(solid,kit,ivy,scene){
      extra.push(new T.Vector3(x,y+1.64,-204.98))
      extra.push(new T.Vector3(x,y+1.64,-205.12))
    }
-   slab(-176.85,-164.12,y+3.9,y+3.935,-207.85,-207.78,0xffad50,'lit')
-   slab(-176.84,-164.12,y-.138,y-.086,-208.01,-207.97,0xe69a47,'lit')
+   slab(-176.85,-164.12,y+3.9,y+3.935,-207.85,-207.78,0xffad50,'lamp')
+   slab(-176.84,-164.12,y-.138,y-.086,-208.01,-207.97,0xe69a47,'lamp')
  }
  // Keep the end lamps in place beneath the stair gallery.
  for(let i=0;i<8;i++)porch(-163.92+i*1.8,8.68,-210.27)
@@ -691,17 +722,18 @@ export function lantern(solid,kit,ivy,scene){
  // Fragile amber strips illuminate the stair nosings.
  for(let j=0;j<2;j++)for(let i=0;i<22;i+=2){
    const n=-207.59+j*3.03,x=(j?e:-164)+i*(j?-.44:.44),h=5.2+4.4*j+.2*(i+1)
-   for(const z of [n+.19,n+2.41])slab(x-.022,x+.022,h-.062,h-.029,z,z+.27,0xffb963,'lit')
+   for(const z of [n+.19,n+2.41])slab(x-.022,x+.022,h-.062,h-.029,z,z+.27,0xffb963,'lamp')
  }
- return glow(scene,extra)
+ return glow(scene,extra,kit)
 
 }
 
 // Wet pavement catches the sunset and lantern reflections in one additive
 // pass. Broken highlights follow the player's view without a second camera.
-function glow(scene,extra){
+function glow(scene,extra,kit){
  const plane=new T.PlaneGeometry(57.8,-192-quay-.2)
  const mat=new T.ShaderMaterial({
+   uniforms:{lampPower:kit.lampPower},
    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
    vertexShader:`
     varying vec3 P;
@@ -711,6 +743,7 @@ function glow(scene,extra){
     }`,
    fragmentShader:`
     varying vec3 P;
+    uniform float lampPower;
     float hash(vec2 p){
       vec3 p3=fract(vec3(p.xyx)*.1031);
       p3+=dot(p3,p3.yzx+33.33);
@@ -737,9 +770,9 @@ function glow(scene,extra){
       room*=smoothstep(.05,.27,fract((h-1.2)/4.4))*(1.-smoothstep(.63,.87,fract((h-1.2)/4.4)));
       vec2 joint=fract(P.xz*.5);
       float wet=.17+.83*n*gleam;
-      vec3 pigment=vec3(1.,.51,.23)*(room*.91+lantern*.97+glow*.43);
+      vec3 pigment=vec3(1.,.51,.23)*(room*.91+lantern*.97+glow*.43)*lampPower;
       pigment+=vec3(.38,.36,.59)*smoothstep(2.,8.,length(R))*.39;
-      pigment+=vec3(.65,.27,.08)*exp(-.09*length(P.xz-vec2(-171.,-207.)))*.43;
+      pigment+=vec3(.65,.27,.08)*exp(-.09*length(P.xz-vec2(-171.,-207.)))*.43*lampPower;
       gl_FragColor=vec4(pigment,edge*wet*step(.014,min(joint.x,joint.y)));
     }`
  })
@@ -756,6 +789,7 @@ function glow(scene,extra){
  const tex=new T.DataTexture(data,64,64);tex.needsUpdate=true;tex.magFilter=T.LinearFilter
  const g=new T.BufferGeometry().setFromPoints(lights.map(([x,y,z])=>new T.Vector3(X+(x-X)*1.103,y,Z+(z-Z)*1.103)).concat(extra))
  const halos=new T.Points(g,new T.PointsMaterial({map:tex,transparent:true,depthWrite:false,blending:T.AdditiveBlending,size:5.1}))
+ kit.lampHalo(halos.material)
  halos.name='Lantern Court · amber bloom'
  scene.add(halos)
  const trees=scene.children.filter(m=>m.userData.mapleX!==undefined)

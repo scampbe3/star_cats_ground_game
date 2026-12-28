@@ -1,21 +1,27 @@
-import {quayEntry} from './quay-plan.js'
+import {quayEntry,cradleEntry,berthsEntry} from './quay-plan.js'
+import {createHub} from './temple/index.js'
+import {hubCollision} from './hub-collision.js'
+import {interior,setInterior} from './space.js'
+import {threshold} from './passage.js'
 import {onPlains,onTown,survey,turn} from './plains-bend.js'
 import {avenue} from './plains-plan.js'
 import {junction,roadZ} from './common-bend.js'
 import {wash,extension} from './badlands-plan.js'
 import {bridgeControl} from './bridge-control.js'
-import {captainSwitch} from './badlands-sites.js'
+import {captainSwitch,fortBike} from './badlands-sites.js'
 import {mineLift} from './mine-lift.js'
+import {dockLiftControl} from './dock-lift.js'
 import {roadBike} from './badlands-bridges.js'
-import {campLane,craterLane,gateS,farmPoint,farmYaw,westFork,eastFork} from './wastes-land.js'
+import {campLane,craterLane,farmPoint,farmYaw,westFork,eastFork} from './wastes-land.js'
 import * as T from 'three'
 import {pressBlade,advanceBlade,bladeCombat,interruptBlade,bladeMotion,breakerVelocity} from '../melee.js'
 import {blockTime} from '../blade.js'
+import {advanceDraw} from '../weapon-exchange.js'
 import {cost,spend,groundStamina,toggleGuard,drainGuard} from '../stamina.js'
 import {floorAt,ledgeAt,inGrabRange,travel,pullUp,steps} from '../travel.js'
 import {createEquipment,secondaryCooldowns} from '../equipment.js'
 import {createJets,exhaust} from '../jets.js'
-import {firePattern,primaryStats,onTarget,shotgunTrigger,resetTrigger} from '../arsenal.js'
+import {firePattern,primaryStats,onTarget,primaryTrigger,resetTrigger} from '../arsenal.js'
 import {chargingEffect} from '../charge.js'
 import {cadence,walkPace,sprintPace} from '../motion.js'
 import {assets,makeActor} from '../model.js'
@@ -24,30 +30,129 @@ import {nearby,X,Z,collisionShapes} from './layout.js'
 import {clear,exploreCharge} from '../hud.js'
 import {AudioFX} from '../audio.js'
 import {buildScene} from './scene.js'
+import {startMinutes,dayMinutes} from './daylight.js'
 import {gateMotion} from './gate-motion.js'
 import {constrainSeats} from './tide-stadium.js'
 import {slideOnBridge} from './district.js'
 import {inclineRange} from './incline.js'
 import {glassRange} from './cloud-glass.js'
 import {follow,renderView} from './shoulder.js'
-import {engage,climb,recover,home} from './climb-route.js'
+import {engage,climb,recover,home,dockEntry} from './climb-route.js'
+import {dryDock} from './dry-dock/room.js'
+import {launchKestrel} from './kestrel-launch.js'
 import {fieldBike,garageEntry} from './hover.js'
 const $=id=>document.getElementById(id),V=(...a)=>new T.Vector3(...a)
 const {min,max,hypot,sin,cos,abs,PI,atan2,random,sqrt}=Math
 const clamp=(v,lo=0,hi=1)=>max(lo,min(hi,v)),damp=(a,b,s,dt)=>a+(b-a)*(1-Math.exp(-s*dt))
 const canvas=$('game'),audio=new AudioFX()
 const opts=new URLSearchParams(location.search)
-let scene,renderer,cam,animate,doors,player,mode='title',g={},keys={},fire=false,aim=false,clock=0
-let bridge,lift,eq,jets,chargeFx,fx=[],flashLight,bladeTick,bike,perfScale=1,muted=false,drop=0
+let scene,renderer,cam,animate,sunlight,doors,player,mode='title',g={},keys={},fire=false,aim=false,clock=0
+let bridge,lift,dockHoist,dock,eq,jets,chargeFx,fx=[],flashLight,bladeTick,bike,kestrel,perfScale=1,muted=false,drop=0
 const foes=[], damageEnemy=()=>{}, damagePlayer=()=>{}, deflectGrenade=()=>null
+
+const actors=new T.Group(),passage=threshold(audio,arrive)
+let activeScene,hub,fieldEquipment
 
 /*PLAYER*/
 
+// Each space owns its scenery, geometry, vehicles and deployed equipment.
+// Move the actor group, keeping the same Rose, weapons and combat state.
+function range(p,dir,limit=120,padded=false,skipBike=false){
+ return interior?interior.range(p,dir,limit,padded?.17:0):coastRange(p,dir,limit,padded,skipBike)
+}
+function collide(...args){
+ return interior?interior.collide(...args):coastCollide(...args)
+}
+function equipmentFor(scene){
+ return createEquipment({scene,player,range,clearLine,tracer,glow,effect,burst,audio,damageEnemy,damagePlayer,deflectGrenade,getFoes:()=>foes,getState:()=>g})
+}
+function activate(space){
+ setInterior(space)
+ activeScene=space?.scene||scene
+ if(actors.parent!==activeScene)activeScene.add(actors)
+ eq=space?.equipment||fieldEquipment
+}
+function resetSpace(){
+ passage.reset()
+ hub?.equipment.clear()
+ activate(null)
+}
+function enterPassage(lost=false){
+ passage.start(g,player.root.position,lost)
+ fire=aim=false;keys={}
+ interruptGuard();interruptBlade(g);cancelCharge()
+ g.velocity.set(0,0,0)
+ g.crouched=g.sprinting=false
+ g.roll=g.dash=g.jumpQueue=g.hold=g.aim=g.kick=g.shake=0
+ g.slash=g.bladeExit=null
+ jets(0,0);bladeTick()
+ if(lost)eq.cancelThrow()
+ ladderHint.hidden=true;ladderHint.textContent=''
+ clear()
+}
+function arrive(to){
+ if(to==='hub'&&!hub){
+   const room=createHub()
+   hub={...room,...hubCollision(room.plan),equipment:equipmentFor(room.scene)}
+ }
+ for(const {a} of fx)discard(a)
+ fx=[];flashLight.intensity=0
+ const mountain=to==='summit'
+ activate(mountain?null:hub)
+ const p=player.root.position
+ if(mountain)p.set(199.5,84.075,-674.88)
+ // Face across the wide overlap of balcony and dais, clear of the left chasm.
+ else p.set(1.46,1.34,12.38)
+ const yaw=mountain?0:.212
+ Object.assign(g,{floor:p.y,yaw,oldYaw:yaw,pitch:mountain?.035:.151,grounded:true,
+   climb:null,stepOnto:null,leap:false,airCarry:false,jetAvailable:!!g.boots,jetTrail:false,
+   jetTime:0,air:0,speedY:0,impact:0,stepHold:0,catchTime:0,stepView:0,rollWeight:0,
+   move:0,gaitSpeed:0,coastSpeed:0,drive:0,bank:0,turn:0,pivot:0,trailS:0,trailF:0,
+   sprint:0,crouch:0,diagonal:0,forward:1,side:0,viewTime:undefined,heroOpacity:1,
+   canClimb:false,sighted:null,danger:null,turret:eq.turret,toss:0})
+ player.root.rotation.set(0,yaw+PI,0)
+ player.gun.parent.position.y=.952
+ g.velocity.set(0,0,0)
+ updateShadow(player);camera()
+}
+function passageFrame(dt){
+ const p=player.root.position,oldX=p.x,oldZ=p.z
+ const entering=passage.entering
+ passage.advance(dt,g,p)
+ if(!entering){
+   if(passage.phase==='in'||!passage.busy)stepPlayer(dt)
+   return
+ }
+ // Use Rose's walk cycle through the short, non-playable threshold.
+ g.time+=dt
+ const dx=p.x-oldX,dz=p.z-oldZ,speed=hypot(dx,dz)/dt
+ const forward=speed?(-sin(g.yaw)*dx-cos(g.yaw)*dz)/(speed*dt):0
+ const side=speed?(-cos(g.yaw)*dx+sin(g.yaw)*dz)/(speed*dt):0
+ g.crouch=damp(g.crouch,0,15,dt);g.sprint=damp(g.sprint,0,14,dt)
+ if(locomotion(g,dt,speed,forward,side,g.yaw,true)&&speed>1)audio.play('step',0,.65)
+ g.rest=min(1,g.rest+dt*3)
+ advanceDraw(g,dt,false)
+ player.root.rotation.y=g.yaw+PI
+ player.pose({draw:g.draw,sidearm:g.sidearm,handsFree:g.handsFree,t:g.time,relax:g.rest,
+   move:g.move,phase:g.phase,side:g.side,forward:g.forward,speed:g.gaitSpeed,
+   turn:g.turn,pivot:g.pivot,crouch:g.crouch,sprint:g.sprint,pitch:g.pitch})
+ player.shadow.position.copy(p);player.shadow.position.y+=.024
+ player.shadow.rotation.set(-PI/2,0,0)
+ if(p.z< -671.45)camera()
+ else {
+   // Carry the same camera boom through the open leaves.
+   cam.position.set(p.x-.825,p.y+1.776-3.93*sin(g.pitch),p.z-3.93*cos(g.pitch))
+   cam.rotation.set(g.pitch,g.yaw,0,'YXZ');cam.updateMatrixWorld()
+ }
+ equipmentTick(dt)
+}
+
 const ladderHint=$('ladder')
 function camera(){follow(cam,player,g,range,dashTime)}
-function bikeFrame(dt){
- const b=bike.state,wet=b.splash
- bike.ride(g,keys,dt)
+function vehicle(){return g.kestrel?kestrel:bike}
+function rideFrame(dt){
+ const mount=vehicle(),b=mount.state,wet=b.splash
+ mount.ride(g,keys,dt)
  camera()
  if(b.splash&&!wet){
    wade(player,2.2)
@@ -76,7 +181,15 @@ function atCharger(p){
 // Resolve the prompt and the E key together when the bike and lift
 // are both in reach. Keep the panel usable even with a bike beside it.
 function service(p){
+ if(g.inDryDock)return
+ const entry=!eq.throwing&&!eq.turret?.dropping&&passage.prompt(p,g)
+ if(entry)return {target:passage,message:entry}
+ if(interior)return
  if(bridge.at(p,g))return {target:bridge,message:bridge.prompt()}
+ const dockNotice=dockHoist.prompt(p,g)
+ if(dockNotice)return {target:dockHoist,message:dockNotice}
+ const berth=!eq.throwing&&kestrel.prompt(g)
+ if(berth)return {target:kestrel,message:berth}
  const message=lift.prompt(p,g)
  const notice=!eq.throwing&&bike.prompt(g)
  if(notice){
@@ -95,25 +208,40 @@ function serviceMessage(p){
 }
 function movePlayer(dt){
  const p=player.root.position
- doors.advance(dt,p)
- bridge.advance(dt)
- lift.advance(dt,p,g,bike)
- if(g.riding){stepPlayer(dt);return}
- bike.idle(dt)
- const reset=recover(g,p)
- const before=g.ladder
- engage(g,p,keys,player,eq,ladderHint,serviceMessage(p))
- if(reset||(!before&&g.ladder)){
-   fire=aim=false;interruptGuard();interruptBlade(g);cancelCharge()
-   if(reset)audio.play('step',0,1.4)
- }
- stepPlayer(dt)
+ if(passage.busy){passageFrame(dt);return}
+ if(interior){
+   if(p.y< -8.5){enterPassage(true);return}
+   const notice=service(p)?.message||(!g.climb&&g.grounded&&interior.ledge(p,{z:-cos(g.yaw)},.68)?'E   Climb up':'')
+   ladderHint.hidden=!notice
+   if(ladderHint.textContent!==notice)ladderHint.textContent=notice
+   stepPlayer(dt)
+ }else moveOutside(dt,p)
  if(g.spareCell&&g.stamina<=20){
    g.spareCell=false
    g.stamina=100;g.staminaLow=0;g.sprintBlocked=false
    g.cellText='Spare cell used   ·   Stamina restored';g.cellUntil=g.time+2
    audio.play('ready')
  }
+}
+function moveOutside(dt,p){
+ if(!g.inDryDock){
+   doors.advance(dt,p)
+   bridge.advance(dt)
+   lift.advance(dt,p,g,bike)
+   dockHoist.advance(dt,p,g)
+   if(!g.kestrel)kestrel.idle(dt,p)
+   if(g.riding){stepPlayer(dt);return}
+   bike.idle(dt)
+ }
+ const reset=recover(g,p)
+ const before=g.ladder
+ engage(g,p,keys,player,eq,ladderHint,serviceMessage(p))
+ if(reset||(!before&&g.ladder)){
+   fire=aim=false;interruptGuard();interruptBlade(g);cancelCharge()
+   advanceDraw(g,0,true)
+   if(reset)audio.play('step',0,1.4)
+ }
+ stepPlayer(dt)
 }
 
 function resize(){
@@ -123,8 +251,23 @@ function resize(){
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
  $('hud').width=innerWidth*min(2,devicePixelRatio);$('hud').height=innerHeight*min(2,devicePixelRatio)
 }
+// One game minute per simulation second. A clock adjustment only changes
+// this offset, leaving vehicle cooldowns, weapons and world events alone.
+function timeOfDay(){
+ if(mode==='title')return startMinutes
+ return ((g.heldTime??(g.time+g.timeOffset))%dayMinutes+dayMinutes)%dayMinutes
+}
+function showTime(){
+ const minutes=Math.floor(timeOfDay())
+ const pair=n=>String(n).padStart(2,'0')
+ $('readout').textContent=pair(Math.floor(minutes/60))+':'+pair(minutes%60)
+ $('hour').value=minutes
+ $('hour').setAttribute('aria-valuetext',$('readout').textContent)
+ $('holdTime').checked=g.heldTime!=null
+}
 function screen(next){
  mode=next
+ if(next==='pause')showTime()
  if(mode!=='play')$('drive').hidden=true
  if(mode!=='play'){ladderHint.hidden=true;ladderHint.textContent=''}
  $('intro').hidden=mode!=='title';$('pause').hidden=mode!=='pause'
@@ -141,17 +284,26 @@ function resume(){
  if(!document.pointerLockElement)canvas.requestPointerLock?.()?.catch(()=>{})
 }
 function start(where=0){
+ resetSpace()
  canvas.style.opacity=''
+ kestrel.reset()
  drop=where
  const [forkX,forkZ]=onPlains(-1120,wash(1120))
- bike.reset(where===33?roadBike:where===37?{x:forkX,z:forkZ,y:ground(forkX,forkZ),yaw:0}:null)
+ const parked=where===33?roadBike:where===34?fortBike:
+   where===37?{x:forkX,z:forkZ,y:ground(forkX,forkZ),yaw:0}:null
+ bike.reset(parked)
  bridge.reset(where===35||where===36)
  lift.reset()
+ dockHoist.reset()
  doors.reset()
  eq.clear();jets(0,0);bladeTick()
  for(let a of fx)discard(a.a)
  fx=[];flashLight.intensity=0
  /*STATE*/
+ g.inDryDock=where===42
+ dock.setActive(g.inDryDock)
+ $('daylight').hidden=g.inDryDock
+ g.timeOffset=startMinutes
  g.plainSafe=null
  g.spareCell=false;g.cellUntil=0;g.cellText=''
  g.explore=true;g.tier=g.wave=1
@@ -170,15 +322,16 @@ function start(where=0){
    [145,-378,.315,.11,0],[101.5,-425,0,.14,.12],[148,-464.8,0,.14,1.6],
    [180,-395,-1.55,.06,0],[193.6,-463,-.229,.16,ground(193.6,-463)],[75.05,-413.18,1.405,.114,1.05],
    [185.5,-526.3,-1.16,.13,17.56],[238,-527,-PI/2,.06,ground(238,-527)],
-   [262,-701,PI/2,.105,ground(262,-701)],[202,-704,PI,.095,ground(202,-704)],
+   [262,-701,PI/2,.105,ground(262,-701)],[204.5,-715,PI-.112,.075,ground(204.5,-715)],
    [-24.3,42,1.47,.115,ground(-24.3,42)],approach([avenue(211),211],[avenue(231),231],.102),
    [...onTown(-434.5,11.8),1.394+PI/2,.085],
    approach([0,junction],[24,roadZ(24)],.023),
    approach(washPoint(774+extension),washPoint(794+extension),.105),
    garageEntry,[roadBike.x+1.45,roadBike.z-.68,PI-.14,.325],
-   [...onPlains(7-gateS,campLane(gateS-7)),PI+.045,.065],
+   [fortBike.x+1.45,fortBike.z-.68,PI-.14,.015],
    [...farmPoint(8,-44),PI+farmYaw-.17,-.047],[...onPlains(-rimStation,rimOffset),PI-.32,-.32],
-   [forkX+1.42,forkZ-.7,PI-.14,.075],[...onPlains(-1450,-62),PI-.26,.044],quayEntry
+   [forkX+1.42,forkZ-.7,PI-.14,.075],[...onPlains(-1450,-62),PI-.26,.044],quayEntry,
+   cradleEntry,berthsEntry,dockEntry
  ][where]
  g.floor=height??(where>=27?ground(x,z):where>=4?4:where===1||where===2?1.4:ground(x,z))
  g.yaw=yaw;g.pitch=pitch
@@ -189,7 +342,11 @@ function start(where=0){
  resume()
 }
 function title(){
+ resetSpace()
+ g.inDryDock=false
+ dock.setActive(false)
  canvas.style.opacity=''
+ kestrel.reset()
  bike.reset()
  doors.reset()
  screen('title')
@@ -201,6 +358,9 @@ function title(){
 }
 function events(){
  $('quay').onclick=()=>start(39)
+ $('cradle').onclick=()=>start(40)
+ $('berths').onclick=()=>start(41)
+ $('drydock').onclick=()=>start(42)
  $('garage').onclick=()=>start(32)
  for(const [i,id] of ['freight','bandits','homesteads','crater','gullies','mine'].entries())$(id).onclick=()=>start(i+33)
  $('coast').onclick=()=>start()
@@ -208,6 +368,22 @@ function events(){
  $('witness').onclick=()=>start(2)
  $('cloudbank').onclick=()=>start(3)
  for(const [i,id] of ['cable','tap','rain','lantern','lens','arena','cut','exchange','climb','home','bluff','cove','sunhouse','island','nursery','fork','bath','falls','vault','dam','trail','boulders','grotto','plains','fields','common','pasture','badlands'].entries())$(id).onclick=()=>start(i+4)
+ $('hour').oninput=()=>{
+   const minutes=$('hour').valueAsNumber
+   if(g.heldTime!=null)g.heldTime=minutes
+   else g.timeOffset=minutes-g.time
+   showTime()
+   // Preview the light without advancing the world or the bridge camera.
+   if(interior){drawWorld();return}
+   if(!g.inDryDock)sunlight(minutes,cam.position)
+   renderView(renderer,scene,cam,player,lastView)
+ }
+ $('holdTime').onchange=()=>{
+   const minutes=timeOfDay()
+   g.timeOffset=minutes-g.time
+   g.heldTime=$('holdTime').checked?minutes:null
+   showTime()
+ }
  $('resume').onclick=resume
  $('entry').onclick=()=>start(drop)
  $('back').onclick=title
@@ -227,16 +403,18 @@ function events(){
      return
    }
    if(e.code==='Escape'||e.code==='KeyP'){screen('pause');return}
+   if(passage.busy){e.preventDefault();return}
    if(g.riding){
      e.preventDefault()
      keys[e.code]=true
-     bike.control(e.code,g)
+     vehicle().control(e.code,g)
      if(e.code==='KeyH')g.hideHero=!g.hideHero
      if(e.code==='KeyM')$('sound').click()
      return
    }
    const target=e.code==='KeyE'&&!eq.throwing&&service(player.root.position)?.target
-   if(target===lift&&lift.use(player.root.position,g)){
+   if(target===passage){e.preventDefault();enterPassage();return}
+   if((target===lift||target===dockHoist)&&target.use(player.root.position,g)){
      e.preventDefault()
      return
    }
@@ -245,14 +423,14 @@ function events(){
      bridge.pull(player.root.position,g)
      return
    }
-   if(target===bike){
+   if(target===bike||target===kestrel){
      e.preventDefault()
-     if(!bike.state.covered){
+     if(!target.state.covered){
        fire=aim=false;interruptGuard();interruptBlade(g);cancelCharge()
        keys.climbPressed=false
        clear()
      }
-     bike.use(g)
+     target.use(g)
      return
    }
    if(g.ladder){
@@ -302,6 +480,19 @@ async function checkRefresh(){
  }
  slowRefresh=hits>=4
 }
+let lastView={}
+function drawWorld(){
+ if(interior){
+   hub.render(renderer,cam,()=>renderView(renderer,activeScene,cam,player,g))
+   return
+ }
+ const playing=mode==='play'
+ const fade=playing&&!g.inDryDock?bridge.overlook(cam,player.root.position,g):0
+ if(g.inDryDock)dock.update(clock,cam)
+ else animate(clock,cam,doors,g.spareCell,playing?player.root.position:null,timeOfDay())
+ lastView=fade?{heroOpacity:(1-fade)*g.heroOpacity}:g
+ renderView(renderer,scene,cam,player,lastView)
+}
 let last=0,sum=0,count=0,stable=0
 function frame(ms){
  const raw=last?(ms-last)/1000:.016
@@ -315,11 +506,9 @@ function frame(ms){
      cam.lookAt(7.5-shift*2,6.57+shift,-8)
    }else{
      movePlayer(dt);effects(dt)
-     if(!g.riding)exploreCharge(g)
+     if(!g.riding&&!passage.busy)exploreCharge(g)
    }
-   const fade=mode==='play'?bridge.overlook(cam,player.root.position,g):0
-   animate(clock,cam,doors,g.spareCell)
-   renderView(renderer,scene,cam,player,fade?{heroOpacity:(1-fade)*g.heroOpacity}:g)
+   drawWorld()
    if(clock>.68&&raw<.4){sum+=raw;count++}
    if(sum>1.2){
      const fps=count/sum
@@ -343,25 +532,31 @@ async function init(){
  const actor=assets()
  const coast=buildScene(scene,renderer)
  animate=coast.animate
+ sunlight=coast.sunlight
  bridge=bridgeControl(scene,obstacles,walls,audio)
  lift=mineLift(coast.runs,collisionShapes,obstacles,walls,audio)
+ dockHoist=dockLiftControl(coast.runs,collisionShapes,obstacles,walls,audio)
  doors=gateMotion(coast.runs,collisionShapes,obstacles,walls,audio)
+ dock=dryDock(scene,renderer)
  await actor
- flashLight=new T.PointLight(0x57cfff,0,3);scene.add(flashLight)
- player=makeActor(true);scene.add(player.root);shade(player)
+ activeScene=scene;scene.add(actors)
+ flashLight=new T.PointLight(0x57cfff,0,3);actors.add(flashLight)
+ player=makeActor(true);actors.add(player.root);shade(player);actors.add(player.shadow)
  player.root.traverse(o=>{o.castShadow=false})
  player.skin.material.emissive.setHex(0x34201a)
  bike=fieldBike(scene,player,audio,glowTex,obstacles,walls,range,ladderHint)
- bladeTick=bladeCombat(scene,player,clearLine,damageEnemy,burst,audio)
- jets=createJets(scene,player)
- chargeFx=chargingEffect(scene,player,glowTex)
- eq=createEquipment({scene,player,range,clearLine,tracer,glow,effect,burst,audio,damageEnemy,damagePlayer,deflectGrenade,getFoes:()=>foes,getState:()=>g})
+ coast.onLampPower(bike.setHeadlight)
+ kestrel=launchKestrel(scene,player,audio,obstacles,walls,ladderHint,coast.reefs)
+ bladeTick=bladeCombat(actors,player,clearLine,damageEnemy,burst,audio)
+ jets=createJets(actors,player)
+ chargeFx=chargingEffect(actors,player,glowTex)
+ fieldEquipment=eq=equipmentFor(scene)
  events()
  cam.position.set(4,3,29);cam.lookAt(0,4,0)
  renderer.render(scene,cam)
  await checkRefresh()
  title()
- if(TEST)window.qa={eq,bridge,captainSwitch,lift,nearby,onPlains,onTown,avenue,survey,turn,wash,westFork,eastFork,campLane,craterLane,bike,get state(){return {g,player,cam,renderer,scene,mode,perfScale}},get keys(){return keys},start,movePlayer,frame,ground,waterAt,animate,camera,screen,collide,doors,range}
+ if(TEST)window.qa={get eq(){return eq},passage,drawWorld,bridge,captainSwitch,lift,dockHoist,nearby,onPlains,onTown,avenue,survey,turn,wash,westFork,eastFork,campLane,craterLane,bike,kestrel,get state(){return {g,player,cam,renderer,scene:activeScene,mode,perfScale,interior}},get keys(){return keys},start,movePlayer,frame,ground,waterAt,animate,camera,screen,collide,doors,range}
  window.ok=true
  $('loading').hidden=true
  requestAnimationFrame(frame)

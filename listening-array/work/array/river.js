@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
 import {sections,redBridge,nearBankSeat} from './river-plan.js'
 import {bluffHeight as ground} from './bluff-plan.js'
@@ -486,7 +487,7 @@ export function river(solid,k,ivy,scene){
  stones(solid,k)
  seaCliff(solid,ivy)
  ford(solid,k)
- gauges(solid,k,ivy)
+ foreground(()=>gauges(solid,k,ivy))
  if(!k)return
  let seed=3251
  const rnd=(a=0,b=1)=>a+(b-a)*(seed=Math.imul(seed,16807)>>>0)/4294967296

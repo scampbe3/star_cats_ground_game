@@ -79,7 +79,7 @@ export function cape(solid,k,ivy,south=false){
      slab(x-.21,x+.21,-5.42,-5.13,z,z+2.98,i===1||i===8?red:sand)
      slab(x-.085,x+.085,-5.13,-4.48,z+.06,z+.19,rust,'iron')
      if(i%3===0)slab(x-.205,x+.205,-5.15,-4.48,z,z+.49,ivory)
-     if(i%3===0)slab(x-.214,x+.214,-4.71,-4.62,z-.008,z+.504,copper,'lit')
+     if(i%3===0)slab(x-.214,x+.214,-4.71,-4.62,z-.008,z+.504,copper,'lamp')
      if((i+d)%4===0)ivy?.push([3.7*d,-5.16,z+1.41,1.82,2.89,'z',0,d])
    }
  }

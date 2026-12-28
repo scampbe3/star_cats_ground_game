@@ -1,6 +1,7 @@
 import {MathUtils} from 'three'
 import {nearby,Z} from './layout.js'
 import {ground,waterAt,coastEdge,westLimit,south} from './terrain.js'
+import {inSinkhole,sinkhole} from './wastes-land.js'
 
 const {abs,atan,cos,hypot,max,min,sign,sin,sqrt}=Math
 const {clamp,damp,smoothstep}=MathUtils
@@ -282,7 +283,14 @@ function clearance(b,x,z,yaw){
 }
 function descend(b,yaw,h){
  const f=b.fall,d=b.speed*h
- if(!clearance(b,b.x+sin(yaw)*d,b.z+cos(yaw)*d,yaw)){
+ const clear=clearance(b,b.x+sin(yaw)*d,b.z+cos(yaw)*d,yaw)
+ if(b.y<4&&inSinkhole(b.x,b.z)&&(!clear||max(below.y,below.front,below.rear,below.left,below.right)>b.y+f.vy*h)){
+   // Below the broken lip, a fan hitting the near-vertical wall must
+   // slide down into the shaft instead of lifting the bike back out.
+   b.speed=0
+   const dx=sinkhole.x-b.x,dz=sinkhole.z-b.z,slide=5*h/max(1,hypot(dx,dz))
+   if(!clearance(b,b.x+dx*slide,b.z+dz*slide,b.yaw))return recoverBike(b)
+ }else if(!clear){
    // Contact with an upright solid cancels horizontal travel only.
    b.speed=0
    if(!clearance(b,b.x,b.z,b.yaw))return recoverBike(b)
@@ -305,6 +313,7 @@ function descend(b,yaw,h){
    f.vy=0
  }
  b.x=x;b.z=z;b.yaw=below.yaw;b.y=max(next,floor)
+ if(b.y< -13&&inSinkhole(x,z))return recoverBike(b)
  if(b.y<=water&&y<water-.15){
    b.y=b.height=b.front=b.rear=b.left=b.right=water-.38
    b.speed=b.flare=0

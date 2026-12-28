@@ -71,7 +71,7 @@ export function watchRoom(a){
    box(x-.06,x+.06,13.82,14,25.43,25.98,iron)
  }
  box(16.15,20.73,13.9,14.09,25.86,26.13,rust)
- box(16.23,20.65,13.86,13.97,25.95,26.16,lamp,'lit')
+ box(16.23,20.65,13.86,13.97,25.95,26.16,lamp,'lamp')
  for(let i=0;i<5;i++){
    const x=16.47+i*.986
    box(x-.44,x+.44,10.64,11.23,26.2,26.24,i===1?rust:iron)
@@ -135,7 +135,7 @@ export function watchRoom(a){
  // overhead rack has a warm strip light recessed into the lip.
  box(15.74,19.29,13.39,13.5,34.68,35.35,iron)
  box(15.74,19.29,13.36,13.56,34.64,34.71,rust)
- box(16.12,18.91,13.31,13.4,34.67,34.85,lamp,'lit')
+ box(16.12,18.91,13.31,13.4,34.67,34.85,lamp,'lamp')
  for(const x of [15.83,17.42,19.18]){
    rod([x,13.49,34.71],[x,14.69,35.32],.063,steel)
    box(x-.06,x+.06,13.5,14.01,35.23,35.37,iron)

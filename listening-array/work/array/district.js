@@ -1,6 +1,7 @@
 import {bankZ} from './heights.js'
 import {lastTap} from './last-tap.js'
 import {rainGate} from './rain-gate.js'
+import {westDocks} from './west-docks.js'
 import {ruinedQuay} from './ruined-quay.js'
 import {lantern} from './lantern.js'
 import {cableway} from './cableway.js'
@@ -174,7 +175,7 @@ export function district(solid,k,ivy,scene){
    stripe(t=>[-14-30*t,-218,PI],32)
  }
  cliffCut(solid,k,ivy)
- const ticks=[lastTap,cableway,rainGate,lantern,ruinedQuay].map(fn=>fn(solid,k,ivy,scene)).filter(f=>typeof f==='function')
+ const ticks=[lastTap,cableway,rainGate,lantern,ruinedQuay,westDocks].map(fn=>fn(solid,k,ivy,scene)).filter(f=>typeof f==='function')
  if(k)ivy.push([-12.04,.31,-169.27,1.48,2.52,'x',-.2,-1],
    [-17.1,1.63,-167.32,1.41,3.14,'x',-.22,-1],[-4.44,3.41,-170.24,.89,1.9,'x',.53,-1],
    [-13.56,3.41,-178.99,1.06,2.76,'x',0,1],[-7.54,3.41,-178.99,.96,1.72,'x',0,1])

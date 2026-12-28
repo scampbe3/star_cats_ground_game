@@ -80,9 +80,9 @@ const climb={apply:solve,phase:0,weight:1,remaining:Infinity}
 
 // Use motion's native IK hook. Nothing is reparented or left attached
 // when Rose returns to the regular pose on the next frame.
-export function poseLadder(player,phase,weight=1,remaining=Infinity,time=0){
+export function poseLadder(player,phase,weight=1,remaining=Infinity,time=0,handsFree=0){
  climb.phase=euclideanModulo(phase,1)
  climb.weight=T.MathUtils.clamp(weight,0,1)
  climb.remaining=max(0,remaining)
- player.pose({t:time,climb:weight>0?climb:null})
+ player.pose({t:time,handsFree,climb:weight>0?climb:null})
 }

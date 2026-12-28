@@ -6,7 +6,8 @@ const west=-132.52,east=-100.48,low=9.2,high=11.8
 const start=-126,end=-104.4,near=-271.9,far=-265.53,head=4.34
 const {max,min,ceil}=Math
 const ink=0x272837,steel=0x505363,ash=0x898894,ivory=0xd6c6a7
-const rust=0xae4d2d,stripe=0xd09544,warm=0xffd78b,cool=0x94dae7
+// The passage circuit is dead, including the indicators on both jambs.
+const rust=0xae4d2d,stripe=0xd09544,lens=0x71737a
 // Two straight service runs meet a flat transverse landing. Concrete
 // thickness on the canal side fixes the width of the eastern run.
 const left=-118.8,right=-113.2,landing=10.5
@@ -136,13 +137,13 @@ export function gatePassage(solid,k){
      }
      for(let i=0;i<3;i++){
        const at=(d,H)=>[x+sign*d,h+H,z+s*(w-.056)]
-       beam(at(-.08,2.28+.18*i),at(.2,2.28+.18*i),.044,i===1?ink:warm,i===1?'iron':'lit')
+       beam(at(-.08,2.28+.18*i),at(.2,2.28+.18*i),.044,i===1?ink:lens,'iron')
      }
    }
    box(-w-.25,w+.25,head-.06,head+.55,-1.69,.43,ink)
    for(let j=0;j<3;j++)box(-w,w,head-.33+.126*j,head-.227+.126*j,-.32,.08,j?steel:stripe)
    box(-1.02,1.02,head+.02,head+.31,.42,.46,steel)
-   box(-.87,.87,head+.076,head+.25,.46,.48,warm,'lit')
+   box(-.87,.87,head+.076,head+.25,.46,.48,lens)
    for(let i=-2;i<=2;i++)box(i*.51-.16,i*.51+.16,.006,.019,-.59,-.41,stripe)
  }
 }
@@ -169,18 +170,18 @@ function dressPassage(k){
    for(let j=0;j<count;j++){
      const a=length*(j+.5)/count
      beam(at(a-.099,3.43,.095),at(a+.099,3.43,.095),.13,steel,'iron',7,true)
-     // Most wall lights have lost their diffuser, exposing a black trough.
-     const intact=random()<.23
+     // Unpowered wall strips with the occasional missing diffuser.
+     const intact=random()<.78
      panel(a-.52,a+.52,.56,.79,.039,ink,'iron')
      panel(a-.43,a+.43,.61,.738,.043,0x1a1921,'iron')
-     if(intact)panel(a-.39,a+.35,.64,.71,.047,x<-116?warm:cool,'lit')
-     else if(random()>.4){
+     if(intact)panel(a-.39,a+.35,.64,.71,.047,lens,'iron')
+     else if(random()>.68){
        beam(at(a-.4,.58,.047),at(a+.17,.36,.16),.045,ash)
        line([at(a+.36,.65,.05),at(a+.22,.36,.127),at(a+.34,.22,.18)],.018,ink)
      }
      // Rust and lime wash bleed down from the pipe clamps.
-     for(let q=0;q<6;q++){
-       const u=a+(random()-.5)*.65,h=3.37-random()**2*2.07
+     for(let q=0;q<3;q++){
+       const u=a+(random()-.5)*.48,h=3.37-random()**2*1.45
        face([at(u,h,.029),at(u+.07+random()*.13,3.48,.029),at(u-.024,3.48,.029)],
           mul(q%3?0x795749:0xb8aa90,.69+.24*random()),'wall')
      }
@@ -188,48 +189,45 @@ function dressPassage(k){
    return at
  }
  const front=lining(west,A,start,A),back=lining(start,B,west,B)
- const long=lining(start,A,left,A),short=lining(left,B,start,B)
+ const long=lining(start,A,left,A)
+ lining(left,B,start,B)
  const elbow=lining(right,A,right,C),reverse=lining(left,D,left,B)
  lining(left,A,right,A)
  lining(right,D,left,D)
- const inlet=lining(right,C,end,C),outlet=lining(end,D,right,D)
- const port=lining(end,C,east,C),starboard=lining(east,D,end,D)
- // Large, irregular sections of the facing have come away. Faceted
- // lips surround a dark core of rebar and shattered aggregate.
+ const inlet=lining(right,C,end,C),port=lining(end,C,east,C)
+ lining(end,D,right,D)
+ lining(east,D,end,D)
+ // Local breaks in the concrete facing, with aggregate around the bars.
  function spall(p,u,h,w,H){
    const n=15,lip=[],base=[]
    for(let j=0;j<n;j++){
-     const a=(j+random()*.51)*Math.PI*2/n,l=.72+.27*random()
-     const U=w*l*Math.cos(a),v=H*l*Math.sin(a)
+     const a=(j+random()*.51)*Math.PI*2/n,l=.61+.4*random()
+     const v=H*l*Math.sin(a),U=w*l*Math.cos(a)+.26*v
+     const edge=.81-.13*Math.cos(5*a)
      lip.push(p(u+U,h+v,.047+random()*.069))
-     base.push(p(u+U*.79,h+v*.8,.037))
+     base.push(p(u+U*edge,h+v*edge,.037))
    }
    for(let j=0;j<n;j++){
      const i=(j+1)%n
      face([p(u,h,.04),base[j],base[i]],mul(0x483d39,.57+.43*random()),'wall')
      face([lip[j],lip[i],base[i],base[j]],mul(0x958475,.56+.65*random()),'wall')
-     if(j%3===0){
+     if(j===3||j===9){
        const [x,Y,z]=lip[j]
        const pt=t=>[x+(x-p(u,h)[0])*t,Y+(Y-p(u,h)[1])*t,z+(z-p(u,h)[2])*t]
        const b=pt(.24)
        b[1]+=.095
-       line([lip[j],b,pt(.48)],.019,ink)
+       line([lip[j],b,pt(.39)],.013,ink)
      }
    }
-   for(const t of [-.41,-.07,.295]){
+   for(const t of [-.29,.18]){
      const a=u+t*w
-     line([p(a,h+.64*H),p(a-.06,h+.24*H,.162),p(a+.04,h-.26*H,.23),p(a+.17,h-.61*H,.035)],.031,0x71341f,'iron',5)
+     line([p(a,h+.68*H),p(a-.035,h+.24*H,.104),p(a+.025,h-.26*H,.132),p(a+.08,h-.68*H,.035)],.023,0x71341f,'iron',5)
    }
-   for(const v of [-.28,.17])
-     line([p(u-.7*w,h+H*v),p(u-.43*w,h+v*H,.135),p(u+.21*w,h+v*H-.06,.166),p(u+.67*w,h+v*H,.02)],.033,ink,'iron',5)
+   line([p(u-.7*w,h+.1*H),p(u-.43*w,h+.1*H,.109),p(u+.21*w,h+.04*H,.127),p(u+.67*w,h+.05*H,.02)],.022,ink,'iron',5)
  }
- spall(front,2.42,1.56,1.62,1.43)
- spall(short,3.22,2.39,2.11,1.31)
- spall(elbow,1.16,2.2,1.14,1.96)
- spall(reverse,1.18,1.75,1.29,1.6)
- spall(inlet,2.98,1.77,1.88,1.76)
- spall(outlet,2.25,2.84,1.68,1.19)
- spall(starboard,1.98,1.04,1.19,.88)
+ spall(front,3.15,1.64,1.13,.83)
+ spall(reverse,1.19,1.84,.76,1.14)
+ spall(inlet,3.29,1.53,1.25,.71)
  // Right-turn chevrons survive where each passage meets the offset.
  for(const [p,u] of [[elbow,3.3],[reverse,2.9]]){
    for(const a of [u-.44,u+.23]){
@@ -238,10 +236,10 @@ function dressPassage(k){
      face([q(.47,1.98),q(.81,1.98),q(.34,2.62),q(0,2.62)],0xc28e49,'iron')
    }
    beam(p(u-.63,3.19,.1),p(u+.85,3.19,.1),.153,ink)
-   beam(p(u-.51,3.16,.219),p(u+.71,3.16,.219),.056,warm,'lit')
+   beam(p(u-.51,3.16,.219),p(u+.71,3.16,.219),.056,lens,'iron')
  }
- // Damaged utility runs remain bolted to the roof. Two snapped
- // feeders droop towards the wall on the outside of each turn.
+ // Pipework stays on its clamps. One pair of feeders has sagged
+ // above the damaged section on the west side.
  for(const [a,b,z,s] of [[west,left,A,1],[right,east,D,-1]]){
    for(const [h,r,c] of [[3.68,.16,0xb6764e],[4.03,.117,ivory]]){
      const p=x=>[x,y(x)+h,z+s*.24]
@@ -252,16 +250,14 @@ function dressPassage(k){
        if(h>4)beam([x,y(x)+3.47,z+s*.42],[x,y(x)+head,z+s*.42],.05,steel)
      }
    }
-   for(let j=0;j<3;j++){
-     const x=a===west?start:end
-     const p=(t,h,d)=>[x+t,y(x+t)+h,z+s*(d+j*.079)]
-     line([p(-3.2,4.34,.36),p(-2.3,3.34,.57),p(-.41,2.74-j*.23,.66),
-        p(.82,2.66-j*.18,.71),p(2.92,4.34,.42)],.047,ink,'iron',6)
-   }
  }
- // One service hatch is still secured. The other has peeled off
- // the lower mounts and hangs over a run of instrument wires.
- for(const [p,u,broken] of [[back,2.86,true],[long,4.43,false],[port,1.49,true]]){
+ for(let j=0;j<2;j++){
+   const p=(t,h,d)=>[start+t,y(start+t)+h,A+d+j*.072]
+   line([p(-3.2,4.34,.36),p(-2.69,3.48,.43),p(-1.58,3.08-j*.12,.48),
+      p(-.47,3.18-j*.08,.45),p(.08,3.54,.38)],.032,ink,'iron',6)
+ }
+ // Only the hatch near the ladder deck has pulled away from its mounts.
+ for(const [p,u,broken] of [[back,2.86,false],[long,4.43,false],[port,1.49,true]]){
    const at=(a,h,d)=>p(a+u,h,d)
    face([at(-.68,1.36,.034),at(.68,1.36,.034),at(.68,2.99,.034),at(-.68,2.99,.034)],ink)
    if(broken)for(let j=0;j<5;j++){
@@ -275,12 +271,12 @@ function dressPassage(k){
    panel(-.62,.62,2.94,broken?1.97:1.41,.069,steel)
    for(let j=0;j<6;j++)panel(-.48,.48,2.92-j*.145,2.84-j*.145,.079,ink)
  }
- // The slab joints and roof beams remain straight. Buckled lights
- // hang on their remaining straps or have lost their glass entirely.
- for(const [x,z,w,state] of [
-   [-130.64,near,2.01,1],[-126,near,2.01,2],[-122.4,near,2.01,0],
-   [left,near,2.01,-1],[right,far,1.38,2],[-109.4,far,1.38,1],
-   [end,far,1.38,0],[-101.63,far,1.38,-1]]){
+ // One failed strap at the bend. The remaining housings are still
+ // fixed to the crossbeams, some with empty sockets.
+ for(const [x,z,w] of [
+   [-130.64,near,2.01],[start,near,2.01],[-122.4,near,2.01],
+   [left,near,2.01],[right,far,1.38],[-109.4,far,1.38],
+   [end,far,1.38],[-101.63,far,1.38]]){
    const h=y(x),b=(l,r,a,B,c)=>slab(x-.106,x+.106,h+a,h+B,z+l,z+r,c,'iron')
    for(const s of [-1,1]){
      const edge=s*(w-.047)
@@ -290,15 +286,14 @@ function dressPassage(k){
    }
    b(-w,w,4.16,head+.01,ink)
    b(-w+.17,w-.17,-.06,.022,steel)
-   if(state===2||state===-1){
-     const a=[x,h+4.05,z-.84],q=[x+.29,h+(state===2?3.14:3.55),z+.73]
+   if(x===left){
+     const a=[x,h+4.05,z-.84],q=[x+.21,h+3.5,z+.73]
      beam(a,q,.16,steel,'iron',4,true)
      beam(a,[x,h+4.27,z-.84],.064,ink)
      line([q,[x+.32,h+3.86,z+.68],[x,h+4.2,z+.43]],.036,ink)
-     if(state===-1)beam([x+.03,h+3.94,z-.8],[x+.109,h+3.77,z-.31],.063,x===left?warm:cool,'lit')
    }else{
      slab(x-.22,x+.22,h+4.04,h+4.18,z-.94,z+.94,steel,'iron')
-     slab(x-.16,x+.16,h+4.009,h+4.05,z-.81,z+.81,state?(x<-117?warm:cool):ink,state?'lit':'iron')
+     slab(x-.16,x+.16,h+4.009,h+4.05,z-.81,z+.81,x===start||x===end?ink:lens,'iron')
    }
  }
  // Tie the two legs into the landing, where an open cable tray has failed.
@@ -308,7 +303,7 @@ function dressPassage(k){
      slab(x-.105,x+.105,landing,landing+head,z-.119,z+.119,steel,'iron')
    }
  }
- for(let i=0;i<5;i++){
+ for(let i=0;i<3;i++){
    const x=left+.62+i*.15
    line([[x,14.71,B-1.94],[x,14.38,B],[x-.1,13.68-i*.091,B+1.24],
       [x+.12,13.72-i*.086,C-.48],[x+.09,14.64,C+.28]],.041,i===1?rust:ink,'iron',5)
@@ -331,23 +326,21 @@ function dressPassage(k){
    }
    face(top.reverse(),c,'floor')
  }
- for(const [x,z,r] of [[-130.1,A+.38,.55],[-127,B-.34,.43],
-    [-122.3,A+.41,.64],[-121.4,B-.53,.51],[-114.02,A+.81,.96],
-    [-117.93,D-.78,.84],[-113.66,B+.68,.51],[-110.07,C+.38,.47],
-    [-106.91,D-.32,.39],[-102.09,D-.33,.34]]){
+ for(const [x,z,r] of [[-129.34,A+.34,.4],[-121.4,B-.29,.25],
+    [-118.24,D-1.14,.58],[-109.87,C+.36,.45],[-102.81,C+.27,.24]]){
    debris(x,z,r,.64*r,0x918375)
-   for(let i=0;i<16;i++){
+   for(let i=0;i<10;i++){
      const a=random()*Math.PI*2,d=r*(.4+random()*1.57)
      const s=r*(.084+.49*random()**2)
      debris(x+d*Math.cos(a),z+.84*d*Math.sin(a),s,s*(.32+.42*random()),mul(0x978a7d,.68+.62*random()))
    }
  }
- for(const [x,z,sign] of [[-128.94,A,1],[-122.57,B,-1],[-114.7,A,1],[-117.34,D,-1],[-108,C,1],[-102.54,D,-1]]){
-   const q=(u,v)=>[x+u,y(x+u)+.021,z+sign*v]
+ for(const [x,z,scale] of [[-129.32,A,.58],[-117.99,D,-.83],[-109.96,C,.49]]){
+   const q=(u,v)=>[x+u,y(x+u)+.021,z+scale*v]
    const edge=[q(0,.14),q(.17,.61),q(-.32,1.14),q(.02,1.31),q(.45,2.07),q(.22,2.32),q(.34,2.59)]
-   line(edge,.024,ink)
-   line([edge[2],q(-.74,1.27),q(-.88,1.85),q(-1.31,1.99)],.019,ink)
-   for(let j=0;j<8;j++){
+   line(edge,.014,ink)
+   line([edge[2],q(-.74,1.27),q(-.88,1.85),q(-1.31,1.99)],.01,ink)
+   for(let j=0;j<4;j++){
      const [u,,v]=edge[1+Math.floor(random()*5)]
      debris(u+random()*.33-.17,v+.1*random(),.036+random()*.109,.041,0x716860)
    }

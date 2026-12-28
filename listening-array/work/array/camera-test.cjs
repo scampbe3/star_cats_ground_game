@@ -24,7 +24,13 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
    const canvas=document.createElement('canvas')
    canvas.width=192;canvas.height=108
    const ctx=canvas.getContext('2d',{willReadFrequently:true})
-   const capture=()=>{ctx.drawImage(renderer.domElement,0,0,192,108);return ctx.getImageData(0,0,192,108).data}
+   function capture(){
+    // Coverage samples can carry fractional alpha. Resolve against black
+    // each time so the previous pose never bleeds into the comparison.
+    ctx.fillRect(0,0,192,108)
+    ctx.drawImage(renderer.domElement,0,0,192,108)
+    return ctx.getImageData(0,0,192,108).data
+   }
    let time=performance.now()
    const origin=p.clone(),arm=p.clone(),look=p.clone()
    function clearance(){
@@ -75,10 +81,12 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
     const live=capture(),image=show?renderer.domElement.toDataURL('image/jpeg',.87):null
     hero.visible=false;renderer.render(scene,cam);hero.visible=true
     const clean=capture()
-    let bright=0,centre=0,sum=0
+    const filtered=kind==='filtered'
+    let bright=0,centre=0,sum=0,legible=0
     for(let i=0;i<live.length;i+=4){
      const diff=Math.max(Math.abs(live[i]-clean[i]),Math.abs(live[i+1]-clean[i+1]),Math.abs(live[i+2]-clean[i+2]))
      sum+=diff
+     if(diff>35)legible++
      if(diff>70){
       bright++
       if(Math.abs(i/4%192-96)<4&&Math.abs(Math.floor(i/768)-54)<4)centre++
@@ -87,6 +95,26 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
     const mean=sum/(192*108)
     if(kind==='close')check(length<.81&&g.heroOpacity<.08&&bright<160&&centre<5&&mean<12,name+' obstructed at wall')
     if(kind==='open')check(length>3&&g.heroOpacity===1&&bright>180&&centre<5,name+' failed to restore shoulder view')
+    if(filtered){
+     // At 20% prop opacity, Rose's silhouette should stay legible.
+     check(length>3.9&&g.heroOpacity===1&&legible>180&&centre<5,name+' obscured Rose')
+     // Also catch the opposite failure, a completely cut-out foreground.
+     // Compare the area over her chest to the view without the equipment.
+     const props=[]
+     scene.traverseVisible(o=>{if(o.isMesh&&/^(plainFortProps-|Tarn S7 )/.test(o.name))props.push(o)})
+     for(const prop of props)prop.visible=false
+     renderer.render(scene,cam)
+     const open=capture()
+     for(const prop of props)prop.visible=true
+     const chest=p.clone();chest.y+=1.17;chest.project(cam)
+     const cx=Math.round(96*(1+chest.x)),cy=Math.round(54*(1-chest.y))
+     let detail=0
+     for(let y=cy-6;y<=cy+6;y++)for(let x=cx-3;x<=cx+3;x++){
+       const i=(192*y+x)*4
+       if(Math.max(Math.abs(live[i]-open[i]),Math.abs(live[i+1]-open[i+1]),Math.abs(live[i+2]-open[i+2]))>12)detail++
+     }
+     check(detail>32,name+' erased the foreground ('+detail+' pixels)')
+    }
     if(kind==='zoom')check(g.aim===1&&length<1.8&&length>1.6&&g.heroOpacity===1&&centre<5,name+' left a zoom obstruction')
     if(kind==='transition'){
      if(length>1)check(centre<5,name+' blocked reticle behind hair')
@@ -128,10 +156,73 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
    key('KeyH');qa.movePlayer(1/60);check(!player.root.visible&&!player.shadow.visible,'hide toggle failed')
    key('KeyH');p.set(-1.7,1.4,-8);g.yaw=-Math.PI/2;g.pitch=.1
    shot('restore shotgun','open')
+   // Freestanding equipment can fade between the lens and Rose. Its
+   // physical volume still stops bullets and a reach toward a vehicle.
+   const [shopX,shopZ]=qa.onPlains(-1600,-40)
+   const propRay=p.clone().set(0,0,1)
+   function foreground(name,dz,limit,dx=0){
+    propRay.set(dx,0,dz)
+    check(qa.range(origin,propRay,limit)<limit-.1,name+' lost shot collision')
+    check(qa.range(origin,propRay,limit,true,true)<limit-.1,name+' lost boarding collision')
+    check(qa.range(origin,propRay,limit,true)>limit-.01,name+' pulled camera forward')
+   }
+   for(const [name,x,z,yaw] of [['tool rack',3.5,9.94,0],
+     ['rack back',3.5,14.7,Math.PI],['welder',-2.31,9.68,0],['repair bike',1.35,5.53,0]]){
+     p.set(shopX+x,42,shopZ+z)
+     Object.assign(g,{yaw,pitch:-.12,grounded:true,floor:42,viewTime:undefined,stepView:0})
+     g.velocity.set(0,0,0)
+     shot(name,'filtered')
+     origin.copy(p);origin.y+=1.51
+     foreground(name,Math.cos(yaw),3)
+   }
+   // A low gauge catches the padded boom as Rose backs up, even when
+   // the centre of the view is above it. Check every step up to contact.
+   for(const hz of [30,60,120]){
+     p.set(shopX-1.87,42,shopZ+3.2)
+     Object.assign(g,{yaw:0,pitch:-.24,grounded:true,floor:42,viewTime:undefined,stepView:0})
+     g.velocity.set(0,0,0)
+     qa.movePlayer(1/hz)
+     const prev=cam.position.clone()
+     qa.keys.KeyS=true
+     for(let i=0;i<hz*1.25;i++){
+       qa.movePlayer(1/hz)
+       check(clearance()>3.9&&g.heroOpacity===1,'gauge collapsed shoulder view')
+       check(prev.distanceTo(cam.position)*hz<10,'gauge camera jump')
+       prev.copy(cam.position)
+     }
+     qa.keys.KeyS=false
+     check(Math.abs(p.z-shopZ-6.67)<.03,'gauge lost physical contact')
+     origin.copy(p);origin.y+=.93
+     foreground('gauge',1,1)
+     if(hz===60){
+       shot('power gauge','filtered')
+       middleClick();shot('aim past gauge','zoom',1)
+       middleClick();shot('release at gauge','filtered',1)
+     }
+   }
+   // Check props that share geometry batches with solid architecture,
+   // including the rotated town and the below-sea-level docks.
+   for(const [name,x,y,z,dx,dz] of [
+     ['reader',-12.29,5.39,-52.9,1,0],['cloud pine',-10,1.03,-166.15,0,1],
+     ['arcade stand',20.75,5.5,-208.08,1,0],['quay leg',-185,5.5,-280,-1,0],
+     ['dock hoist',-213.72,-11.3,-228.94,1,0],['greenhouse',103.62,1.62,-429.14,1,0],
+     ['lookout gauge',239.98,19.18,-506.53,0,-1],['town lamp',-258.6,8.95,384.2,0,-1],
+     ['mine cabinet',233.46,10.1,1176.85,0,1]
+   ]){
+     origin.set(x,y,z)
+     foreground(name,dz,4,dx)
+   }
    // Follow the lower fort wall through both intact and torn-out bays.
    // A shoulder ray grazes the diagonal slices. A strafe puts the
    // camera straight behind Rose where it used to dart through a gap.
    const [yardX,yardZ]=qa.onPlains(-1600,0)
+   // The freestanding lookout light fades, while the mine grille
+   // deliberately passes the camera without a fade.
+   origin.set(yardX+11.32,30.76,yardZ-6.8)
+   foreground('lookout light',1,2)
+   origin.set(yardX-65.5,43.51,yardZ-10)
+   check(qa.range(origin,propRay,1.8)<1.2&&qa.range(origin,propRay,1.8,true)>1.7,
+     'open mine grille lost shot or camera clearance')
    function wallWalk(name,x,z,tangent,strafe=false){
     const u=Math.sin(tangent),v=Math.cos(tangent),normal=p.clone().set(v,0,-u)
     p.set(yardX+x-v*1.1,0,yardZ+z+u*1.1)
@@ -359,6 +450,29 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
     }
     key('Digit1');tick(.31);key('Digit1');tick(.4)
     check(!sling.children.length&&grip.parent===sheath&&!edge.visible,'Interrupted exchange left a duplicate')
+    // X parks either primary, keeps its selection, and frees both hands.
+    for(const primary of [0,1]){
+      const state=qa.state.g,ammo=state.ammo
+      key('KeyX');tick(.7)
+      check(state.holstered&&state.primary===primary&&sling.children.length&&
+        grip.parent===sheath&&!edge.visible&&!player.gun.visible,'Failed to stow primary '+primary)
+      for(const arm of ['L','R'])check(height('hand'+arm)<height('arm'+arm)-.32,'Raised empty hand')
+      middleClick()
+      for(const type of ['mousedown','mouseup'])renderer.domElement.dispatchEvent(new MouseEvent(type,{button:0,bubbles:true}))
+      tick(.2)
+      check(!state.slash&&!state.block&&!state.trigger&&!state.aim&&state.ammo===ammo,'Used a stowed weapon')
+      key('KeyX');tick(.7)
+      check(!state.holstered&&state.primary===primary&&state.ammo===ammo&&player.gun.visible&&
+        edge.visible===!!primary&&(sling.children.length>0)===!!primary,'Failed to redraw selected primary')
+      key('KeyX');tick(.49);key('KeyX');tick(.7)
+      check(player.gun.visible&&state.draw===primary&&edge.visible===!!primary,'Failed to reverse X')
+      key('KeyX');tick(.7);key('Digit1');tick(.7)
+      check(!state.holstered&&state.primary!==primary&&player.gun.visible&&edge.visible===!primary,'Swap while stowed')
+    }
+    key('AltLeft');tick(.3)
+    check(qa.state.g.roll&&grip.parent===sheath&&!edge.visible&&player.gun.visible&&
+      swordHand.getWorldPosition(p.clone()).distanceTo(wrist(player.gun))<.005,'lost shotgun grip during roll')
+    tick(.4)
     player.setPrimary(1)
     for(const sprint of [0,1]){
       const right=measureTwist('R'),left=measureTwist('L')
@@ -466,6 +580,251 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
     key('KeyC');tick(.4)
     check(g.crouch<.02&&height('hips')>.8,'manual crouch stuck')
     views.push({name:'blade guard '+hz+' Hz',ready,guard,matchedFrames:idle.length})
+    const click=()=>{
+     for(const type of ['mousedown','mouseup'])renderer.domElement.dispatchEvent(new MouseEvent(type,{button:0,bubbles:true}))
+    }
+    // Compare actual horizontal displacement, since an attack can scale
+    // the movement passed to collision without changing g.velocity.
+    const flight=(keys,release,plunge,runup=.25)=>{
+     const state=drawBlade()
+     const steer=on=>{for(const k of keys)qa.keys[k]=on}
+     steer(true);tick(runup)
+     const start=p.clone(),path=[]
+     if(release==='takeoff')steer(false)
+     key('Space')
+     for(let i=0;i<hz;i++){
+       if(i===1&&release==='air')steer(false)
+       if(plunge&&i===Math.round(.2*hz))click()
+       qa.movePlayer(1/hz)
+       path.push(p.clone().sub(start).setY(0))
+       if(state.grounded)break
+     }
+     check(state.grounded&&path.length>.3*hz,'jump did not launch and land')
+     if(plunge)check(state.slash?.kind==='plunge','missing downstrike')
+     return path
+    }
+    for(const release of ['held','air']){
+     let walk
+     for(const keys of [[],['KeyA'],['KeyD'],['KeyS'],['KeyW'],['KeyW','ShiftLeft'],['KeyW','KeyD','ShiftLeft']]){
+       const jump=flight(keys,release,false),dive=flight(keys,release,true)
+       const label=keys.join('+')+' '+release
+       check(dive.length<jump.length&&dive.every((v,i)=>v.distanceTo(jump[i])<.001),'downstrike changed horizontal motion '+label)
+       const distance=dive.at(-1).length()
+       if(!keys.length)check(distance<.001,'stationary downstrike drifted')
+       else check(distance>.8,'lost jump momentum '+label)
+       if(keys.length===1&&keys[0]==='KeyW')walk=distance
+       if(keys.includes('ShiftLeft'))check(distance>walk*1.25,'lost sprint jump speed '+label)
+     }
+    }
+    const short=flight(['KeyD'],'takeoff',true,.05).at(-1).x
+    const full=flight(['KeyD'],'takeoff',true).at(-1).x
+    check(short>.3&&full>short*1.2,'jump ignored speed at takeoff')
+    const tip=()=>player.root.worldToLocal(player.muzzle.getWorldPosition(p.clone()))
+    // Follow the same grip through entry, shoulder contact and recovery.
+    // Turning the actor for a side roll must also turn the blade with her.
+    for(const keys of [[],['KeyD'],['KeyW','ShiftLeft']]){
+     const state=drawBlade()
+     for(const k of keys)qa.keys[k]=true
+     tick(.25)
+     key('AltLeft')
+     check(state.roll>0,'roll did not start')
+     let buffered=false
+     for(let i=0;i<hz&&state.roll;i++){
+       if(state.roll<.1&&!buffered){click();buffered=true}
+       qa.movePlayer(1/hz)
+       check(player.gun.visible&&grip.parent===player.gun&&edge.visible&&edge.scale.y===1,'sheathed during roll')
+       if(!state.roll)break
+       check(!state.slash&&palm().distanceTo(wrap(player.gun))<.005,'lost katana grip during roll')
+       const point=tip()
+       check(point.y>0&&player.gun.localToWorld(p.clone().set(0,-.278,0)).y>p.y,'katana hit floor during roll')
+       if(state.roll<.54&&state.roll>.14){
+         const center=joint('hips').x
+         check(point.x>center+.75&&joint('handR').x<center,'katana not across body during roll')
+         const skull=player.gun.worldToLocal(head.getWorldPosition(p.clone()))
+         check(Math.hypot(skull.x,skull.z)>.25,'katana crossed head during roll')
+       }
+     }
+     for(const k of keys)qa.keys[k]=false
+     check(buffered&&state.slash?.kind==='light','lost buffered cut after roll')
+    }
+    const elbowBend=()=>joint('forearmR').sub(joint('armR')).angleTo(joint('handR').sub(joint('forearmR')))
+    // Check the entire edge against a cylinder around the scabbard's
+    // local Y axis, including room for the curve at its far end.
+    const checkClearance=()=>{
+      const start=sheath.worldToLocal(player.gun.localToWorld(p.clone().set(0,.222,0))).setY(0)
+      const axis=sheath.worldToLocal(player.muzzle.getWorldPosition(p.clone())).setY(0).sub(start)
+      const t=Math.max(0,Math.min(1,-start.dot(axis)/Math.max(1e-8,axis.lengthSq())))
+      check(start.addScaledVector(axis,t).length()>.17,'katana crossed its sheath')
+    }
+    // Follow the actual point through the click window, including the
+    // frame when no slash is active between hits.
+    for(const test of ['single','queued','walking','strafe','backpedal','late']){
+     const state=drawBlade()
+     if(test==='walking'){qa.keys.KeyW=true;tick(.25)}
+     if(test==='strafe'){qa.keys.KeyD=true;tick(.25)}
+     click()
+     if(test!=='single'&&test!=='late')click()
+     if(test==='backpedal')qa.keys.KeyS=true
+     tick(.19)
+     for(let i=0;i<hz&&state.slash?.kind==='light';i++){
+       qa.movePlayer(1/hz)
+       checkClearance()
+       check(tip().x>.72,'blade returned early during '+test)
+     }
+     check(!state.slash&&state.chain?.next==='medium','wrong light recovery')
+     if(test==='late'){tick(1/6);click()}
+     const checkFreeArm=()=>{
+       const elbow=sheath.worldToLocal(player.rig.getObjectByName('forearmL').getWorldPosition(p.clone()))
+       const wrist=sheath.worldToLocal(player.rig.getObjectByName('handL').getWorldPosition(p.clone()))
+       for(const v of [elbow,wrist,elbow.clone().lerp(wrist,.5)])
+         check(Math.hypot(v.x,v.z)>.115,'left arm crossed the sheath during '+test)
+     }
+     let prior=tip()
+     if(test==='single'){
+       for(let i=0;i<.38*hz;i++){
+         qa.movePlayer(1/hz)
+         const current=tip()
+         check(!state.slash&&prior.distanceTo(current)*hz<38,'single cut snapped back')
+         prior=current
+       }
+       check(prior.x< -1&&!state.bladeExit,'did not return to guard')
+       continue
+     }
+     for(let i=0;i<Math.round(.1*hz);i++){
+       qa.movePlayer(1/hz)
+       checkClearance()
+       const current=tip()
+       check(state.slash?.kind==='medium'&&current.x>.25,'lost left-side handoff')
+       checkFreeArm()
+       check(prior.distanceTo(current)*hz<34,'snap into rising cut')
+       prior=current
+     }
+     // Finish out to the side and lower the point without folding the arm.
+     while(state.slash?.kind==='medium'&&state.slash.u<.74){
+       qa.movePlayer(1/hz)
+       checkFreeArm()
+     }
+     prior=tip()
+     for(let i=0;i<.54*hz;i++){
+       qa.movePlayer(1/hz)
+       const current=tip()
+       check(prior.distanceTo(current)*hz<16,'rising cut snapped to guard during '+test)
+       check(elbowBend()<.46,'elbow folded during '+test+' recovery')
+       if(state.slash)checkFreeArm()
+       if(i<.15*hz)check(current.x<-.93&&current.y>1.48&&current.y<2.14,'wrong rising cut finish')
+       prior=current
+     }
+     check(!state.slash&&!state.bladeExit&&prior.y<1,'rising cut failed to settle')
+    }
+    const expired=drawBlade()
+    click();tick(.4);tick(.2);click();tick(1/hz)
+    check(expired.slash?.kind==='light','late tap should restart the combo')
+    // Count from the actual recovery frame so rounding the first two
+    // strikes to whole ticks doesn't change the tested grace period.
+    for(const [delay,expected] of [[0,'heavy'],[.083,'heavy'],[.1,'heavy'],[.133,'light']]){
+     const state=drawBlade()
+     click();click()
+     if(delay){
+       for(let i=0;i<hz&&state.chain?.next!=='heavy';i++)qa.movePlayer(1/hz)
+       check(state.chain?.next==='heavy','missing second strike')
+       tick(delay)
+     }
+     click()
+     if(!delay)tick(.755)
+     let point=tip()
+     for(let i=0;i<.22*hz;i++){
+       qa.movePlayer(1/hz)
+       const current=tip()
+       if(expected==='heavy'){
+         check(point.distanceTo(current)*hz<16&&current.y>1.49,'blade dipped before spin')
+         check(elbowBend()<.55,'elbow folded at the transition into the spin')
+       }
+       point=current
+       if(delay||state.slash?.kind==='heavy'&&state.slash.u>=.1)break
+     }
+     check(state.slash?.kind===expected,'third strike timing at '+delay)
+     if(delay)continue
+     for(let i=0;i<hz&&state.slash.u<.47;i++){
+       qa.movePlayer(1/hz)
+       if(state.slash.u<.35)continue
+       const q=head.getWorldQuaternion(player.root.quaternion.clone())
+       const gaze=p.clone().set(0,0,1).applyQuaternion(q)
+       const up=p.clone().set(0,1,0).applyQuaternion(q)
+       check(gaze.y<-.045&&gaze.y>-.26&&up.y>.95,'chin raised or head tipped during spin')
+     }
+     while(state.slash&&state.slash.u<.7)qa.movePlayer(1/hz)
+     const heading=()=>{
+       const q=head.getWorldQuaternion(player.root.quaternion.clone()).premultiply(player.root.quaternion.clone().invert())
+       const v=p.clone().set(0,0,1).applyQuaternion(q)
+       return Math.atan2(v.x,v.z)
+     }
+     let previous=heading(),settled
+     point=tip()
+     for(let i=0;i<.55*hz;i++){
+       const recovering=!state.slash||state.slash.u>=state.slash.spec.hitEnd
+       qa.movePlayer(1/hz)
+       const current=tip()
+       if(recovering){
+         check(point.distanceTo(current)*hz<24,'blade snapped back after the spin')
+         check(elbowBend()<.55,'elbow folded after the spin')
+       }
+       point=current
+       const yaw=heading()
+       if(state.slash?.u<.77)check(Math.abs(yaw)<.06,'head turned away on landing')
+       if(!state.slash){
+         if(settled===undefined)check(state.bladeExit?.kind==='heavy'&&point.x>0,'blade returned too early after the spin')
+         settled??=yaw
+         check(settled<-.17&&Math.abs(yaw-settled)<.03,'delayed head turn after spin')
+       }
+       check(yaw-previous<.008&&Math.abs(yaw-previous)*hz<2.8,'head jerked during recovery')
+       previous=yaw
+     }
+     check(previous<-.1,'gaze did not settle')
+     check(!state.bladeExit&&point.x< -1&&point.y<1,'blade did not settle after the spin')
+    }
+    // The extra arm motion must not lock out the next combo.
+    for(const early of [false,true]){
+     const restart=drawBlade()
+     click();click();click()
+     tick(1.4)
+     click()
+     check(!restart.taps.length,'queued another combo during the spin')
+     while(restart.slash?.kind==='heavy'&&restart.slash.time<.69)qa.movePlayer(1/hz)
+     if(early)click()
+     while(restart.slash?.kind==='heavy')qa.movePlayer(1/hz)
+     check(restart.bladeExit?.kind==='heavy','missing recovery before restart')
+     const before=tip()
+     if(!early)click()
+     qa.movePlayer(1/hz)
+     check(restart.slash?.kind==='light'&&before.distanceTo(tip())*hz<32,'lost or snapped to next opener')
+    }
+    const facing=()=>p.clone().set(0,0,1).applyQuaternion(head.getWorldQuaternion(player.root.quaternion.clone())
+      .premultiply(player.root.quaternion.clone().invert()))
+    // Both a tap and a held backpedal should settle on the original
+    // release frame and take another attack on the very next tick.
+    for(const hold of [true,false]){
+     const sweep=drawBlade()
+     qa.keys.KeyS=true
+     if(hold)tick(.25)
+     click()
+     qa.keys.KeyS=hold
+     const start=tip(),end=Math.ceil(.57*hz)
+     let previous=start
+     for(let i=1;i<=end;i++){
+       qa.movePlayer(1/hz)
+       const point=tip()
+       if(hold&&i===hz/30)check(point.y<start.y-.04&&point.y>start.y-.18,'wrong back sweep windup')
+       if(i===Math.round(.29*hz)){
+         const glance=facing()
+         check(sweep.slash?.kind==='sweep'&&glance.x<-.7&&glance.z<-.35&&Math.abs(glance.y)<.3,'missed right shoulder glance')
+       }
+       if(i/hz>=.55)check(previous.distanceTo(point)*hz<26,'back sweep snapped to guard')
+       previous=point
+     }
+     check(!sweep.slash&&facing().z>.9,'did not settle on time after back sweep')
+     click();qa.movePlayer(1/hz)
+     check(sweep.slash?.kind===(hold?'sweep':'light'),'delayed strike after back sweep')
+    }
    }
    return views
   },process.argv.includes('--views'))

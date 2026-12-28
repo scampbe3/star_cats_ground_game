@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 // Instrument faces, optics and furnishings share the four station batches.
 const {cos,sin,PI}=Math
 const ink=0x191c29,steel=0x555465,iron=0x393744,paint=0x888598,worn=0x625462,rust=0x914632,bronze=0xa26438,
@@ -83,7 +84,7 @@ function lamp(k,x,y,z,s){
  const {beam,line}=k
  const foot=(a,b,r,c,m)=>beam([x,y+s*a,z],[x,y+s*b,z],r*s,c,10,m)
  foot(0,.062,.164,ink);foot(.062,.106,.146,brass)
- foot(.103,.428,.119,0xffbe39,'lit');foot(.144,.344,.122,0xfff8a2,'lit')
+ foot(.103,.428,.119,0xffbe39,'lamp');foot(.144,.344,.122,0xfff8a2,'lamp')
  foot(.435,.491,.147,bronze);foot(.49,.554,.108,ink)
  for(const a of [.154,.294,.403])foot(a,a+.012,.13,bronze)
  for(const d of [-1,1])for(const b of [-1,1]){
@@ -274,7 +275,7 @@ function bunk(k){
  for(let i=1;i<=9;i++){
    const t=i/9,pt=[5-4.67*t,3.99-2.26*t*(1-t),7.72+4.5*t]
    beam(prev,pt,.014,ink)
-   beam(pt,[pt[0],pt[1]-.109,pt[2]],.056,glow,7,'lit')
+   beam(pt,[pt[0],pt[1]-.109,pt[2]],.056,glow,7,'lamp')
    prev=pt
  }
 }
@@ -286,10 +287,12 @@ export function weatherStation(k,draw){
  body(2.89,5.19,0,1.3,1.03,1.97)
  body(-5.25,-4.43,0,1.3,1.9,7.95)
  body(4.36,5.19,0,1.3,1.9,3.97)
- body(-.91,2.58,0,.95,1.22,2.731)
- body(.16,.954,0,.68,3.11,3.75)
- body(.13,1.02,.94,1.727,1.32,2.71)
- body(1.92,2.26,.94,1.55,1.8,2.12)
+ foreground(()=>{
+   body(-.91,2.58,0,.95,1.22,2.731)
+   body(.16,.954,0,.68,3.11,3.75)
+   body(.13,1.02,.94,1.727,1.32,2.71)
+   body(1.92,2.26,.94,1.55,1.8,2.12)
+ })
  body(3.13,5.16,0,.622,8.59,11.65)
  body(4.33,5.14,0,1.5,7.61,8.45)
  // The wall cabinet, kettle and shelves share the counter's footprint.
@@ -314,6 +317,6 @@ export function weatherStation(k,draw){
    }
  }
  controls(k)
- desk(k)
+ foreground(()=>desk(k))
  bunk(k)
 }

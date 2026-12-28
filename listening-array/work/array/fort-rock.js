@@ -221,7 +221,7 @@ export const fortWeather=`
      float depth=opening*(1.-smoothstep(-12.,-7.7,t-.23*(s-1569.)));
      vec3 lamp=vec3(s-1571.515,t+11.755,turf.y-25.7);
      diffuseColor.rgb*=1.-.51*depth*(1.-smoothstep(27.6,29.,turf.y));
-     diffuseColor.rgb+=vec3(.36,.163,.045)*exp(-dot(lamp,lamp)*.51);
+     diffuseColor.rgb+=lampPower*vec3(.36,.163,.045)*exp(-dot(lamp,lamp)*.51);
    }
    float bay=smoothstep(1579.6,1581.,s)*(1.-smoothstep(1591.8,1593.2,s));
    bay*=smoothstep(-11.3,-10.,t)*(1.-smoothstep(-6.4,-4.7,t));

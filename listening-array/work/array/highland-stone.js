@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {soil,station,trailLength,crown,highlandGround as ground} from './highland-plan.js'
-import {weatherTexture} from './coast-air.js'
+import {limestone,fernStone} from './coast-rock.js'
+import {weatherTexture,rockGrain} from './coast-air.js'
 const {sin,cos,max,min,abs,sqrt,hypot,PI,floor}=Math
 export function random(seed){
  return (a=0,b=1)=>a+(b-a)*((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -29,7 +30,7 @@ function rockMaterial(map){
        // Retain the sculpted light on the facets and the dark recesses.
        float light=.09+dot(vColor.rgb,vec3(.66,1.07,.23));
        vec3 tint=mix(vec3(.62,.87,1.12),vec3(.96,.91,.8),smoothstep(.23,.64,light));
-       diffuseColor.rgb=mix(diffuseColor.rgb,chalk*grain*light*tint,bed);
+       diffuseColor.rgb=mix(diffuseColor.rgb,chalk*grain*light*tint*diffuse,bed);
      }else{
        vec3 g=texture2D(map,vMapUv).rgb;
        vec2 vein=texture2D(map,vMapUv*vec2(.41,.6)+.017*g.g).rg;
@@ -136,7 +137,9 @@ export function strata({tri,quad},rnd,{overhang=false}={}){
  }
 }
 function trailSurface(scene,field){
- const {l,r,n,s,w,h,offset,arc}=soil,pos=[],colors=[],uv=[],indices=[]
+ const {l,r,n,s,w,h,offset,arc,rim}=soil,pos=[],colors=[],uv=[],indices=[]
+ const edge=new Float32Array(rim.paint.length+rim.extra.length*2)
+ edge.set(rim.paint)
  const tint=new T.Color()
  for(let z=n;z<=s;z++)for(let x=l;x<=r;x++){
    const i=pos.length/3,y=h[i],a=arc[i],d=offset[i]
@@ -148,17 +151,27 @@ function trailSurface(scene,field){
    const light=cave&&!shore?.76+.15*cos(.33*z):.94+.14*moss-.06*min(5,max(0,-d-4))
    colors.push(tint.r*light,tint.g*light,tint.b*light)
    uv.push(cave?6:min(10,max(-10,d)),a)
-   if(x>l&&z>n&&max(y,h[i-1],h[i-w],h[i-w-1])> -18)
-     indices.push(i-w-1,i-1,i-w,i-1,i,i-w)
+   if(x===l||z===n)continue
+   const cell=rim.cells.get(i-w-1)
+   if(cell)for(const {p,q,r} of cell)indices.push(p.i,q.i,r.i)
+   else if(max(y,h[i-1],h[i-w],h[i-w-1])> -18)indices.push(i-w-1,i-1,i-w,i-1,i,i-w)
+ }
+ for(const [x,y,z,chalk,grey] of rim.extra){
+   const i=soil.idx(Math.round(x),Math.round(z))
+   edge[uv.length]=chalk;edge[uv.length+1]=grey
+   pos.push(x,y,z)
+   colors.push(colors[3*i],colors[3*i+1],colors[3*i+2])
+   uv.push(uv[2*i],uv[2*i+1])
  }
  const g=new T.BufferGeometry()
  for(const [key,a,k] of [['position',pos,3],['uv',uv,2],['color',colors,3]])g.setAttribute(key,new T.Float32BufferAttribute(a,k))
+ g.setAttribute('shore',new T.BufferAttribute(edge,2))
  g.setIndex(indices);g.computeVertexNormals()
  const mat=new T.MeshLambertMaterial({map:field,vertexColors:true})
  mat.customProgramCacheKey=()=>'moss-path'
  mat.onBeforeCompile=o=>{
-   o.vertexShader='varying vec3 place;\n'+o.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nplace=position;')
-   o.fragmentShader='varying vec3 place;\n'+o.fragmentShader.replace('#include <map_fragment>','')
+   o.vertexShader='attribute vec2 shore; varying vec2 bedrock; varying vec3 place;\n'+o.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nplace=position;bedrock=shore;')
+   o.fragmentShader=rockGrain+limestone+fernStone+'varying vec2 bedrock; varying vec3 place;\n'+o.fragmentShader.replace('#include <map_fragment>','')
     .replace('#include <color_fragment>',`
      #include <color_fragment>
      vec3 p=place;
@@ -171,6 +184,23 @@ function trailSurface(scene,field){
      vec3 gravel=mix(vec3(.339,.235,.122),vec3(.84,.682,.391),sand.r);
      diffuseColor.rgb=mix(mix(diffuseColor.rgb,gravel,foot),chalk,t);
      diffuseColor.rgb*=grain;
+     vec3 N=inverseTransformDirection(cross(dFdx(vViewPosition),dFdy(vViewPosition)),viewMatrix);
+     if(bedrock.x>0.){
+       // Wrap the grain from the crown over either exposed side.
+       vec3 w=N*N;w*=w;w/=dot(w,vec3(1.));
+       vec3 ledge=w.x*limestoneSample(map,p,N,p.zy*.148,false)
+                 +w.y*limestoneSample(map,p,N,p.xz*.148,false)
+                 +w.z*limestoneSample(map,p,N,p.xy*.148,false);
+       float wear=smoothstep(.04,.88,bedrock.x+.42*(soil.r-.5));
+       diffuseColor.rgb=mix(diffuseColor.rgb,ledge,wear);
+     }
+     // The last few centimetres under the chalk and the returns at
+     // both ends are part of this mesh. Match the outboard faces.
+     if(bedrock.y>0.){
+       vec2 faceUV=vec2(abs(N.x)>abs(N.z)?p.z:p.x,p.y)*vec2(.121,.17);
+       vec3 face=vec3(.294,.304,.289)*fernStone(map,p,faceUV);
+       diffuseColor.rgb=mix(diffuseColor.rgb,face,smoothstep(.02,.84,bedrock.y));
+     }
     `)
  }
  const m=new T.Mesh(g,mat);m.name='Highland · fern walk'
@@ -178,7 +208,7 @@ function trailSurface(scene,field){
  return m
 }
 // A single massive cushion of rock behind the trail supports the highest
-// pins, with a lower line of broken teeth framing each view of the sea.
+// pins. The seaward wall belongs to the walkable surface itself.
 export function geology(scene){
  const rnd=random(27836),field=weatherTexture(random(441)),stone=rockMaterial(field)
  const far=bank(scene,stone),near=bank(scene,stone),bed=strata(far,rnd)
@@ -198,7 +228,8 @@ export function geology(scene){
    [275,-603,28,23,54,126,-9,.61],[286,-589,17,21,49,113,-6,.73],
    [311,-584,16,18,41,85,-4,.47],[328,-571,12,14,33,68,-5,.42]
  ])crest(x,z,w,d,b,h,1,false,lean,false,taper)
- // Keep the coastline seed stable when omitting the spur under the lookout.
+ // Consume the old seaward spurs' random sequence without drawing any
+ // false footholds. This keeps the inland skyline and paving unchanged.
  const skip=strata({tri(){},quad(){}},rnd)
  for(let a=3;a<trailLength-2;a+=6.85){
    const t=station(a,-14.9),q=station(a,-27)
@@ -214,7 +245,7 @@ export function geology(scene){
    }
    bed(t.x,t.z,rnd(5.9,8.1),rnd(5.8,8.3),-18,h,1,false,rnd(-1,1))
    const u=station(a,15.67)
-   if(a>17&&a<425)(a<25?skip:bed)(u.x,u.z,rnd(4,6.8),rnd(4,7),-19,u.y-rnd(2,19),rnd()<.22,false,0,true)
+   if(a>17&&a<425)skip(u.x,u.z,rnd(4,6.8),rnd(4,7),-19,u.y-rnd(2,19),rnd()<.22,false,0,true)
  }
  for(const [x,z,w,d,h] of [[395,-502,21,23,19],[423,-529,11,14,6],[468,-567,32,21,32],
    [490,-578,18,23,9],[487,-704,44,27,35],[390,-777,19,27,27],[362,-749,8,5,6],

@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {maple} from './maple.js'
 import {arcade} from './arcade.js'
 import {stairCamp} from './stair-camp.js'
@@ -88,7 +89,7 @@ export function cableway(solid,k,ivy,scene){
  }
  flight(20,3.38,-230,4,20,-1)
  flight(30,2.7,-240,8,30,1,true)
- stairCamp(solid,k)
+ foreground(()=>stairCamp(solid,k))
  k?.group('cablePlaza')
  for(const [x,z,X,Z,y] of [
    [-43.8,-249.6,-43.8,-257.73,8],[-43.8,-257.73,-22.405,-257.73,8],
@@ -120,13 +121,15 @@ export function cableway(solid,k,ivy,scene){
  solid?.(-28,-27.54,4,10.5,-248,-229)
  solid?.(-24,-23.55,4,11.7,-229,-225)
  solid?.(-28.99,-24.01,4,11.7,-225,-224.55)
- for(const x of [1,12.6])volume(x,x+1,8,23,-242,-240.8,pale)
- for(const z of [-219.7,-205.7,-192.5]){
-   for(const x of [18.48,23.47])volume(x,x+1.02,4,13.26,z,z+1.3,pale)
- }
- for(const x of [4,15.2])for(const z of [-239.4,-233.6])volume(x-.07,x+.07,4,8.55,z-.07,z+.07,oxide,'iron')
- for(const [x,z,w,d,h] of [[6,-237.8,2.73,1.24,.79],[10,-238.8,3.3,1.13,.94],[13,-235.8,1.6,1.6,.86],[2.1,-237,1.28,1.52,1.39],[3.4,-235.3,1.65,1.34,.65],[14.2,-233.7,1.8,.65,.94]])
-   solid?.(x-w/2,x+w/2,4,4+h,z-d/2,z+d/2,{noClimb:false})
+ foreground(()=>{
+   for(const x of [1,12.6])volume(x,x+1,8,23,-242,-240.8,pale)
+   for(const z of [-219.7,-205.7,-192.5]){
+     for(const x of [18.48,23.47])volume(x,x+1.02,4,13.26,z,z+1.3,pale)
+   }
+   for(const x of [4,15.2])for(const z of [-239.4,-233.6])volume(x-.07,x+.07,4,8.55,z-.07,z+.07,oxide,'iron')
+   for(const [x,z,w,d,h] of [[6,-237.8,2.73,1.24,.79],[10,-238.8,3.3,1.13,.94],[13,-235.8,1.6,1.6,.86],[2.1,-237,1.28,1.52,1.39],[3.4,-235.3,1.65,1.34,.65],[14.2,-233.7,1.8,.65,.94]])
+     solid?.(x-w/2,x+w/2,4,4+h,z-d/2,z+d/2,{noClimb:false})
+ })
  solid?.(-.53,.53,4,7.4,-230.5,-229.5,{tree:true})
  // Match both landings exactly. Sampling at mid-tread limits the error
  // between the inclined panel and boot contacts to five centimetres.
@@ -141,7 +144,7 @@ export function cableway(solid,k,ivy,scene){
      solid(x-r,X+r,min(y,Y)-r,max(y,Y)+r,z-r,z+r,{noClimb:true})
    }
  }
- if(solid)arcade(solid)
+ if(solid)foreground(()=>arcade(solid))
  if(!k)return
  const {group,slab,face,beam,line,mul}=k
  let seed=544
@@ -327,7 +330,7 @@ export function cableway(solid,k,ivy,scene){
      const h=8.23+i*.32
      slab(x+.2,x+3.22,h,h+.24,-240.43,-240.36,i===5?red:steel,'iron')
    }
-   slab(x+1,x+2.42,11.49,11.56,-240.33,-240.29,ochre,'lit')
+   slab(x+1,x+2.42,11.49,11.56,-240.33,-240.29,ochre,'lamp')
  }
  for(const x of [35.86,39.74,43.68]){
    slab(x-.12,x+.12,8.66,12.11,-240.55,-240.17,oxide)
@@ -355,7 +358,7 @@ export function cableway(solid,k,ivy,scene){
    slab(-28,-27.94,4,8.37,z+.31,z+5.29,black,'wall')
    slab(-27.94,-27.86,4,7.92,z+.56,z+5.04,0x475558,'wall')
    for(let j=0;j<7;j++)slab(-27.86,-27.79,4.42+j*.49,4.51+j*.49,z+.56,z+5.04,j===3?red:steel,'iron')
-   slab(-27.94,-27.8,8.07,8.14,z+1.8,z+3.8,ochre,'lit')
+   slab(-27.94,-27.8,8.07,8.14,z+1.8,z+3.8,ochre,'lamp')
  }
  for(const x of [-28.73,-27.91,-26.02,-25.62]){
    beam([x,4,-224.8],[x,12.18,-224.8],.128,x<-27?oxide:steel,'wall',6)
@@ -427,7 +430,7 @@ export function cableway(solid,k,ivy,scene){
      slab(34.38,34.42,4.67,5.39,a-.18,a+.18,red,'wall')
    }
    slab(34.38,35.04,11.66,12.23,z-2.86,z+2.86,pale)
-   slab(34.77,34.82,10.99,11.11,z-1.24,z+1.24,0xd4965b,'lit')
+   slab(34.77,34.82,10.99,11.11,z-1.24,z+1.24,0xd4965b,'lamp')
    for(const h of [14.6,15.08])beam([34.91,h,z-2.97],[34.91,h,z+2.97],.18,oxide,'wall',6)
  }
  for(const y of [5.28,10.12,15.46]){
@@ -490,8 +493,10 @@ export function cableway(solid,k,ivy,scene){
    face([[x-w,4.023,z],[x,4.047,z+w],[x+w,4.025,z],[x,4.028,z-w*.81]],rand()<.6?0xb32919:0xea5231,'iron')
  }
  banner(k,cable,rand,both)
- camp(k,rand,both,cable)
- arcade(null,k,ivy)
+ foreground(()=>{
+   camp(k,rand,both,cable)
+   arcade(null,k,ivy)
+ })
 }
 
 // The car is long gone. Counterweights, pylons and the torn route flag

@@ -11,6 +11,7 @@ import {makeDrone} from './drone.js'
 import {alloy} from './alloy.js'
 import {pressBlade,advanceBlade,bladeCombat,interruptBlade,bladeMotion,breakerVelocity} from './melee.js'
 import {blockTime} from './blade.js'
+import {advanceDraw} from './weapon-exchange.js'
 import {cost,spend,groundStamina,toggleGuard,drainGuard,catchHit,inParryWindow} from './stamina.js'
 const classicHouses=new URLSearchParams(location.search).get('houses')==='classic'
 const duelStart=drop=>drop===2&&!classicHouses
@@ -24,7 +25,7 @@ import {createSentinels,arena} from './sentinels.js'
 import {createEquipment,secondaryCooldowns} from './equipment.js'
 import {toggleLock,trackLock} from './targeting.js'
 import {createJets,exhaust} from './jets.js'
-import {hitZones,firePattern,primaryStats,onTarget,shotgunTrigger,resetTrigger} from './arsenal.js'
+import {hitZones,firePattern,primaryStats,onTarget,primaryTrigger,resetTrigger} from './arsenal.js'
 import {chargingEffect} from './charge.js'
 import {cadence,walkPace,sprintPace} from './motion.js'
 import {assets,makeActor,triBores} from './model.js'
@@ -239,7 +240,7 @@ function start(explore=false,drop=0){
  shots=[];fx=[]
  for(let e of pool){e.root.visible=e.shadow.visible=e.light.visible=false}
  foes=[]
- g={hp:100,primary:0,draw:0,secondary:0,taps:[],chain:null,slash:null,magazines:[5,0],readyAt:[0,0],cooldowns:[0,0],turret:null,toss:0,trigger:null,lock:null,lockLost:0,boots:true,jetTrail:false,jetApex:0,lastContact:0,rest:0,jetAvailable:true,jetTime:0,airCarry:false,roll:0,rollWeight:0,score:0,time:0,wave:0,kills:0,criticals:0,shots:0,hits:0,
+ g={hp:100,primary:0,draw:0,sidearm:0,beforePistol:0,holstered:false,handsFree:0,secondary:0,taps:[],chain:null,slash:null,magazines:primaryStats.map(s=>s.capacity),readyAt:primaryStats.map(()=>0),cooldowns:[0,0],turret:null,toss:0,trigger:null,lock:null,lockLost:0,boots:true,jetTrail:false,jetApex:0,lastContact:0,rest:0,jetAvailable:true,jetTime:0,airCarry:false,roll:0,rollWeight:0,score:0,time:0,wave:0,kills:0,criticals:0,shots:0,hits:0,
    stamina:100,staminaLow:0,block:false,parryUntil:0,guardPose:0,blockFlash:0,perfectFlash:0,
    yaw:0,pitch:-.071,velocity:V(),speedY:0,phase:0,move:0,side:0,forward:1,aim:0,grounded:true,jumpQueue:0,coyote:0,climb:null,crouch:0,crouched:false,sprint:0,sprinting:false,stepHold:0,catchTime:0,floor:0,dash:0,kick:0,
    hurt:0,damageTime:0,hurtCd:0,safe:0,damageDir:0,fireCd:0,reload:0,hit:0,pop:0,banner:0,break:0,shake:0,air:0}
@@ -360,22 +361,36 @@ function interruptGuard(){
  g.block=false
  g.guardPose=g.blockFlash=g.perfectFlash=0
 }
+function toggleHolster(){
+ if(g.slash||g.roll||g.dash||g.climb||eq.throwing)return
+ interruptGuard()
+ interruptBlade(g)
+ cancelCharge()
+ g.bladeExit=null
+ fire=aim=false
+ g.reload=g.hold=g.raised=0
+ g.holstered=!g.holstered
+ audio.play('swap',.12)
+}
 function selectPrimary(index){
  interruptGuard()
  cancelCharge()
  aim=false;g.aim=0
- g.primary=index
+ if(index===2&&g.primary!==2)g.beforePistol=g.primary
+ g.primary=index;g.holstered=false
  const spec=primaryStats[index]
  g.capacity=spec.capacity;g.reloadTime=spec.reload
  g.ammo=g.magazines[index];g.fireCd=max(0,g.readyAt[index]-g.time)
  g.reload=0;g.kick=g.hold=g.raised=0
  g.taps.length=0;g.slash=g.chain=null;player.setPrimary(index)
- if(!g.primary&&!g.ammo)reload()
+ if(g.capacity&&!g.ammo)reload()
 }
-function swapSlot(secondary){
+// Keep 1 as the shotgun/katana shortcut. 3 toggles the pistol and
+// its preceding selection. Wheel down visits all three in order.
+function swapSlot(secondary,index=g.primary===0?1:0){
  if(secondary)g.secondary=1-g.secondary
  else if(g.slash)return
- else selectPrimary(1-g.primary)
+ else selectPrimary(index)
  audio.play('swap',secondary?-.12:.12)
 }
 function wheelSlot(e){
@@ -388,10 +403,10 @@ function wheelSlot(e){
    g.wheelStamp=e.timeStamp;return
  }
  g.lastWheel=up;g.wheelStamp=e.timeStamp
- swapSlot(up)
+ swapSlot(up,(g.primary+1)%primaryStats.length)
 }
 function reload(){
- if(g.primary||g.reload||g.ammo===g.capacity||g.climb||g.dash||eq.throwing)return
+ if(g.holstered||!g.capacity||g.reload||g.ammo===g.capacity||g.climb||g.dash||eq.throwing)return
  cancelCharge()
  g.reload=g.reloadTime
  audio.play('reload')
@@ -553,17 +568,19 @@ function damagePlayer(damage,dir,blast=null,volley=null){
  }
 }
 function shoot(power=0){
- if(g.primary||!g.ammo||g.reload||g.roll||g.dash||g.climb||eq.throwing||g.fireCd>0)return
+ if(g.holstered||!g.ammo||g.reload||g.roll||g.dash||g.climb||eq.throwing||g.fireCd>0)return
  const spec=primaryStats[g.primary]
  g.magazines[g.primary]=--g.ammo;g.shots++;g.lastContact=g.time;g.fireCd=spec.interval
  g.readyAt[g.primary]=g.time+spec.interval
- g.kick=1.22+.41*power;g.shake=.009+.006*power
- audio.play('shotgun')
+ const pistol=g.primary===2
+ g.kick=pistol?.68:1.22+.41*power
+ g.shake=pistol?.003:.009+.006*power
+ audio.play(pistol?'pistol':'shotgun')
  if(power>0)audio.play('discharge',0,power)
  const muzzle=firePattern({g,cam,player,foes,eq,range,tracer,burst,damageEnemy,power})
- effect(glow(muzzle,spec.flash,1.26+.63*power),.11+.045*power,null,true)
- flashLight.position.copy(muzzle);flashLight.color.setHex(spec.flash);flashLight.intensity=5.4+4.3*power
- if(!g.primary&&!g.ammo)reload()
+ effect(glow(muzzle,spec.flash,pistol?.72:1.26+.63*power),pistol?.075:.11+.045*power,null,true)
+ flashLight.position.copy(muzzle);flashLight.color.setHex(spec.flash);flashLight.intensity=pistol?2.6:5.4+4.3*power
+ if(g.capacity&&!g.ammo)reload()
 }
 // Body response to changes of velocity is damped independently of camera input.
 function locomotion(s,dt,speed,forward,side,yaw,cat,air=0){
@@ -603,7 +620,7 @@ function movePlayer(dt){
    const inCombat=foes.some(e=>e.life>0&&e.root.position.distanceToSquared(p)<=combatRadius**2)
    g.hp=min(100,g.hp+dt*(inCombat ? .5 : 6.75))
  }
- if(g.reload>0){g.reload=max(0,g.reload-dt);if(!g.reload){g.magazines[g.primary]=g.ammo=g.capacity;audio.play('ready')}}
+ if(g.reload>0){g.reload=g.reload<=dt+1e-8?0:g.reload-dt;if(!g.reload){g.magazines[g.primary]=g.ammo=g.capacity;audio.play('ready')}}
  for(let i=0;i<2;i++)g.cooldowns[i]=g.cooldowns[i]<=dt+1e-8?0:g.cooldowns[i]-dt
  const previousRoll=g.roll
  g.roll=max(0,g.roll-dt)
@@ -613,13 +630,13 @@ function movePlayer(dt){
  g.toss=eq.nextToss(dt)
  const committed=g.climb||g.roll>0||dashLeft>0||eq.throwing
  const busy=committed||g.block
- if(!busy&&!g.primary&&!g.reload&&!g.ammo)reload()
+ if(!busy&&g.capacity&&!g.reload&&!g.ammo)reload()
 
  // Keep late clicks through the tuck. Start the charge clock only once
  // Rose can shoot, even if the press spanned most of the input buffer.
  if(previousRoll&&!g.roll&&g.trigger&&g.trigger.start!==null)
    g.trigger.start=g.trigger.end??performance.now()
- const discharge=g.roll?null:shotgunTrigger(g,busy,max(0,dt-previousRoll))
+ const discharge=g.roll?null:primaryTrigger(g,busy,max(0,dt-previousRoll))
  const trigger=discharge!==null||g.windup>0
  g.hold=trigger?.22:max(0,(g.hold||0)-dt)
  g.raised=damp(g.raised||0,g.hold&&!busy?1:0,trigger?46:10,dt)
@@ -652,13 +669,21 @@ function movePlayer(dt){
  const wantsClimb=keys.KeyE||keys.climbPressed
  keys.climbPressed=false
  if(!g.climb){
+   // Only speed brought into a jump coasts. Midair corrections can
+   // still be released to land precisely after a standing start.
+   // Sample before ground braking, even if movement and Space change
+   // on the same tick. Sprint jumps already have their own air drag.
+   if(planted)g.coastSpeed=g.velocity.length()
+   else g.coastSpeed=(g.coastSpeed||0)*Math.exp(-2*dt)
+   if(!f&&!s&&!g.airCarry&&(!planted||g.jumpQueue>dt))
+     wanted.copy(g.velocity).clampLength(0,g.coastSpeed)
    const response=g.airCarry&&!g.grounded?(wanted.dot(g.velocity)<0?4.9:.92):18
    g.velocity.lerp(wanted,1-Math.exp(-dt*response))
    if(trigger&&g.velocity.length()>normal)g.velocity.setLength(normal)
    let delta=g.velocity
    if(g.slash?.kind==='heavy'&&!g.slash.walking){
      delta=breakerVelocity(g.slash,dt,dir,right,f,s,g.velocity)
-   }else if(g.slash&&!g.slash.walking){
+   }else if(g.slash&&!g.slash.walking&&g.slash.kind!=='plunge'){
      delta=g.velocity.clone().multiplyScalar(g.slash.kind==='lunge'?.09:.38).addScaledVector(g.slash.dir,g.slash.speed)
    }
    if(dashLeft>0){
@@ -703,8 +728,8 @@ function movePlayer(dt){
    const yaw=c.yaw-g.yaw
    player.root.rotation.y=g.yaw+PI+atan2(sin(yaw),cos(yaw))*facing
    const angle=.45*(1-T.MathUtils.smoothstep(c.time/c.duration,.10,.20))
-   g.draw=g.primary
-   player.pose({climb:pose,relax:T.MathUtils.smoothstep(g.rest,0,1),slash:g.slash,t:g.time,move:g.move,phase:g.phase,speed:g.gaitSpeed||0,
+   advanceDraw(g,0,true)
+   player.pose({climb:pose,handsFree:g.handsFree,relax:T.MathUtils.smoothstep(g.rest,0,1),slash:g.slash,t:g.time,move:g.move,phase:g.phase,speed:g.gaitSpeed||0,
      pitch:angle+g.pitch*T.MathUtils.smoothstep(pose.u,.85,1),air:g.air})
    g.canClimb=false;g.floor=floorAt(p)?.h||0
    updateShadow(player);camera();equipmentTick(dt)
@@ -740,7 +765,7 @@ function movePlayer(dt){
  player.gun.parent.position.y=.952+g.stepView
  const d=sin(g.dash/dashTime*PI)
  camera()
- g.sighted=onTarget(cam,foes,range,eq)
+ g.sighted=onTarget(cam,foes,range,eq,primaryStats[g.primary].range)
  if(g.sighted?.life>0)g.lastContact=g.time
  // Shoulder the gun before sampling the muzzle on a click. Otherwise
  // ease down after five seconds and bring it up quickly on reacquisition.
@@ -748,9 +773,8 @@ function movePlayer(dt){
  g.rest=trigger||aim||g.hold?0:clamp(g.rest+dt*(idle?1/.45:-1/.17))
  // Weapon selection is immediate. Ease the live stance independently,
  // reversing in place on another scroll. Actions always own their first frame.
- if(busy||g.slash||g.hold||aim||g.reload||eq.turret?.dropping)g.draw=g.primary
- else g.draw=clamp(g.draw+(g.primary?1:-1)*dt/.64)
- player.pose({draw:g.draw,dash:d,feet,relax:T.MathUtils.smoothstep(g.rest,0,1),t:g.time,move:g.move,phase:g.phase,side:g.side,forward:g.forward,speed:g.gaitSpeed,drive:g.drive,bank:g.bank,turn:g.turn,pivot:g.pivot,land,
+ advanceDraw(g,dt,busy||g.slash||g.hold||aim||g.reload||eq.turret?.dropping)
+ player.pose({draw:g.draw,sidearm:g.sidearm,handsFree:g.handsFree,dash:d,feet,relax:T.MathUtils.smoothstep(g.rest,0,1),t:g.time,move:g.move,phase:g.phase,side:g.side,forward:g.forward,speed:g.gaitSpeed,drive:g.drive,bank:g.bank,turn:g.turn,pivot:g.pivot,land,
    crouch:g.crouch,sprint:g.sprint,diagonal:g.diagonal,shooting:g.hold?1:0,slash:bladeMotion(g),jet:g.jetTime/.32,roll,toss:g.toss,
    block:g.guardPose,blockHit:max(0,(g.blockFlash-.08)/.14),
    drop:busy||g.slash?0:eq.nextDrop(dt),
@@ -1064,7 +1088,9 @@ function events(){
    if(player.death)return
    e.preventDefault();keys[e.code]=true
    if(e.code==='Digit1'||e.code==='Numpad1')swapSlot(false)
+   if(e.code==='KeyX')toggleHolster()
    if(e.code==='Digit2'||e.code==='Numpad2')swapSlot(true)
+   if(e.code==='Digit3'||e.code==='Numpad3')swapSlot(false,g.primary===2&&!g.holstered?g.beforePistol:2)
    if(e.code==='KeyE')keys.climbPressed=true
    if(e.code==='Space'&&!g.climb&&!g.dash&&!g.roll){g.block=false;g.jumpQueue=.14}
    if(e.code==='KeyC'&&!g.climb&&!g.dash&&!g.roll&&!eq.throwing){g.crouched=!g.crouched;if(g.crouched)g.sprintBlocked=true}
@@ -1090,12 +1116,13 @@ function events(){
  window.oncontextmenu=e=>e.preventDefault()
  window.addEventListener('wheel',wheelSlot,{passive:false})
  canvas.onmousedown=e=>{
-   if(mode!=='play'||player.death)return
+   if(mode!=='play'||player.death||g.ladder)return
    if(!document.pointerLockElement)canvas.requestPointerLock?.()?.catch(()=>{})
+   if(g.holstered&&e.button!==2){e.preventDefault();return}
    if(e.button===0&&!fire){
      fire=true
      if(g.roll>rollBuffer)return
-     if(g.primary){
+     if(g.primary===1){
        interruptGuard()
        pressBlade(g,keys)
      }else if(!g.trigger&&!g.reload&&!g.dash&&!g.climb&&!eq.throwing&&g.ammo)
@@ -1103,7 +1130,7 @@ function events(){
    }
    if(e.button===1){
      e.preventDefault()
-     if(g.primary)toggleBlock()
+     if(g.primary===1)toggleBlock()
      else if(!g.dash&&!g.climb&&!g.roll&&!g.sprinting&&!eq.throwing)aim=!aim
    }
    if(e.button===2){e.preventDefault();useSecondary()}

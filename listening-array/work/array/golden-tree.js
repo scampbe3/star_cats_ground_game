@@ -1,8 +1,12 @@
+import {foreground} from './foreground.js'
 import {Vector3} from 'three'
 
 // Normalized to tree height. The two long limbs sweep down the promenade
 // and out toward the street, with staggered sprays above the empty forks.
 export function goldenTree(k,x,y,z,h){
+ return foreground(()=>grow(k,x,y,z,h))
+}
+function grow(k,x,y,z,h){
  const v=(...p)=>new Vector3(...p),tau=2*Math.PI
  const world=p=>[x+h*p.z,y+h*p.y,z-h*p.x]
  const face=(pts,c,m='wall')=>k.face(pts.map(world),c,m)

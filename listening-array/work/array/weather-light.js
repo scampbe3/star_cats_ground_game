@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Bake the window streaks and the two amber storm lights into one shader
 // variant used only by the station. No extra dynamic lights for the coast.
-export function weatherLight(runs){
+export function weatherLight(runs,direct,lampPower){
  const variants=new Map()
  for(const [mesh,group] of runs){
    if(group!=='weather'||!mesh.material.isMeshLambertMaterial)continue
@@ -10,11 +10,13 @@ export function weatherLight(runs){
    if(!variants.has(source)){
      const mat=source.clone()
      mat.onBeforeCompile=shader=>{
+       shader.uniforms.directSun=direct
+       shader.uniforms.lampPower=lampPower
        shader.vertexShader='varying vec3 weatherPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         weatherPos=position+vec3(94.,-38.53,277.7);
        `)
-       shader.fragmentShader='varying vec3 weatherPos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+       shader.fragmentShader='uniform float directSun,lampPower; varying vec3 weatherPos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 p=weatherPos;
         vec3 nrm=normalize(inverseTransformDirection(normal,viewMatrix));
         vec3 lightA=vec3(2.1,1.25,1.96)-p;
@@ -25,10 +27,10 @@ export function weatherLight(runs){
         float sun=max(0.,dot(nrm,normalize(vec3(.18,.32,-1.))))+.11;
         float bar=p.x+.18*p.z;
         float shadow=min(min(abs(bar+3.62),abs(bar+1.88)),min(abs(bar-.37),abs(bar-3.28)));
-        float glint=smoothstep(.02,.06,shadow);
+        float glint=directSun*smoothstep(.02,.06,shadow);
         float ripple=sin(11.*p.z+sin(3.6*p.x)+sin(p.z*2.1+2.*p.x))*.17;
         float wet=(.58+ripple)*max(0.,1.-abs(bar-1.43)*.5)*step(p.y,.07);
-        vec3 gold=vec3(1.,.44,.115);
+        vec3 gold=lampPower*vec3(1.,.44,.115);
         outgoingLight+=gold*amber*.93*(diffuseColor.rgb+.016);
         outgoingLight+=vec3(1.,.52,.27)*sun*haze*glint*(diffuseColor.rgb*1.39+.018);
         outgoingLight+=haze*glint*wet*vec3(.215,.084,.043);

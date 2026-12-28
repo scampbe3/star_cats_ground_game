@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 // A roofless galley. Local u runs along the facade, v points toward
 // the approach, and the rear landing hangs over a small tidal inlet.
 import {handrail} from './incline.js'
@@ -45,7 +46,7 @@ export function sunhouse(solid,k,ivy){
  block(-4.89,4.89,4.91,5.76,-8.25,-7.87,0x927f6c)
  block(-5.53,-2.04,.62,1.53,-8.24,-7.28,0x655945)
  block(3.45,5.69,.62,1.16,-4.55,-3.3,grey)
- block(.59,2.53,.62,1.23,-3.6,-2.2,0x926441)
+ foreground(()=>block(.59,2.53,.62,1.23,-3.6,-2.2,0x926441))
  block(-5.52,-3.6,.62,1.19,-2.06,-.85,0x745335)
  block(-7.96,-3.31,-.44,1.21,.01,.46)
  if(!k)return
@@ -165,18 +166,20 @@ export function sunhouse(solid,k,ivy){
    beam([x,1.4,v],[x+.13,1.54,v],.043,0x7a902b)
  }
  // Scorched, folded reflector. Several mirror tiles have fallen out.
- box(.52,2.6,1.2,1.32,-3.73,-2.13,dark)
- const p=(u,h)=>[u,1.3+h,-3.22-h*.57]
- for(let i=0;i<4;i++)for(let j=0;j<3;j++){
-   const a=.64+i*.46,b=j*.51
-   if(i===3&&j===2||i===0&&j===1)continue
-   face([p(a,b),p(a+.45,b),p(a+.45,b+.49),p(a,b+.49)],[0xb08b5c,0xcab797,0x827b64,0x739591][(i+j)%4],'iron')
- }
- for(const a of [.58,1.5,2.54])beam(p(a,0),p(a,1.55),.041,grey)
- for(const h of [0,.52,1.54])beam(p(.6,h),p(2.55,h),.036,rust)
- const pot=(a,b,r,c)=>beam([1.5,a,-2.63],[1.5,b,-2.63],r,c,14)
- pot(1.32,1.72,.38,0x544846);pot(1.72,1.78,.43,0xa87c51);pot(1.78,1.89,.106,dark)
- for(const s of [-1,1])beam([1.5,1.62,-2.63],[1.5+s*.56,1.62,-2.63],.05,dark)
+ foreground(()=>{
+   box(.52,2.6,1.2,1.32,-3.73,-2.13,dark)
+   const p=(u,h)=>[u,1.3+h,-3.22-h*.57]
+   for(let i=0;i<4;i++)for(let j=0;j<3;j++){
+     const a=.64+i*.46,b=j*.51
+     if(i===3&&j===2||i===0&&j===1)continue
+     face([p(a,b),p(a+.45,b),p(a+.45,b+.49),p(a,b+.49)],[0xb08b5c,0xcab797,0x827b64,0x739591][(i+j)%4],'iron')
+   }
+   for(const a of [.58,1.5,2.54])beam(p(a,0),p(a,1.55),.041,grey)
+   for(const h of [0,.52,1.54])beam(p(.6,h),p(2.55,h),.036,rust)
+   const pot=(a,b,r,c)=>beam([1.5,a,-2.63],[1.5,b,-2.63],r,c,14)
+   pot(1.32,1.72,.38,0x544846);pot(1.72,1.78,.43,0xa87c51);pot(1.78,1.89,.106,dark)
+   for(const s of [-1,1])beam([1.5,1.62,-2.63],[1.5+s*.56,1.62,-2.63],.05,dark)
+ })
  for(const [u,v,r,n] of [[-4.92,-3.61,.58,37],[-3.65,-6.92,.31,19],[3.56,-7.02,.37,27],
    [-1.49,-7.4,.185,18],[4.8,-1.46,.29,22],[2.47,-10.07,.23,12],[-2.36,-11.24,.22,13]]){
    const [x,y,z]=point([u,.62,v])

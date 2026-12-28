@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
 
 // The station's flooded calibration well. Angles increase from the court
@@ -69,12 +70,12 @@ function lobby({k,box,mass,slab,panel,beam,vine}){
  for(const s of [-1,1]){
    const q=(shape,a,b,c,m)=>panel(shape.map(([x,y])=>[x*s,y]),a,b,c,m)
    q([[2.32,7.55],[3.89,5.87],[3.89,1.4],[5.06,1.4],[5.02,6.68],[3.43,8.33],[0,8.33],[0,7.55]],17.17,21.67,slate,'wall')
-   q([[0,7.76],[2.61,7.76],[4.12,6.14],[4.12,1.4],[4.27,1.4],[4.27,6.22],[2.67,7.89],[0,7.89]],21.68,21.7,glow,'lit')
+   q([[0,7.76],[2.61,7.76],[4.12,6.14],[4.12,1.4],[4.27,1.4],[4.27,6.22],[2.67,7.89],[0,7.89]],21.68,21.7,glow,'lamp')
    q([[2.43,8],[4.46,5.9],[4.46,-.2],[7.1,-.2],[5.58,7.48],[4.04,8.95],[0,8.95],[0,8]],16.91,21.84,bone)
    q([[4.44,2.43],[6.65,2.43],[6.78,1.98],[4.44,1.98]],21.84,21.86,red)
    const x=4.74*s
    for(let j=0;j<7;j++)slab(x-.12,x+.12,3+j*.34,3.22+j*.34,21.83,21.91,ink,'iron')
-   for(const z of [17.6,19.5,21.17])beam([s*.06,7.424,z],[s*2.39,7.424,z],.063,glow,'lit')
+   for(const z of [17.6,19.5,21.17])beam([s*.06,7.424,z],[s*2.39,7.424,z],.063,glow,'lamp')
    for(const d of [-.12,.12]){
      const x=s*3.25+d
      slab(x-.033,x+.033,1.6,1.617,16.7,21.13,bronze,'iron')
@@ -247,14 +248,14 @@ function drum({k,solid,band,segment,vine}){
        if((a>=84&&a<96)||(a>=172&&a<188)){
          draw(17.92,y+.24,17.92,y+.08,red,'wall')
        }else{
-         draw(17.8,y+.24,17.8,y+.08,a%12?ink:glow,a%12?'iron':'lit')
+         draw(17.8,y+.24,17.8,y+.08,a%12?ink:glow,a%12?'iron':'lamp')
        }
        draw(17.78,y+.33,17.92,y+.45,slate)
        draw(17.94,y-.58,17.41,y-.58,slate)
        if(a%24===16){
          k.beam(point(a,17.72,y-.15),point(a,17.72,14.3),.29,stone,'wall')
          k.beam(point(a,17.7,y+.5),point(a,17.7,y+2.98),.34,ink,'iron')
-         k.beam(point(a,17.46,y+.75),point(a,17.46,y+2.48),.081,glow,'lit')
+         k.beam(point(a,17.46,y+.75),point(a,17.46,y+2.48),.081,glow,'lamp')
        }
      }
    }
@@ -276,7 +277,7 @@ function drum({k,solid,band,segment,vine}){
    }
    draw(7.87,23.66,6.34,23.78,bone)
    draw(6.34,23.78,6.34,21.8,brass)
-   draw(6.35,21.8,6.98,21.79,glow,'lit')
+   draw(6.35,21.8,6.98,21.79,glow,'lamp')
    if(a===20||a===156||a===184||a===332){
      const [x,,z]=point(a,6.29,21.79)
      vine(x-cx,21.79,z-cz,1.6,a===184?4.4:3.1,cos(a*deg)>0?-1:1)
@@ -363,7 +364,7 @@ function gallery({k,mass,slab,beam,box,vine,solid,segment}){
      k.line([p(u,17.87,10.04),p(u,17.87,12.88),p(u+2.3,17.87,13.49),
        p(u+2.3,17.87,14.12)],.102,u>1?bronze:iron,'iron',6)
    }
-   k.beam(p(1.35,17.77,10.37),p(1.35,17.77,11.86),.04,glow,'lit')
+   k.beam(p(1.35,17.77,10.37),p(1.35,17.77,11.86),.04,glow,'lamp')
    k.beam(p(.2,17.86,13.93),p(2.4,17.86,13.93),.13,slate)
  }
  for(let i=0;i<2;i++){
@@ -375,7 +376,7 @@ function gallery({k,mass,slab,beam,box,vine,solid,segment}){
  for(let j=0;j<4;j++){
    const x=-26.71+j*2.01
    slab(x,x+.24,13.81,14.04,3.61,12.68,slate)
-   slab(x+.05,x+.19,13.77,13.82,3.75,4.97,j===1?ink:glow,j===1?'iron':'lit')
+   slab(x+.05,x+.19,13.77,13.82,3.75,4.97,j===1?ink:glow,j===1?'iron':'lamp')
  }
  vine(-26.78,13.82,12.53,1.05,1.86,-1)
  vine(-18.68,14.02,12.17,.91,2.69,-1)
@@ -665,9 +666,10 @@ export function resonator(solid,k,ivy,scene){
  drum(a)
  ramp(a)
  gallery(a)
- phaseDesk(a)
- consoleBank(a)
+ foreground(()=>phaseDesk(a))
+ foreground(()=>consoleBank(a))
  instrument(a)
  cableRun(a)
  if(k)return lightwell(scene)
 }
+

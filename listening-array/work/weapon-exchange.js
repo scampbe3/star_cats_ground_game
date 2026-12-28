@@ -5,6 +5,37 @@ const V=(...args)=>new Vector3(...args)
 const turn=(x,y,z=0)=>new Quaternion().setFromEuler(new Euler(x,y,z,'YXZ'))
 const {smoothstep}=MathUtils,{sin,PI}=Math
 const stockTime=.41,gripTime=.56
+// Every swap passes through the open palm at the shoulder. The pistol
+// path branches there, passes the thigh socket at .5 and ends on aim.
+const rackTime=(stockTime+gripTime)/2
+const beltTime=.5
+export function advanceDraw(g,dt,instant=false){
+ const pistol=g.primary===2
+ const target=pistol?(g.holstered?beltTime:1):0
+ const rack=pistol||g.holstered?rackTime:g.primary
+ g.sidearm??=0
+ if(instant){
+   g.sidearm=target
+   g.draw=pistol?0:rack
+   g.handsFree=g.holstered?1:0
+ }else if(!g.holstered&&g.handsFree>0){
+   if(g.handsFree===1){
+     g.sidearm=pistol?beltTime:0
+     g.draw=pistol?0:rackTime
+   }
+   g.handsFree=Math.max(0,g.handsFree-dt/.26)
+ }else if(g.sidearm!==target&&(g.sidearm>0||g.draw===rackTime)){
+   const step=dt/.43
+   g.sidearm=MathUtils.clamp(target,g.sidearm-step,g.sidearm+step)
+   g.draw=rackTime*(1-smoothstep(g.sidearm,0,beltTime))
+ }else if(!g.sidearm&&g.draw!==rack){
+   const step=dt/.64
+   g.draw=MathUtils.clamp(rack,g.draw-step,g.draw+step)
+ }else if(g.holstered){
+   g.handsFree=Math.min(1,g.handsFree+dt/.26)
+ }
+}
+
 const muzzleLow=turn(1.07,-.62,-.86)
 const shoulderGrip=turn(.48,.145)
 // Wrist guides relative to the live grip. Press the shotgun into the
@@ -132,4 +163,56 @@ export function exchange({P,D,ik,put,gun,back,handR,handL,seat},u,rightPole,left
  put('gripL',turn(0,0,-.77+.5*free))
  put('tipL',turn(0,0,-.9+.58*free))
  return passing?-1:blade?1:0
+}
+
+// Extend the arm only while reaching for the grip. A stowed
+// pistol also rests at beltTime, with the hands relaxed instead.
+export function pistolReach(u){
+ return smoothstep(u,0,beltTime)*(1-smoothstep(u,beltTime,.79))
+}
+
+// Meet the moving thigh, catch the grip with the fingers, then seat
+// it in the palm as the barrel lifts clear of the leg.
+export function drawPistol(rig,u,rightPole,leftPole){
+ const {P,D,ik,put,gun,holster,handR,handL}=rig
+ const leg=holster.parent.name
+ const q=D[leg].clone().multiply(holster.quaternion)
+ const p=holster.position.clone().applyQuaternion(D[leg]).add(P[leg])
+ const lift=smoothstep(u,beltTime,.71)
+ const offset=V(-.052,-.043,-.119).lerp(V(-.052,-.022,-.069),lift)
+ const belt=V(-1,-.32,-.83)
+ if(u<=beltTime){
+   // Follow the same open-hand pose as a shotgun/katana exchange
+   // before bringing the elbow down on the outside of the torso.
+   exchange(rig,rackTime,rightPole,leftPole)
+   const t=smoothstep(u,0,beltTime),arc=sin(PI*t)
+   const grip=p.add(offset.applyQuaternion(q))
+   grip.lerp(P.handR,1-t).add(V(-.15,.026,.08).multiplyScalar(arc))
+   const elbow=V(-1,.7,.74).applyQuaternion(D.chest).lerp(belt,t)
+   const wrist=D.handR.clone().slerp(q.multiply(handR),t)
+   ik('armR','forearmR','handR',grip,elbow,wrist,true,-1)
+   put('gripR',turn(0,0,.33+.09*t))
+   put('tipR',turn(0,0,.31+.1*t))
+   return -1
+ }
+ const out=smoothstep(u,.66,1)
+ const arc=sin(PI*out)
+ p.add(V(0,0,-.19).applyQuaternion(q).multiplyScalar(lift))
+ p.lerp(gun.position,out).add(V(-.055,-.055,.077).multiplyScalar(arc))
+ q.slerp(gun.quaternion,smoothstep(u,.625,.85))
+ offset.applyQuaternion(q)
+ ik('armR','forearmR','handR',p.add(offset),belt.lerp(rightPole,out),q.clone().multiply(handR),true,-1)
+ // A long stride can momentarily put the grip past full extension.
+ // Start exactly at the socket, then follow the solved wrist.
+ gun.position.copy(p).lerp(P.handR,lift).sub(offset)
+ gun.quaternion.copy(q)
+ put('gripR',turn(0,0,.42+.57*lift))
+ put('tipR',turn(0,0,.41+.75*lift))
+ const catchGrip=smoothstep(u,.68,1)
+ const palm=V(.16,-.236,.234).add(P.armL).lerp(P.handL,catchGrip)
+ const left=turn(-.22,-.46,.43).multiply(handL).slerp(D.handL,catchGrip)
+ ik('armL','forearmL','handL',palm,V(.83,-.74,-.52).lerp(leftPole,catchGrip),left,true,1)
+ put('gripL',turn(0,0,-.27-.51*catchGrip))
+ put('tipL',turn(0,0,-.32-.58*catchGrip))
+ return 2
 }

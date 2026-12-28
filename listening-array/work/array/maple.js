@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {Vector3,Mesh,MeshBasicMaterial,CanvasTexture,Float32BufferAttribute,BufferGeometry,DoubleSide,SRGBColorSpace,Color} from 'three'
 
 let foliage
@@ -50,6 +51,9 @@ function spray(){
 // Spreading, wind-trained maple with serpentine bark, fluted roots and
 // layered ruffled pads. Uses the caller's current static visibility group.
 export function maple(kit,x,y,z,h,seed=75){
+ return foreground(()=>grow(kit,x,y,z,h,seed))
+}
+function grow(kit,x,y,z,h,seed){
  const {cos,sin,PI}=Math,tau=PI*2
  const rnd=(a=0,b=1)=>a+(b-a)*((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const v=(...p)=>new Vector3(...p)

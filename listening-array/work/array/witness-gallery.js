@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
 
 // The three west-gallery readers share the chamber's static batches.
@@ -160,7 +161,7 @@ export function witnessGallery(kit,scene){
  kit.group('witness')
  let seed=20377
  const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
- for(const [i,z] of [-52.9,-56.9,-60.9].entries())reader(kit,z,i,rnd)
+ for(const [i,z] of [-52.9,-56.9,-60.9].entries())foreground(()=>reader(kit,z,i,rnd))
  litter(kit,rnd)
  return draft(scene)
 }

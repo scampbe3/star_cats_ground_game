@@ -78,12 +78,17 @@ export function clear(){c.clearRect(0,0,canvas.width,canvas.height);meterVisible
 export function exploreCharge(g){
  if(meterVisible)clear()
  const exerted=g.stamina<100||g.staminaLow>0
- if(g.hideHero||g.map||(!g.charge&&!exerted))return
+ const pistol=g.primary===2&&!g.holstered&&!g.ladder&&!g.climb
+ if(g.hideHero||g.map||(!g.charge&&!exerted&&!pistol))return
  c.save()
  c.translate(canvas.width/2,canvas.height/2)
  const scale=max(.76,min(1.75,innerHeight/830,innerWidth/1300))*canvas.width/innerWidth
  c.scale(scale,scale)
  if(g.charge)capacitor(g.charge)
+ if(pistol){
+   if(!g.roll&&!g.dash&&!g.sprinting&&!g.toss)pistolSight(g)
+   pistolCounter(g,canvas.width/(2*scale)-24,canvas.height/(2*scale)-28)
+ }
  if(exerted){
    const y=canvas.height/(2*scale)-36
    rect(-82,y-3,164,11,ink)
@@ -96,6 +101,44 @@ export function exploreCharge(g){
  }
  c.restore()
  meterVisible=true
+}
+// A small centre dot marks the single ray. Only the side ticks recoil.
+function pistolSight(g,mark){
+ c.save()
+ c.shadowBlur=0
+ if(mark)drawLock(mark,g)
+ const r=8-3*g.aim+6*g.kick
+ for(const side of [-1,1]){
+   line(side*r,0,side*(r+6),0,deep,3.5)
+   line(side*r,0,side*(r+6),0,white,1.6)
+ }
+ aimDot(g.hit>0?gold:white)
+ if(g.reload){
+   arc(0,0,17,-PI/2,1.5*PI,ink,4.5)
+   arc(0,0,17,-PI/2,2*PI*sat(1-g.reload/g.reloadTime)-PI/2,gold,2.5)
+ }
+ c.restore()
+}
+function pistolIcon(){
+ poly([[1,-7],[8,-12],[48,-12],[52,-8],[59,-8],[59,2],[47,2],[44,5],[30,5],[26,11],[19,11],[16,21],[3,21],[9,3],[1,2]],white)
+ rect(8,-15,6,3,white);rect(45,-15,4,3,white)
+ rect(13,-8,20,6,deep);rect(15,-7,15,4,gold)
+ rect(49,-8,4,10,gold)
+ poly([[21,4],[27,4],[24,9],[19,9]],deep)
+ line(12,6,8,17,track,3)
+}
+function pistolCounter(g,x,y){
+ c.save()
+ c.translate(x,y)
+ const color=g.ammo<=3?'#ff966b':gold
+ poly([[-167,-63],[-11,-63],[0,-52],[0,0],[-167,0]],'#0a1b20e8')
+ rect(-167,-63,3,63,gold)
+ c.save();c.translate(-150,-40);c.scale(.78,.78);pistolIcon();c.restore()
+ label(two(g.ammo),-56,-23,30,color,'right',wide)
+ label('/ '+g.capacity,-13,-25,15,white,'right')
+ const w=138/g.capacity
+ for(let i=0;i<g.capacity;i++)rect(-151+i*w,-13,w-2,4,i<g.ammo?color:track)
+ c.restore()
 }
 export function draw(g,cam,player,foes){
  const scale=max(.76,min(1.75,innerHeight/830,innerWidth/1300))
@@ -155,7 +198,8 @@ export function draw(g,cam,player,foes){
   }
  }
  c.save();c.translate(x,y);c.shadowColor='#060919';c.shadowBlur=4
- if(!g.primary&&!g.climb&&!g.roll)reticle(g,rad,mark)
+ if(g.primary===2&&!g.holstered&&!g.climb&&!g.roll)pistolSight(g,mark)
+ else if(!g.primary&&!g.climb&&!g.roll)reticle(g,rad,mark)
  else if(mark)drawLock(mark,g)
  if(g.damageTime>0){c.save();c.rotate(g.damageDir+g.yaw);c.beginPath();c.strokeStyle=red;c.lineWidth=4;c.arc(0,0,74,-PI*.626,-PI*.374);c.stroke();c.restore()}
  if(g.pop>0&&(!g.danger||h>755)){
@@ -296,6 +340,7 @@ function grenadeAlert(g,p,w,h){
 }
 function reticleRadius(g,cam,y){
  if(g.primary===1)return 0
+ if(g.primary===2)return 14
  // The outer shotgun beams define the circle at any field of view.
  return max(26-7*(g.charge||0),y*.047*spreadFactor(g.aim,g.charge)/Math.tan(cam.fov*PI/360))+7*g.kick
 }
@@ -374,9 +419,10 @@ function reticle(g,r,mark){
  c.restore()
 }
 // Weapon silhouettes mirror the held models, including the illuminated cells.
-function primaryIcon(katana,color){
+function primaryIcon(index,color){
  c.save()
- if(katana){
+ if(index===2){c.translate(15,0);pistolIcon()}
+ else if(index===1){
    poly([[3,17],[22,12],[23,18],[4,23]],white)
    line(20,12,22,18,color,4)
    poly([[24,11],[69,1],[89,-8],[80,2],[58,10],[26,17]],ice)
@@ -434,8 +480,8 @@ function equipment(g,x,y){
  label(secondary?'AUTO TURRET':'GRENADE',98,-103,15,white,'left',wide,true)
  label(cd?seconds(cd):'READY',310,-103,16,cd?gold:ice,'right')
  if(cd)rect(258,-97,52*sat(1-cd/secondaryCooldowns[secondary]),2,gold)
- c.save();c.translate(16+(katana?-3:0),-72);c.scale(.79,.79);primaryIcon(katana,accent);c.restore()
- label(katana?'LASER KATANA':'LASER SHOTGUN',98,-61,15,white,'left',wide,true)
+ c.save();c.translate(16+(katana?-3:0),-72);c.scale(.79,.79);primaryIcon(g.primary,accent);c.restore()
+ label(katana?'LASER KATANA':g.primary===2?'PISTOL':'LASER SHOTGUN',98,-61,15,white,'left',wide,true)
  if(katana){
    const name=g.perfectFlash>0?'PERFECT':g.blockFlash>0?'BLOCK':g.block>0?'GUARD':{sweep:'SWEEP',plunge:'DIVE',lunge:'DASH'}[g.slash?.kind]
    if(name)label(name,310,-61,16,ice,'right')

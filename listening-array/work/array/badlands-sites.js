@@ -1,4 +1,10 @@
+import {foreground as foregroundProp} from './foreground.js'
+import {barracks} from './fort-barracks.js'
 import * as T from 'three'
+import {mess} from './fort-mess.js'
+import {signalWing} from './fort-signal-wing.js'
+import {repairBay} from './fort-repair.js'
+import {wreckedBungalow} from './fort-bungalow.js'
 import {livingQuarters} from './badlands-quarters.js'
 import {watchRoom} from './fort-watch.js'
 import {yardWear} from './fort-refuse.js'
@@ -15,6 +21,8 @@ const ink=0x172026,iron=0x364147,steel=0x71807d,burnt=0x432f29,oxide=0x9a5336,
  ivory=0xe1cfab,cast=0xad9e86,stone=0x887a68,slate=0x52555a,canvas=0xb48150,lamp=0xffd681
 const step={step:true},rail={cameraPass:true}
 const fortX=offsetX-40,fortY=42,fortZ=offsetZ+1600
+// The upper landing lines up with the gap between the blast doors.
+export const fortBike={x:fortX,y:fortY,z:fortZ-33,yaw:0}
 // Centre the climb on the recessed door leaf, outside the traffic lane.
 const ladderX=6.56
 // The first ladder starts in the yard. Its top opens onto the gate
@@ -40,6 +48,28 @@ export function site(solid,k,X,Y,Z){
    face(p,c,m)
    if(k)face(p.slice().reverse(),k.mul(c,.73),m)
  }
+ // The boots follow the same pair of triangles as each cloth panel.
+ // Adjacent seams have no side walls. Keep the individual bounds for
+ // torn bays, clearance beneath the canvas and shots from the yard.
+ function awning(panel,color,thickness=.035){
+   if(color!==undefined)sheet(panel,color,'wall')
+   if(!solid)return
+   const [[l,A,n],p,[r,C,s],q]=panel
+   // Some sails are stitched across the yard, others along it.
+   const B=p[0]===l?q[1]:p[1],D=p[0]===l?p[1]:q[1]
+   const lo=Math.min(A,B,C,D)-thickness,hi=Math.max(A,B,C,D)
+   // Shared edges can round apart when expressed as centre and half
+   // width. Overlap the bounds by a micron for landings on the seam.
+   const pad=1e-6
+   solid(...bounds(l-pad,r+pad,lo,hi,n-pad,s+pad),{
+     step:true,continuousTop:true,cameraPass:true,
+     incline(x,z){
+       const u=Math.max(0,Math.min(1,(x-X-l)/(r-l)))
+       const v=Math.max(0,Math.min(1,(z-Z-n)/(s-n)))
+       return Y+A+(u>v?u*(B-A)+v*(C-B):v*(D-A)+u*(C-D))
+     }
+   })
+ }
  const profile=(p,a,b,c,m='iron')=>k?.profile(p.map(([u,v])=>[X+u,Y+v]),Z+a,Z+b,c,m)
  function wire(a,b,slack,r=.023){
    const node=t=>a.map((v,i)=>v+(b[i]-v)*t-(i===1?4*t*(1-t)*slack:0))
@@ -49,26 +79,37 @@ export function site(solid,k,X,Y,Z){
  // The enamel trunks still have latches and rails from their previous
  // life on the shipping line. Strap a second trunk to some of the lids.
  function trunk(x,y,z,w,c=teal){
-   const l=x-w*.5,r=x+w*.5,d=.32*w,h=y+w*.62
-   block(l,r,y,h,z-d,z+d,c,'iron')
-   if(!k)return
-   box(l-.012,r+.012,h-.119,h+.012,z-d-.012,z+d+.012,k.mul(c,1.32))
-   for(const j of [-1,1]){
-     const u=x+.34*w*j
-     box(u-.042,u+.042,y,h+.021,z-d-.023,z+d+.023,iron)
-     box(u-.047,u+.047,h-.194,h-.069,z-d-.046,z-d-.022,amber)
-   }
-   box(x-.097,x+.097,h-.285,h-.226,z-d-.017,z-d+.004,ink)
+   foregroundProp(()=>{
+     const l=x-w*.5,r=x+w*.5,d=.32*w,h=y+w*.62
+     block(l,r,y,h,z-d,z+d,c,'iron')
+     if(!k)return
+     box(l-.012,r+.012,h-.119,h+.012,z-d-.012,z+d+.012,k.mul(c,1.32))
+     for(const j of [-1,1]){
+       const u=x+.34*w*j
+       box(u-.042,u+.042,y,h+.021,z-d-.023,z+d+.023,iron)
+       box(u-.047,u+.047,h-.194,h-.069,z-d-.046,z-d-.022,amber)
+     }
+     box(x-.097,x+.097,h-.285,h-.226,z-d-.017,z-d+.004,ink)
+   })
  }
  function drum(x,y,z,c,r=.39,h=1.04){
-   solid?.(...bounds(x-r*.92,x+r*.92,y,y+h,z-r*.92,z+r*.92))
-   if(!k)return
-   rod([x,y,z],[x,y+h,z],r,c,10)
-   // Inset both end hoops so their caps never coincide with the lid or base.
-   for(const a of [.035,.29,.71,.925])rod([x,y+a*h,z],[x,y+(a+.04)*h,z],r+.018,iron,10)
-   rod([x+r*.46,y+h,z],[x+r*.46,y+h+.046,z],r*.19,oxide,7)
+   foregroundProp(()=>{
+     solid?.(...bounds(x-r*.92,x+r*.92,y,y+h,z-r*.92,z+r*.92))
+     if(!k)return
+     rod([x,y,z],[x,y+h,z],r,c,10)
+     // Inset both end hoops so their caps never coincide with the lid or base.
+     for(const a of [.035,.29,.71,.925])rod([x,y+a*h,z],[x,y+(a+.04)*h,z],r+.018,iron,10)
+     rod([x+r*.46,y+h,z],[x+r*.46,y+h+.046,z],r*.19,oxide,7)
+   })
  }
- return {solid,k,X,Y,Z,block,box,point,bounds,rod,face,sheet,profile,wire,trunk,drum}
+ // Build freestanding props as a unit. The camera can pass their
+ // collision volumes only because their surfaces fade in the sightline.
+ function foreground(build){
+   const tagged=solid&&((l,r,b,h,n,s,flags)=>solid(l,r,b,h,n,s,{...flags,cameraFade:true}))
+   const previous=k?.group('plainFortProps')
+   try{build(site(tagged,k,X,Y,Z))}finally{k?.group(previous)}
+ }
+ return {solid,k,X,Y,Z,block,box,point,bounds,rod,face,sheet,awning,profile,wire,trunk,drum,foreground}
 }
 
 // The same stencil marks the gate and the captain's lookout.
@@ -285,7 +326,7 @@ function signalCab(a){
      if(i===0&&j===1)continue
      if(i!==3){
        sheet([pane(u,12.13),pane(u,13.34),pane(v,13.34),pane(v,12.13)],
-         i===2&&j>1?0x74644b:j===1&&i===0?0xb67639:0xe0994b,'lit')
+         i===2&&j>1?0x74644b:j===1&&i===0?0xb67639:0xe0994b,'window')
        rod(pane(u,12.9),pane(v,12.9),.04,ink)
      }
    }
@@ -322,7 +363,7 @@ function signalCab(a){
 
 // Arc of stitched awnings lashed to the walls. The lower face is
 // visible from the bunks, and the outer end has lost most of its hem.
-function shade({k,solid,bounds,block,rod,sheet},l,r,n,s,H,color){
+function shade({k,block,rod,sheet,awning},l,r,n,s,H,color){
  const p=(u,v)=>[l+(r-l)*u,H-.71*sin(PI*u)-.19*sin(PI*v)+.35*v,n+(s-n)*v]
  for(const u of [0,1])for(const v of [0,1]){
    const [x,y,z]=p(u,v)
@@ -333,9 +374,7 @@ function shade({k,solid,bounds,block,rod,sheet},l,r,n,s,H,color){
    for(let j=0;j<3;j++){
      if(j===0&&i===7)continue
      const v=j/3,V=v+1/3,b=p(u,v),c=p(U,v),d=p(U,V),e=p(u,V)
-     const ys=[b[1],c[1],d[1],e[1]]
-     solid?.(...bounds(b[0],c[0],Math.min(...ys)-.035,Math.max(...ys),b[2],e[2]),{cameraPass:true})
-     sheet([b,e,d,c],i===0||i===6?red:j===1&&i===4?canvas:color,'wall')
+     awning([b,e,d,c],i===0||i===6?red:j===1&&i===4?canvas:color)
    }
    rod(p(u,0),p(U,0),.037,burnt)
    rod(p(u,1),p(U,1),.042,burnt)
@@ -345,184 +384,6 @@ function shade({k,solid,bounds,block,rod,sheet},l,r,n,s,H,color){
    }
  }
  if(k)for(const u of [0,.5,1])for(let j=0;j<3;j++)rod(p(u,j/3),p(u,(j+1)/3),.042,iron)
-}
-
-// Salvaged solar tarp over the forward command room.
-function salvage(a){
- const {rod,box,sheet,block,k}=a
- block(-5.52,-5.32,-.21,3.34,2.39,2.59,iron,'iron')
- block(4.37,4.57,-.21,3.34,2.39,2.59,iron,'iron')
- if(!k)return
- const cloth=(u,v)=>[-5.42+9.89*u,3.18-.59*sin(u*PI)+.43*v-.13*sin(v*PI),2.49+2.94*v]
- for(let j=0;j<13;j++){
-   const l=j/13,r=(j+1)/13
-   for(let m=0;m<3;m++){
-     const v=m/3,w=(m+1)/3
-     if(m===0&&j===11)continue
-     sheet([cloth(l,v),cloth(r,v),cloth(r,w),cloth(l,w)],j%5===0?burnt:j===2||j===8?canvas:oxide,'wall')
-   }
-   rod(cloth(l,0),cloth(r,0),.058,iron)
-   if(j===11)continue
-   const flap=(u,h)=>{const [x,y,z]=cloth(u,0);return [x,y-h,z-.1*h]}
-   sheet([cloth(l,0),cloth(r,0),flap(r,.22),flap(l,.26+.07*sin(2*j))],j%5===0?amber:red,'wall')
- }
- // Stolen route map, folded charts and a pair of tin mugs.
- box(-1.31,1.58,1.14,2.76,10.16,10.24,burnt)
- box(-1.27,1.54,1.18,2.72,10.12,10.16,cast,'wall')
- let prev
- for(let j=0;j<8;j++){
-   const p=[-.99+.32*j,1.78+.31*sin(j*1.52)+.052*j,10.088]
-   if(prev)rod(prev,p,.034,red)
-   if(j%3===0)rod(p,[p[0],p[1],10.055],.08,ink,6)
-   prev=p
- }
- for(const s of [-1,1]){
-   const x=-1.49+s*.24
-   rod([x,1.015,9.44],[x,1.28,9.44],.128,steel,8)
-   rod([x,1.28,9.44],[x,1.292,9.44],.112,ink,8)
- }
- box(-2.79,-1.96,1.02,1.041,9.15,9.48,canvas)
- for(const z of [-2.11,.82]){
-   rod([-10.91,0,z],[-10.91,.59,z],.22,sea,7)
-   rod([-10.91,.58,z],[-10.91,.65,z],.24,iron,7)
-   rod([-10.91,.63,z],[-10.91,.79,z],.091,steel,7)
- }
-}
-
-// Shipping cases rest on their reinforced corners. A boot can land on
-// each lid on the way up to the radio roof, without using the jets.
-function freightCases({block,box,k}){
- const colors=[oxide,slate,stone,iron,oxide,canvas]
- let i=0
- for(const [x,z,count] of [[-10.91,6.86,1],[-8.87,7.22,2],[-6.91,7.08,3]]){
-   for(let tier=0;tier<count;tier++){
-     const y=tier*.94,h=y+.94,l=x-.91,r=x+.91,n=z-1.03,s=z+1.03
-     const c=colors[i++]
-     block(l,r,y,h,n,s,c,'iron')
-     if(!k)continue
-     box(l-.014,r+.014,h-.156,h-.012,n-.014,s+.014,k.mul(c,1.34))
-     box(l-.017,r+.017,y+.018,y+.096,n-.017,s+.017,ink)
-     for(const u of [l+.1,r-.1]){
-       box(u-.064,u+.064,y+.008,h-.005,n-.028,s+.028,iron)
-       for(const v of [n-.044,s+.044])box(u-.072,u+.072,h-.247,h-.064,v-.027,v+.027,amber)
-     }
-     for(const v of [n+.24,s-.24]){
-       box(l-.027,r+.027,y+.009,h-.006,v-.043,v+.043,iron)
-       box(l+.078,r-.078,h,h+.012,v-.036,v+.036,steel)
-     }
-     for(const v of [n-.026,s+.026])box(x-.232,x+.232,h-.34,h-.25,v-.028,v+.028,ink)
-     box(l-.029,l-.001,h-.586,h-.281,z-.264,z+.264,ivory)
-     for(let j=0;j<4;j++)box(l-.034,l-.029,h-.538,h-.33,z-.194+.112*j,z-.16+.112*j,ink)
-   }
- }
-}
-
-function mess(a){
- const {k,block,box,drum,rod,trunk}=a
- salvage(a)
- // A stolen, half-dismantled freight module for the command post.
- block(-5.68,4.83,-.37,.165,5.49,10.72,cast,'floor',step)
- block(-5.48,-5.22,.165,3.39,5.84,10.72,slate,'shell')
- block(4.31,4.61,.165,3.39,5.84,10.72,slate,'shell')
- block(-5.22,4.31,.165,3.39,10.23,10.61,iron)
- block(-5.22,-3.19,.165,3.39,5.85,6.1,slate,'shell')
- block(1.73,4.31,.165,1.17,5.85,6.1,slate,'shell')
- block(1.73,4.31,2.33,3.39,5.85,6.1,slate,'shell')
- block(1.54,1.78,.165,3.39,5.85,6.1,iron,'iron')
- block(-5.85,4.98,3.39,3.64,5.21,10.78,stone,'floor')
- block(-5.79,4.87,3.26,3.43,5.12,5.33,oxide,'iron')
- block(-4.65,-1.02,.165,1.02,9.12,10.24,slate,'iron')
- trunk(3.05,.165,9.65,1.33)
- trunk(3.05,.9896,9.63,.95,oxide)
- drum(1.92,.165,9.38,red)
- // Old radio plant on the roof. A narrow sighting slit faces the gate.
- block(-4.2,-1.53,3.64,5.01,7.72,9.86,slate,'shell')
- block(-3.66,-2.16,5.01,5.33,8.08,9.64,iron)
- block(2.1,3.82,3.64,4.72,8.1,9.77,stone)
- // Two bunks, lockers and open mess at the foot of a salvaged sail.
- shade(a,-11.94,-5.83,-4.82,2.71,3.61,canvas)
- for(const z of [-3.57,-.83]){
-   block(-11.56,-9.38,-.08,.4,z,z+1.02,iron,'iron')
-   box(-11.51,-9.45,.398,.49,z+.025,z+1,cast,'wall')
-   box(-10.75,-9.43,.49,.548,z+.016,z+1.01,z< -2?oxide:teal,'wall')
-   for(const x of [-9.72,-9.57])box(x,x+.062,.548,.558,z+.022,z+1,ivory)
-   rod([-11.21,.62,z+.114],[-11.21,.62,z+.909],.15,canvas,7)
- }
- trunk(-11.12,0,1.97,1.54,ink)
- trunk(-9.46,0,2,1.46,oxide)
- trunk(-11.12,.9548,1.97,1.11,stone)
- freightCases(a)
- drum(-9.12,0,9.11,oxide,.62,1.7)
- drum(-10.28,0,9.47,iron,.48,1.4)
- drum(-10.04,0,8.56,teal)
- // A low salvage station beneath the smaller crimson awning.
- shade(a,6.58,11.94,2.41,9.67,3.47,0x8a5337)
- block(7.26,10.53,0,.96,8.14,9.15,iron,'iron')
- box(7.19,10.6,.95,1.04,8.05,9.23,cast,'wall')
- for(const z of [4.14,5.12,6.1])drum(11.45,0,z,z===4.14?red:oxide)
- trunk(8.09,0,4.41,1.14,teal)
- trunk(9.17,0,4.38,.91,stone)
- // The water heater is an old turbine set in a ring of road blocks.
- drum(-1.86,0,-.81,iron,.79,.56)
- for(const [x,z,w] of [[-3.97,-1.12,1.03],[-2.27,1.33,1.5],[-1.36,-2.69,.95]])
-   trunk(x,0,z,w,oxide)
- if(!k)return
- for(let i=0;i<3;i++){
-   const t=i*2*PI/3
-   rod([-1.86+.99*cos(t),.02,-.81+.99*sin(t)],[-1.86,2.35,-.81],.049,iron,6)
- }
- rod([-1.86,2.32,-.81],[-1.86,1.35,-.81],.021,ink)
- rod([-1.86,1.04,-.81],[-1.86,1.4,-.81],.34,ink,9)
- rod([-1.86,1.38,-.81],[-1.86,1.46,-.81],.36,steel,9)
- rod([-1.86,.56,-.81],[-1.86,.59,-.81],.66,0xee7430,12,'lit')
- for(let i=0;i<10;i++){
-   const p=(t,h)=>[-1.86+.74*cos(t),h,-.81+.74*sin(t)]
-   rod(p(.628*i,.64),p(.628*i+.61,.64),.116,i%3?burnt:stone)
-   rod(p(.628*i,.31),[-1.86+.31*sin(i),.64,-.81+.36*cos(i)],.06,iron)
- }
- // Tarnished vent caps, signal strap and a pair of old receivers.
- for(let i=0;i<6;i++)box(-3.92,-1.79,3.84+.165*i,3.93+.165*i,7.657,7.74,ink)
- for(let j=0;j<17;j++)box(-5.36+j*.58,-5.26+j*.58,3.64,3.68,5.37,10.66,steel)
- for(const i of [0,1]){
-   const x=-4.08+i*1.41
-   box(x-.53,x+.53,1.04,1.8,9.38,10.13,ink)
-   box(x-.411,x+.25,1.25,1.673,9.353,9.38,i?0x378576:0x354849)
-   for(const y of [1.19,1.35,1.51])box(x+.33,x+.442,y,y+.054,9.348,9.38,amber)
- }
- for(let j=0;j<8;j++){
-   const x=2+j*.3
-   rod([x,1.17,5.97],[x,2.33,5.97],.033,iron)
- }
- box(-5.54,4.61,2.87,3.09,5.68,6,red)
- for(let i=0;i<8;i++)box(-4.88+i*1.29,-4.67+i*1.29,2.88,3.08,5.654,5.68,ivory)
- for(const x of [-4.79,-3.22,1.68,4.26]){
-   rod([x,.18,5.69],[x,3.37,5.69],.097,iron)
-   rod([x,2.44,5.69],[x,3.35,5.11],.067,amber)
- }
- box(-2.43,.52,3.181,3.325,5.37,5.63,iron)
- box(-2.21,.31,3.156,3.181,5.41,5.56,lamp,'lit')
- // Raised reception dish. Rings of trapezoids keep the inside concave.
- rod([-2.94,5.24,8.94],[-2.94,6.52,8.94],.133,iron,7)
- const p=(t,r)=>[-2.94+1.66*r*cos(t),6.54+1.19*r*sin(t)+.43*r*r,8.94+1.12*r*sin(t)-.42*r*r]
- for(let j=0;j<14;j++){
-   const t=j*PI/7,u=t+PI/7
-   a.sheet([p(t,0),p(t,.57),p(u,.57)],stone,'wall')
-   a.sheet([p(t,.57),p(t,1),p(u,1),p(u,.57)],j%5?ivory:red,'wall')
-   rod(p(t,1),p(u,1),.037,iron)
-   if(j%4===0)rod(p(t,1),[-2.94,7.83,7.61],.039,iron)
- }
- rod([-2.94,7.75,7.69],[-2.94,8.03,7.41],.147,amber,7)
- // A stripped engine, exposed windings and a locked tool chest.
- box(7.38,8.95,1.046,1.62,8.31,9.04,ink)
- for(let i=0;i<7;i++){
-   const x=7.56+.199*i
-   rod([x,1.54,8.84],[x,1.55,8.13],.092,i%2?oxide:amber,6)
-   rod([x,1.02,8.13],[x,1.55,8.13],.092,i%2?oxide:amber,6)
- }
- for(let i=0;i<4;i++){
-   box(9.3,10.32,1.05+.174*i,1.207+.174*i,8.33,8.99,red)
-   box(9.61,9.99,1.105+.174*i,1.16+.174*i,8.28,8.33,iron)
- }
 }
 
 // Four treads per bay between handrail posts.
@@ -561,121 +422,84 @@ function brokenFlight(a){
    run(6.33,11,inner?5.67:6.02,inner?10.26:10.54,.06,amber,1.08)
    rod([x,5.78,11],[x,inner?5.42:5.09,inner?10.12:10.36],.06,iron)
  }
- // Split concrete steps with their worn nosings. Sample each broken
- // slab separately so the open space above the rubble stays empty.
- function shard(l,r,y,h,z,c){
-   const d=10/28
-   solid?.(...bounds(l,r,Math.min(y,h)-.38,Math.max(y,h),z,z+d),
-     incline('x',X+l,X+r,Y+y,Y+h,{loose:Math.max(y,h)<1}))
-   if(!k)return
+ // The two hanging stubs still belong to the landing.
+ for(const [l,r,y,h] of [[10,11.26,5.25,5.2],[12.76,14,5.17,5.25]]){
+   const z=11-10/28
+   solid?.(...bounds(l,r,Math.min(y,h)-.38,Math.max(y,h),z,11),
+     incline('x',X+l,X+r,Y+y,Y+h))
    profile([[l,y],[r,h],[r-.1,h-.13],[r+.03,h-.28],[r-.06,h-.38],
-     [l+.15,y-.38],[l-.04,y-.2],[l+.09,y-.14]],z,z+d,c===amber?cast:stone,'floor')
-   rod([l+.08,y-.083,z],[r-.09,h-.083,z],.075,c)
+     [l+.15,y-.38],[l-.04,y-.2],[l+.09,y-.14]],z,11,stone,'floor')
+   rod([l+.08,y-.083,z],[r-.09,h-.083,z],.075,slate)
  }
- // The lowest steps broke across the reinforcing bars. Rotate each
- // piece with its painted edge and sample that same slab underfoot.
- function tread(x,z,turn,length,l,r,paint){
+ // Sand has filled the voids between pieces of tread. Boots and the
+ // bike follow one low, feathered surface, including between the rails.
+ const swell=(x,z,w,d)=>Math.max(0,1-(x/w)**2-(z/d)**2)**2
+ const bed=(x,z)=>.129*swell(x-10.44,z-1.77,2.1,2.42)
+   +.16*swell(x-13.83,z-2.47,3.44,2.74)+.096*swell(x-11.86,z-5.82,3,4.3)
+ solid?.(...bounds(8.3,17.3,-.09,.2,-.71,10.15),{
+   step:true,cameraPass:true,incline:(x,z)=>Y+bed(x-X,z-Z)
+ })
+ if(!k)return
+ const r=random(2714)
+ // Turn the broken noses into the direction they skidded. A few
+ // still carry their paint, with one end buried up to the stripe.
+ function tread(x,z,turn,length,tilt,paint,layer=0){
    const c=cos(turn),s=sin(turn),w=length/2
-   const height=u=>l+(r-l)*(u+w)/length
-   const at=(u,v,drop=0)=>[x+c*u-s*v,height(u)-drop,z+s*u+c*v]
+   const at=(u,v,drop=0)=>{
+     const l=x+c*u-s*v,n=z+s*u+c*v
+     return [l,bed(l,n)+.052+layer+tilt*u/w-drop,n]
+   }
    const rim=[[-w,-.08],[-w+.08,-.19],[w-.13,-.19],[w,.03],[w-.06,.18],[-w+.17,.18]]
-   const hi=rim.map(([u,v])=>at(u,v))
-   if(solid)stripCollider(solid,hi.map(point),Y-.08,Y+Math.max(l,r),.13,{
-     step:true,loose:true,incline:(a,b)=>Y+height(T.MathUtils.clamp((a-X-x)*c+(b-Z-z)*s,-w,w))
-   })
-   if(!k)return
-   const lo=rim.map(([u,v])=>at(u*.94,v,.36))
+   const hi=rim.map(([u,v])=>at(u,v)),lo=rim.map(([u,v])=>at(.94*u,v,.31))
    for(let i=0;i<rim.length;i++){
      const j=(i+1)%rim.length
      face([lo[i],hi[i],hi[j],lo[j]],i===1?stone:0x756451,'wall')
    }
    face(hi.reverse(),paint===amber?cast:stone,'floor')
-   face(lo,stone,'floor')
-   rod(at(-w+.09,-.19,.086),at(w-.12,-.19,.086),.073,paint)
+   rod(at(-w+.09,-.19,.043),at(w-.12,-.19,.043),.048,paint)
  }
- // Two low heaps leave a footpath through the middle of the collapse.
- tread(10.29,1.08,-.42,1.31,.14,.32,amber)
- tread(10.1,2.14,.31,1.72,.22,.37,slate)
- tread(10.37,1.84,-.59,1.05,.56,.24,slate)
- tread(11.49,2.62,.18,1.18,.22,.16,stone)
- tread(12.87,.81,.33,1.75,.14,.34,amber)
- tread(13.56,1.53,-.54,1.78,.38,.14,slate)
- tread(12.77,2.11,-.16,1.43,.33,.38,stone)
- tread(12.95,2.57,.28,1.74,.35,.24,slate)
- tread(12.57,2.27,-.69,1.05,.56,.66,stone)
- tread(13.48,2.35,-.47,1.47,.64,.23,slate)
- tread(12.88,2.35,.38,1.54,.91,.42,amber)
- tread(14.47,2.77,.72,.9,.31,.13,slate)
- shard(10.28,11.99,.27,.34,2.99,slate)
- shard(12.07,13.98,.45,.2,3.27,slate)
- shard(9.82,12.65,.33,.15,4.26,slate)
- shard(12.92,14.41,.14,.36,5.1,amber)
- shard(10.8,13.58,.24,.37,6.38,slate)
- shard(9.98,11.87,.36,.17,7.61,amber)
- shard(11.58,13.86,.32,.21,8.8,slate)
- shard(10,11.26,5.25,5.2,11-10/28,slate)
- shard(12.76,14,5.17,5.25,11-10/28,slate)
- // The fallen rail lies across one of the slabs. Short contacts
- // follow its diagonal from the buried end up to the bent post.
- const fallen=(t,u=0)=>[10.28+1.03*t+u,.074+.346*t,4.83+1.71*t]
- const slope=incline('z',Z+4.83,Z+6.54,Y+.14,Y+.486,{loose:true})
- for(let i=0;i<5;i++){
-   const [x,y,z]=fallen(i/5),[r,h,s]=fallen((i+1)/5,1.08)
-   solid?.(...bounds(x-.06,r,y-.1,h+.066,z,s),slope)
+ for(const spec of [
+   [10.29,1.08,-.42,1.31,.03,amber],[10.1,2.14,.31,1.72,.035,slate],
+   [10.37,1.84,-.59,1.05,-.04,slate,.052],[11.49,2.62,.18,1.18,-.024,stone],
+   [13.05,.81,.33,1.75,.036,amber],[14.33,1.48,-.54,1.78,-.03,slate],
+   [12.77,2.11,-.16,1.43,.03,stone],[14.91,2.72,.28,1.74,-.04,slate],
+   [12.57,2.27,-.69,1.05,.04,stone,.051],[16.23,1.45,-.47,1.47,-.036,slate],
+   [13.82,2.35,.38,1.54,-.042,amber,.058],[15.94,3.36,.72,.9,-.04,slate],
+   [11.13,3.16,-.18,1.69,.018,slate],[13.38,3.57,.09,2.11,.037,slate],
+   [11.16,4.35,.05,2.83,-.036,slate],[13.68,5.18,.21,1.49,.038,amber],
+   [12.19,6.42,-.14,2.78,.029,slate],[10.92,7.76,-.18,1.9,-.032,amber],
+   [12.72,8.92,.09,2.27,-.036,slate]
+ ])tread(...spec)
+ const onSand=([x,z,h])=>[x,bed(x,z)+h,z]
+ function railPiece(points,radius,color){
+   const ps=points.map(onSand)
+   for(let i=1;i<ps.length;i++)rod(ps[i-1],ps[i],radius,color)
  }
- // A rail panel has folded flat beside the footings. The other
- // stringer snapped under the concrete and bent out toward the counter.
- const loose={step:true,loose:true,cameraPass:true}
- function girder(p,q){
-   rod(p,q,.144,iron)
-   if(!solid)return
-   const [x,y,z]=p,[u,h,v]=q,n=Math.ceil(Math.hypot(x-u,z-v)/.24)
-   for(let j=0;j<n;j++){
-     const t=(j+.5)/n,l=x+t*(u-x),s=z+t*(v-z)
-     solid(...bounds(l-.12,l+.12,-.04,y+t*(h-y)+.105,s-.12,s+.12),loose)
-   }
- }
- const railA=[[9.12,.046,.51],[9.58,.14,1.54],[9.34,.038,2.84]]
- const railB=[[9.58,.078,.24],[10.02,.48,1.28],[10.21,.11,2.78]]
- for(let i=0;i<2;i++){
-   rod(railA[i],railA[i+1],.068,amber)
-   girder(railB[i],railB[i+1])
- }
- for(let i=0;i<3;i++)rod(railA[i],railB[i],.066,slate)
- girder([13.17,.04,.17],[14.14,.14,.79])
- girder([14.14,.14,.79],[13.82,.44,2.27])
- girder([13.82,.44,2.27],[14.59,.085,3.46])
- rod([14.14,.14,.79],[14.92,.08,1.05],.067,slate)
- rod([14.92,.08,1.05],[14.43,.17,1.92],.069,amber)
- rod([14.43,.17,1.92],[13.28,.61,2.38],.069,amber)
- for(const z of [1.96,2.13]){
-   rod([12.48,.49,z],[12.12,.38,z-.35],.031,oxide)
-   rod([12.12,.38,z-.35],[12.01,.05,z-.43],.031,oxide)
- }
- for(const u of [0,.56,1.08]){
-   rod(fallen(0,u),fallen(1,u),u?.066:.15,u===1.08?amber:iron)
- }
- for(const t of [.08,.89])rod(fallen(t),fallen(t,1.08),.069,slate)
- const r=random(2714)
- function chip(x,z,u,v,h,size,tint){
-   rod([x,-.07,z],[u,h,v],size,tint,5,'wall')
-   if(h>.1)solid?.(...bounds(u-size*.75,u+size*.75,-.07,h,v-size*.75,v+size*.75),loose)
- }
- for(let i=0;i<76;i++){
-   const x=r(9.39,14.69),z=r(2.8,10.25),h=r(.036,.22)
-   chip(x,z,x+r(-.17,.17),z+r(-.14,.14),h,h*1.42,i%3?stone:cast)
- }
+ // One buckled panel below the break and a torn stringer carried
+ // further across the apron towards the bungalow.
+ const A=[[9.12,.51,.018],[9.58,1.54,.071],[9.34,2.84,.036]]
+ const B=[[9.58,.24,.027],[10.02,1.28,.102],[10.21,2.78,.071]]
+ railPiece(A,.052,amber)
+ railPiece(B,.085,iron)
+ for(let i=0;i<3;i++)railPiece([A[i],B[i]],.044,slate)
+ railPiece([[14.29,.23,.01],[15.08,.82,.058],[14.95,2.27,.105],[15.62,3.64,.018]],.083,iron)
+ railPiece([[15.08,.82,.058],[15.93,.92,.031]],.048,slate)
+ railPiece([[15.93,.92,.031],[15.56,1.97,.063],[14.42,2.28,.112]],.055,amber)
+ for(const z of [1.96,2.13])railPiece([[12.48,z,.06],[12.12,z-.35,.14],[12.01,z-.43,.024]],.024,oxide)
+ const fallen=(t,u=0)=>[10.28+1.03*t+u,4.83+1.71*t,.023+.059*t]
+ for(const u of [0,.56,1.08])railPiece([fallen(0,u),fallen(.5,u),fallen(1,u)],u?.05:.076,u===1.08?amber:iron)
+ for(const t of [.08,.89])railPiece([fallen(t),fallen(t,1.08)],.045,slate)
  for(const x of [10.34,10.77,11.14,12.98,13.49]){
    const p=[x,5.02,10.42]
    rod([x,5.04,10.72],p,.03,oxide)
    rod(p,[x+r(-.16,.16),r(4.64,5.06),r(10,10.33)],.03,oxide)
  }
- // Finer chips fan out onto the sand where the bottom step split.
- for(const [u,v,w,d,n] of [[10.13,1.86,1.47,1.63,28],[13.27,2.08,1.89,1.66,38],[11.88,.59,2.27,.93,22]]){
+ for(const [u,v,w,d,n] of [[11.88,6.51,2.94,4.17,85],[10.13,1.86,1.56,1.69,41],
+   [13.52,2.36,2.19,1.97,57],[15.83,2.71,1.81,2.68,32],[11.88,.59,2.92,1.19,26]]){
    for(let j=0;j<n;j++){
      const t=j*2.4,f=Math.sqrt(j/n),x=u+w*f*cos(t),z=v+d*f*sin(t)
-     const h=r(.052,.24)*(1.21-.81*f)
-     chip(x,z,x+h*r(-.61,.61),z+h*r(-.54,.54),h,h*r(1,1.62),j%3?stone:cast)
+     const size=r(.05,.32)*(1.16-.76*f),h=bed(x,z)+size*.31
+     rod([x,-.083,z],[x+size*r(-.37,.37),h,z+size*r(-.34,.34)],size,j%3?stone:cast,5,'wall')
    }
  }
 }
@@ -807,7 +631,7 @@ function captain(a){
  block(14.1,14.5,10.5,14.69,25.43,27,slate,'shell')
  block(14.1,14.5,10.5,14.69,31,35.56,slate,'shell')
  block(14.1,14.5,13.82,14.69,27,31,slate)
- box(14,14.1,13.93,14.1,27,31,lamp,'lit')
+ box(14,14.1,13.93,14.1,27,31,lamp,'lamp')
  block(14.5,19,10.5,10.71,35.24,35.58,steel)
  block(23.8,24.1,10.5,10.74,25.4,30.4,steel)
  block(13.82,24.63,14.69,15.18,24.61,35.86,cast,'floor')
@@ -940,26 +764,20 @@ function aerial(a){
  rod(p(0,0,6.82),p(0,0,6.97),.74,oxide,10)
 }
 
-// The blast stripped the yard-facing corner of these rooms. Work from
-// the surviving wall towards the breach so the dorms on opposite sides
-// lose different parts of the roof. The ground floor still has shelter.
+// The gate dormitory is the last open two-storey shell. A single
+// strip of roof still keys into its heavy side wall and window frame.
 function breachedBay(a,x,z,r,end,h){
  const {k,block,box,profile,rod,sheet,wire,bounds,solid}=a
- const far=x< -25,side=x<0?1:-1,depth=end-z,w=r-x
- const u=t=>side>0?x+t:r-t
+ const depth=end-z,w=r-x,u=t=>x+t
  const p=(t,y,v)=>[u(t),y,z+v]
- const range=(l,d)=>side>0?[u(l),u(d)]:[u(d),u(l)]
- const lip=far?1.8:side>0?3.58:2.14,deck=4.24
- // The bunkhouses have lost most of the roof. One strip still keys
- // into the heavy side wall and the surviving window frame.
+ const range=(l,d)=>[u(l),u(d)]
+ const lip=3.58,deck=4.24
  block(...range(0,.56),deck,h,z,end-.54,stone)
  block(...range(0,lip),h-.36,h+.07,z-.18,end,cast,'floor')
  box(...range(0,lip),h-.28,h-.09,z-.216,z-.16,red,'wall')
- const back=far?5.57:side>0?5.83:6.34
- // A broken return wall rises in ragged steps towards the back.
- const top=far?[[0,5.26],[1.35,4.71],[2,4.83],[3.14,4.4],[7,4.53],[7.42,5.86],[8.5,5.69],[9.38,back],[depth-.54,back]]
-   :side>0?[[0,4.58],[1.77,4.74],[2.19,5.21],[3.2,5.12],[4.17,6.36],[4.72,6.45],[5.42,h-.63],[5.94,h],[7.38,h-.15],[8.1,6.11],[8.23,6.32],[depth-.54,back]]
-   :[[0,6.81],[.57,6.36],[.71,5.42],[1.68,5.06],[3.35,4.61],[4.4,4.97],[5.15,7.82],[5.49,h],[6.01,7.23],[6.58,7.26],[depth-.54,back]]
+ const back=5.83
+ const top=[[0,4.58],[1.77,4.74],[2.19,5.21],[3.2,5.12],[4.17,6.36],[4.72,6.45],
+   [5.42,h-.63],[5.94,h],[7.38,h-.15],[8.1,6.11],[8.23,6.32],[depth-.54,back]]
  for(let i=1;i<top.length;i++){
    const [l,y]=top[i-1],[d,H]=top[i],L=w-.56
    solid?.(...bounds(...range(L,w),deck,Math.max(y,H),z+l,z+d),incline('z',a.Z+z+l,a.Z+z+d,a.Y+y,a.Y+H))
@@ -979,7 +797,7 @@ function breachedBay(a,x,z,r,end,h){
  }
  fracture([[.56,5.15],[lip,5.15],[lip+.42,4.8],[lip+.85,4.91],
    [lip+1.47,4.41],[w-1.89,4.38],[w-1.27,4.75],[w-.56,top[0][1]]],z,z+.46)
- const split=far?lip+3.13:lip+.27
+ const split=lip+.27
  fracture([[0,h-.36],[lip,h-.36],[split,h-.61],[split+.31,h-1.28],[split+.68,h-1.39],
    [split+1.05,5.95],[split+1.34,5.84],[split+1.65,4.69],[w-2.01,4.47],
    [w-1.66,4.87],[w-1.25,4.75],[w-.76,back-.16],[w,back]],end-.54,end)
@@ -990,7 +808,7 @@ function breachedBay(a,x,z,r,end,h){
    rod(p(t,deck,v),p(t+.11,4.91+.36*sin(i*2),v+.02),.051,burnt)
    if(i!==1)rod(p(t+.11,4.91+.36*sin(i*2),v+.02),p(t+.49,4.85+.43*sin(i*2),v+.45),.043,oxide)
  }
- if(!far&&side>0){
+ if(k){
    const bent=(t,b)=>p(t+.27*b,6.71-.25*t-b,depth+.06+.16*b)
    for(const t of [.9,3.72]){
      rod(bent(t,0),bent(t,1.63),.082,iron)
@@ -1004,8 +822,8 @@ function breachedBay(a,x,z,r,end,h){
    box(...range(2.78,6.96),1.32,2.52,end-.05,end+.13,ink)
    for(let i=0;i<7;i++)box(...range(2.91,6.84),1.39+i*.15,1.46+i*.15,end+.12,end+.19,slate)
  }
- const span=far?7.1:side>0?4.74:4.07,run=lip+span
- const n=far?3.7:side>0?.91:1.84,s=n+(far?3.2:2.42)
+ const span=4.74,run=lip+span
+ const n=.91,s=n+2.42
  const rise=h-.18,low=deck+.34,height=t=>rise-(rise-low)*(t-lip)/span
  profile([[u(lip),rise],[u(run),low],[u(run),deck],[u(lip),rise-.35]],z+n,z+s,stone,'wall')
  const slope=incline('x',a.X+u(lip),a.X+u(run),a.Y+rise,a.Y+low)
@@ -1029,7 +847,7 @@ function breachedBay(a,x,z,r,end,h){
    rod(f(l),b(l),.049,iron)
  }
  rod(p(lip-.17,h-.24,-.21),p(lip+.69,h-.82,-.29),.085,iron)
- wire(p(lip+.69,h-.82,-.29),p(w-.28,top[0][1]-.31,.13),far?1.79:.84,.036)
+ wire(p(lip+.69,h-.82,-.29),p(w-.28,top[0][1]-.31,.13),.84,.036)
  // Broken joists and chunks lodged in the open front of the loft.
  for(const [t,v,size] of [[run-.11,.57,.64],[run-.94,.68,.75],[lip+.55,.83,.47]]){
    profile([[u(t-size),deck],[u(t-.56*size),deck+.64*size],[u(t+.14*size),deck+.79*size],
@@ -1038,54 +856,88 @@ function breachedBay(a,x,z,r,end,h){
  }
 }
 
-// Former service bays, now open-fronted quarters.
-function bay(a,x,z,width,depth,h,damage){
- const {k,block,box,rod,profile}=a
- const r=x+width,m=x+width*.5,end=z+depth,c=damage?stone:cast
+function gateDorm(a){
+ const {block,box,rod,profile}=a
+ const x=-18.9,r=-9.3,z=-18.7,end=-8.7
  block(x,r,-.66,.145,z,end,stone,'floor',step)
- block(x,r,.145,damage?3.79:h,end-.54,end,c)
+ block(x,r,.145,3.79,end-.54,end,stone)
  for(const [l,d] of [[x,x+.56],[r-.56,r]]){
-   block(l,d,.145,damage?3.79:h,z,end-.54,c)
+   block(l,d,.145,3.79,z,end-.54,stone)
    box(l-.03,d+.03,2.6,3.02,z-.047,end,red,'wall')
    rod([l+.24,.4,z-.34],[l+.24,3.57,z-.34],.151,iron,7)
    rod([l+.24,3.55,z-.34],[l+.24,3.55,z+.31],.151,iron,7)
  }
  block(x-.12,r+.12,3.79,4.24,z-.36,end,cast,'floor')
  box(x-.14,r+.14,3.91,4.12,z-.41,end+.02,red,'wall')
- if(damage)breachedBay(a,x,z,r,end,h)
- else{
-   block(x+.56,r-.56,4.24,5.15,z,z+.46,c)
-   block(x+.56,r-.56,4.24,h-.22,end-2,end-.54,slate,'shell')
-   block(x-.26,r+.26,h-.24,h+.1,z-.6,end+.21,cast,'floor')
-   box(x-.28,r+.28,h-.14,h,z-.64,end+.24,red,'wall')
-   block(m-2.42,m+.55,h+.1,h+1.42,z+2,z+4,slate,'shell')
-   for(let j=0;j<6;j++){
-     const X=x+.7+j*(width-1.32)/6,d=(width-1.53)/6
-     rod([X,5.08,z+.16],[X,h-.18,z+.17],.084,iron)
-     block(X,X+d,5.15,h-.24,z+.23,z+.32,j%3?0x755747:0xd8974c,'iron')
-     box(X+.03,X+d-.03,5.69,5.75,z+.14,z+.24,iron)
-   }
- }
- if(!k)return
- // Braced cast knees and a faded identification stripe.
+ breachedBay(a,x,z,r,end,8.24)
  for(const side of [-1,1]){
-   const a=side<0?x+.5:r-.5
-   profile([[a,2.56],[a,3.79],[a-side*1.58,3.79],[a-side*.72,3.49]],z,z+.41,cast,'wall')
- }
- if(!damage){
-   for(let i=0;i<6;i++)box(m-2.23,m+.37,h+.23+i*.18,h+.32+i*.18,z+1.9,z+2.06,iron)
+   const u=side<0?x+.5:r-.5
+   profile([[u,2.56],[u,3.79],[u-side*1.58,3.79],[u-side*.72,3.49]],z,z+.41,cast,'wall')
  }
 }
 
 // The old bridge rectifier still runs on one bank. The other has
 // been gutted to supply the exposed bypass to its right.
 function powerRoom(a){
- const {k,block,box,rod,wire,trunk,sheet}=a
+ const {k,block,box,rod,wire,sheet,profile}=a
+ // The service deck bridges the dish plinth and the pump tower.
+ // Keep its ground-level rectifier accessible from the landing.
+ block(.15,9.27,-.66,.145,24.45,31.9,stone,'floor',step)
+ block(.15,9.27,.145,4.24,31.36,31.9,stone)
+ block(.15,.72,.145,3.82,24.45,31.36,stone)
+ block(8.63,9.27,.145,3.82,24.45,31.36,stone)
+ block(9.27,10,-.2,4.24,27,31.9,stone)
+ block(.15,9.27,3.82,4.24,24.06,31.36,cast,'floor')
+ box(.1,9.31,3.89,4.05,24.03,24.44,red,'wall')
+ for(const x of [.7,8.64]){
+   const dir=x<2?1:-1
+   profile([[x,2.65],[x,3.84],[x+dir*1.34,3.84],[x+dir*.29,3.12]],24.45,24.88,cast,'wall')
+   box(x-.13,x+.13,2.57,2.83,24.39,31.35,red,'wall')
+   rod([x,2.87,24.52],[x,3.8,24.06],.083,iron)
+ }
+ // Cooling bank, bus bars and porcelain insulators on the exposed roof.
+ block(.15,3.19,4.24,6.71,25.37,30.42,iron,'iron')
+ block(.05,3.28,6.71,6.95,25.29,30.54,cast,'wall')
+ block(4.04,8.79,4.24,4.64,26.33,28.93,slate,'iron')
+ if(k){
+   box(.28,3.05,4.48,6.45,25.27,25.41,ink)
+   for(let j=0;j<8;j++)box(.31,3,4.51+j*.231,4.615+j*.231,25.17,25.37,steel)
+   for(const x of [4.58,6.39,8.21]){
+     rod([x,4.64,27.5],[x,5.92,27.5],.161,burnt,9)
+     for(let i=0;i<5;i++){
+       const y=4.72+i*.206
+       rod([x,y,27.5],[x,y+.087,27.5],.29,ivory,10)
+     }
+     rod([x,5.87,27.5],[x,5.87,26.72],.062,oxide,7)
+     wire([x,5.87,26.72],[3.17,5.42+.1*x,26.71],.08*x,.045)
+   }
+   wire([8.21,5.89,27.5],[10.59,7.42,26.94],.69,.062)
+   wire([1.1,6.83,25.86],[-.93,6.65,25.53],.43,.058)
+   box(2.7,6.52,3.62,3.86,24.24,24.91,iron)
+   for(let j=0;j<8;j++)box(2.93+j*.42,3.12+j*.42,3.67,3.8,24.22,24.25,j===5?oxide:amber)
+ }
+ // Close the slit at the dish plinth with a ribbed cable chase.
+ block(-.6,.15,-.3,6.7,24.45,30,slate,'shell')
+ for(const x of [-.52,.066])box(x-.053,x+.053,.02,6.7,24.31,24.49,iron)
+ for(const y of [.4,2.59,3.79,5.62]){
+   box(-.61,.17,y,y+.133,24.24,24.44,oxide)
+   for(const x of [-.52,.066])rod([x,y+.067,24.2],[x,y+.067,24.25],.044,steel,6)
+ }
  block(1.12,4.55,.145,3.48,30.16,31.38,iron,'iron')
  block(5.02,8.18,.145,2.59,30.28,31.38,0x3e4146,'shell')
- block(1.19,2.62,.145,.59,26.08,29.46,iron,'iron')
- a.solid?.(...a.bounds(1.36,2.56,.59,1.8,26.26,29.27))
- trunk(7.57,.145,28.19,1.62,burnt)
+ foregroundProp(()=>{
+   block(1.19,2.62,.145,.59,26.08,29.46,iron,'iron')
+   a.solid?.(...a.bounds(1.36,2.56,.59,1.8,26.26,29.27))
+   // A pulled copper coil rests in its low steel cradle.
+   block(6.84,8.3,.145,.36,27.72,28.65,iron,'iron')
+   a.solid?.(...a.bounds(6.92,8.21,.36,1.19,27.81,28.58))
+   rod([6.89,.767,28.21],[8.24,.767,28.21],.306,burnt,10)
+   for(let i=0;i<7;i++){
+     const x=6.99+i*.17
+     rod([x,.76,28.21],[x+.093,.76,28.21],.408,oxide,10)
+   }
+   for(const x of [6.93,8.13])rod([x,.76,28.21],[x+.058,.76,28.21],.441,iron,10)
+ })
  if(!k)return
  box(1.3,4.35,.47,3.11,30.02,30.2,ink)
  for(let i=0;i<4;i++){
@@ -1109,70 +961,58 @@ function powerRoom(a){
    if(i!==3)box(x+.13,x+.47,1.91,1.98,30.05,30.081,0x91dace,'lit')
  }
  // A broken condenser case, still attached to the return pipe.
- rod([1.96,1.18,26.37],[1.96,1.18,29.23],.61,0x4e5552,10)
- for(const z of [26.45,27.06,28.97])rod([1.96,1.18,z],[1.96,1.18,z+.11],.66,burnt,10)
- rod([1.96,1.18,26.21],[1.96,1.18,26.38],.42,ink,10)
- sheet([[1.63,1.74,27.22],[2.1,1.91,27.28],[2.74,1.85,28.91],[1.96,1.8,28.86]],stone,'shell')
- rod([1.96,1.18,29.22],[1.96,1.18,30.15],.16,oxide,7)
+ foregroundProp(()=>{
+   rod([1.96,1.18,26.37],[1.96,1.18,29.23],.61,0x4e5552,10)
+   for(const z of [26.45,27.06,28.97])rod([1.96,1.18,z],[1.96,1.18,z+.11],.66,burnt,10)
+   rod([1.96,1.18,26.21],[1.96,1.18,26.38],.42,ink,10)
+   sheet([[1.63,1.74,27.22],[2.1,1.91,27.28],[2.74,1.85,28.91],[1.96,1.8,28.86]],stone,'shell')
+   rod([1.96,1.18,29.22],[1.96,1.18,30.15],.16,oxide,7)
+ })
 }
 
-// Cut-down workbenches are built into two walls, outside the freight
-// turning circle. The exposed conduit still feeds the old gate vent.
+// The surviving gate workbench and its feed to the old vent.
 function life(a){
- const {k,block,box,rod,sheet,drum}=a
+ const {k,block,box,rod,sheet}=a
  const rubble=random(46071)
- for(const side of [-1,1]){
-   const [wall,n,length]=side<0?[-9.3,-18.7,10]:[10.3,-19.1,7.5]
-   const p=(u,h,d)=>[wall-side*d,h,n+u]
-   const panel=(b,u,v,h,H,d,D,...style)=>{
-     b(wall-side*(side===1?D:d),wall-side*(side===1?d:D),h,H,n+u,n+v,...style)
-   }
-   panel(block,.7,length*.56,0,.93,.15,1.74,slate,'iron')
-   panel(block,.58,length*.56+.11,.91,1.06,.09,1.86,stone,'wall')
-   if(side===1)drum(wall-1.03,0,n+length-1.31,oxide,.51,1.44)
-   if(!k)continue
-   for(let j=0;j<3;j++){
-     const h=3.46+j*.256,u=length*.6+j*.29
-     rod(p(.29,h,.224),p(u,h,.224),.114,j===1?amber:oxide,6)
-     rod(p(u,h,.224),p(u,7.25,.224),.114,j===1?amber:oxide,6)
-     rod(p(u,7.25,.224),p(u,7.25,-.45),.114,ink,6)
-   }
-   if(side===1){
-     panel(box,.39,length*.51,4.46,6.8,-.04,.17,ink)
-     for(let j=0;j<11;j++){
-       const h=4.58+j*.19
-       panel(box,.48,length*.5,h,h+.121,.15,.27,steel)
-     }
-   }
-   panel(box,1,3.44,1.14,2.62,-.012,.16,iron)
-   for(let j=0;j<7;j++){
-     const u=1.27+.29*j
-     rod(p(u,2.42,.21),p(u,1.68+.38*sin(j),.23),.06,j%2?steel:amber,7)
-     rod(p(u,2.45,.22),p(u,2.13,.22),.082,burnt,6)
-   }
-   for(let j=0;j<5;j++){
-     const u=1.25+.44*j
-     rod(p(u,1.05,1.11),p(u,1.16+.22*(j%3),1.11),.142,j%2?teal:steel,7)
-   }
-   // Reclaimed canvas projects from the bay, attached to two arms.
-   const span=side<0?5.64:length-.43
-   const shade=(u,v)=>p(.12+span*u,3.69-.82*v-.3*sin(u*PI),.03+2.42*v)
-   for(let j=0;j<9;j++){
-     if(j===7&&side<0)continue
-     const u=j/9,v=u+1/9
-     sheet([shade(u,0),shade(v,0),shade(v,1),shade(u,1)],j%4?0x743c2c:burnt,'wall')
-   }
-   rod(shade(0,1),shade(1,1),.046,iron)
-   for(const u of [0,1]){
-     rod(shade(u,0),shade(u,1),.072,iron)
-     rod(p(.12+span*u,1.94,-.02),shade(u,1),.059,burnt)
-   }
-   for(let i=0;i<16;i++){
-     const u=rubble(0,length),d=rubble(.31,1.92),h=rubble(.03,.17)
-     rod(p(u,-.042,d),p(u+.11,h,d-.067),h*1.32,i%4?stone:oxide,5,'wall')
-   }
+ const wall=-9.3,n=-18.7,length=10
+ const p=(u,h,d)=>[wall+d,h,n+u]
+ const panel=(b,u,v,h,H,d,D,...style)=>b(wall+d,wall+D,h,H,n+u,n+v,...style)
+ panel(block,.7,length*.56,0,.93,.15,1.74,slate,'iron')
+ panel(block,.58,length*.56+.11,.91,1.06,.09,1.86,stone,'wall')
+ // Reclaimed canvas projects from the bay, attached to two arms.
+ const span=5.64
+ const shade=(u,v)=>p(.12+span*u,3.69-.82*v-.3*sin(u*PI),.03+2.42*v)
+ for(let j=0;j<9;j++){
+   if(j===7)continue
+   const u=j/9,v=u+1/9
+   a.awning([shade(u,0),shade(v,0),shade(v,1),shade(u,1)],j%4?0x743c2c:burnt)
  }
  if(!k)return
+ for(let j=0;j<3;j++){
+   const h=3.46+j*.256,u=length*.6+j*.29
+   rod(p(.29,h,.224),p(u,h,.224),.114,j===1?amber:oxide,6)
+   rod(p(u,h,.224),p(u,7.25,.224),.114,j===1?amber:oxide,6)
+   rod(p(u,7.25,.224),p(u,7.25,-.45),.114,ink,6)
+ }
+ panel(box,1,3.44,1.14,2.62,-.012,.16,iron)
+ for(let j=0;j<7;j++){
+   const u=1.27+.29*j
+   rod(p(u,2.42,.21),p(u,1.68+.38*sin(j),.23),.06,j%2?steel:amber,7)
+   rod(p(u,2.45,.22),p(u,2.13,.22),.082,burnt,6)
+ }
+ for(let j=0;j<5;j++){
+   const u=1.25+.44*j
+   rod(p(u,1.05,1.11),p(u,1.16+.22*(j%3),1.11),.142,j%2?teal:steel,7)
+ }
+ rod(shade(0,1),shade(1,1),.046,iron)
+ for(const u of [0,1]){
+   rod(shade(u,0),shade(u,1),.072,iron)
+   rod(p(.12+span*u,1.94,-.02),shade(u,1),.059,burnt)
+ }
+ for(let i=0;i<16;i++){
+   const u=rubble(0,length),d=rubble(.31,1.92),h=rubble(.03,.17)
+   rod(p(u,-.042,d),p(u+.11,h,d-.067),h*1.32,i%4?stone:oxide,5,'wall')
+ }
  // Only the flush drain grilles remain on the dusty loading apron.
  for(const z of [-21,-9,4,17])for(const x of [-4.4,5.1]){
    box(x-.43,x+.43,.005,.038,z,z+.67,iron)
@@ -1180,39 +1020,51 @@ function life(a){
  }
 }
 
-function court(a){
- const {k,block,box,rod,trunk,drum}=a
- bay(a,-18.9,-18.7,9.6,10,8.24,true)
- bay(a,10.3,-19.1,10.9,7.5,7.42,false)
- bay(a,13.7,-9.52,7.64,7.41,9.14,true)
- bay(a,-38.2,15.72,13.93,12,8.77,true)
- bay(a,.15,24.45,9.12,7.45,8.23,false)
- powerRoom(a)
- // Salvage bench in the lee of the east wall.
- shade(a,15,21.2,-.91,8.44,4.16,0x7a503b)
- for(const z of [.42,2.18,4.03,5.78,7.4]){
-   trunk(20,0,z,1.31,z%2>.9?teal:oxide)
-   if(z<4)trunk(20,.8122,z,1.1,stone)
- }
- for(const z of [1.45,2.93,5.92])drum(18.34,0,z,teal,.48,1.41)
- block(16.41,17.64,0,.98,.31,6.64,slate,'iron')
- box(16.35,17.73,.98,1.1,.22,6.8,stone)
- for(let i=0;i<7;i++)rod([16.72,1.1,.92+.73*i],[16.72,1.46,.92+.73*i],.159,i%2?iron:oxide,7)
- // A camp stove in the lee of the barracks. Keep the passage out
- // of the lift open to the yard and the stair approach clear.
+// A barrel heater under the broken vent behind the watch bunk.
+// The second seat is just a spring and the remains of a truck pan.
+function heater({k,block,rod,box,sheet}){
  const x=-13.46,z=-6.57
- drum(x,0,z,iron,.91,.55)
- for(const t of [-1,1]){
-   const u=x+t*1.97
-   trunk(u,0,z+.28,1.29,iron)
-   for(let j=0;j<3;j++)box(u-.41,u+.41,.17+j*.1,.222+j*.1,z-.181,z-.123,ink)
- }
+ block(x-.58,x+.58,0,.18,z-.61,z+.61,iron,'iron')
+ for(const u of [x-.45,x+.45])box(u-.051,u+.051,.18,.49,z-.51,z+.51,0x84402c)
+ block(-16.71,-15.18,.44,.57,-6.68,-6,0x735445,'wall')
+ for(const u of [-16.49,-15.42])block(u-.066,u+.066,0,.45,-6.62,-6.06,iron,'iron')
+ const sx=-11.64
+ block(sx-.4,sx+.4,0,.46,-6.77,-6,iron,'iron')
  if(!k)return
- rod([x,.55,z],[x,.61,z],.73,0xff9430,10,'lit')
- rod([x,.67,z],[x,1.05,z],.53,iron,10)
- rod([x,1.05,z],[x,1.09,z],.49,burnt,10)
- for(const u of [x-.91,x+.91])rod([u,0,z],[x,2.15,z],.049,iron)
- rod([x,1.05,z],[x,2.15,z],.046,ink)
+ // Heat shield, vents and a cut-out loading door.
+ const ring=(y,Y,r,c,m)=>rod([x,y,z],[x,Y,z],r,c,12,m)
+ ring(.24,1.37,.605,0x84402c)
+ for(const y of [.25,.56,1.23,1.36])ring(y,y+.058,.642,iron)
+ ring(1.43,1.47,.56,burnt)
+ box(x-.36,x+.36,.56,1.19,z+.48,z+.67,ink)
+ box(x-.32,x+.32,.63,1.13,z+.67,z+.71,iron)
+ for(const y of [.71,.84,.97])box(x-.23,x+.21,y,y+.047,z+.711,z+.728,0xffae4e,'lit')
+ rod([x-.27,.84,z+.78],[x-.27,1.16,z+.72],.043,steel)
+ // Take the whole wall collar above the grille's 2.52 m top rail.
+ const elbow=2.91
+ rod([x,1.4,z-.19],[x,elbow+.04,z-.19],.151,slate,9)
+ rod([x,elbow,z-.19],[x-.68,elbow,z-1.61],.146,slate,9)
+ rod([x-.68,elbow,z-1.61],[x-.68,elbow,-8.8],.146,slate,9)
+ box(x-.93,x-.43,elbow-.235,elbow+.235,-8.73,-8.56,iron)
+ for(const h of [1.54,elbow-.14])rod([x,h,z-.19],[x,h+.058,z-.19],.181,oxide,9)
+ for(const u of [sx-.37,sx+.37])rod([u,.4,-6.71],[u,1.03,-6.9],.036,steel,7)
+ for(let i=0;i<3;i++){
+   const v=.61+.143*i
+   box(sx-.4,sx+.39,v,v+.097,-6.76-v*.156,-6.69-v*.156,i===1?teal:sea,'wall')
+ }
+ box(sx-.39,sx+.39,.45,.53,-6.75,-5.94,0x724236,'wall')
+ sheet([[-16.47,.58,-6.58],[-15.88,.58,-6.6],[-15.81,.58,-5.98],[-16.51,.58,-5.94]],teal,'wall')
+ sheet([[-16.51,.58,-5.94],[-15.81,.58,-5.98],[-15.83,.33,-5.92],[-16.52,.27,-5.89]],teal,'wall')
+}
+
+function court(a,shopBay){
+ gateDorm(a)
+ signalWing(a,shopBay)
+ barracks(a)
+ powerRoom(a)
+ a.foreground(repairBay)
+ wreckedBungalow(a)
+ foregroundProp(()=>heater(a))
 }
 
 export function banditFort(solid,k){
@@ -1220,19 +1072,20 @@ export function banditFort(solid,k){
  // Local Z follows the old approach from the mine. The west service
  // quarter leaves the ventilation shaft (-30..-21, -18..-9) clear.
  const at=(x=0,y=0,z=0)=>site(solid,k,fortX+x,fortY+y,fortZ+z)
- const a=at()
+ // Shift the shop and its furnishings together to clear the relay roof.
+ const a=at(),shopBay=at(0,0,.55)
  gate(a)
  signalCab(at(.08,1.54,-16.19))
- court(a)
+ court(a,shopBay)
  life(a)
  yardWear(a)
- mess(at(-25,0,-.33))
+ mess(at(-25,0,-.33),shade)
  aerial(a)
  stairways(a)
  captain(a)
  // Keep cloth, maps and bedding out of the chipped-metal material.
  k?.group('plainQuarters')
- livingQuarters(a)
+ foregroundProp(()=>livingQuarters(a,shopBay))
  k?.group('plainFort')
 }
 export function badlandsSites(solid,k){
@@ -1496,14 +1349,16 @@ export function ruins(world,k){
  const solid=world&&farmCollider(world)
  for(const [i,[x,z]] of cottages.entries())homestead(site(solid,k,x,plainY,z),i===1)
  const a=site(solid,k,0,plainY,0)
- windpump(a)
+ foregroundProp(()=>windpump(a))
  const {block,rod,box,sheet,wire,bounds}=a
  // Failed cistern and a scrap of the irrigation network. Both footings
  // remain upright, the corroded vessel lies just beyond the supports.
  for(const z of [3.49,5.35])block(-1.58,.66,-.34,1.46,z,z+.43,stone)
- block(-1.64,-1.39,-.26,3.44,3.58,3.87,iron,'iron')
- block(.34,.62,-.29,2.55,5.48,5.75,iron,'iron')
- solid?.(...bounds(-1.86,1.56,-.04,1.82,.87,2.69))
+ foregroundProp(()=>{
+   block(-1.64,-1.39,-.26,3.44,3.58,3.87,iron,'iron')
+   block(.34,.62,-.29,2.55,5.48,5.75,iron,'iron')
+   solid?.(...bounds(-1.86,1.56,-.04,1.82,.87,2.69))
+ })
  for(let i=0;i<2;i++){
    const x=i?7.06:-.67,z=i?-3.51:-6.12
    for(let j=0;j<3;j++){
@@ -1514,13 +1369,15 @@ export function ruins(world,k){
    }
  }
  if(!k)return
- for(const [a,b,r,c] of [[-1.85,1.47,.95,cast],[-1.96,-1.8,.86,iron],[1.47,1.6,.86,oxide],
-   [-1.51,-1.34,.967,red],[.96,1.14,.967,red],[1.57,1.85,.36,iron]])rod([a,.889,1.78],[b,.889,1.78],r,c,12,'wall')
- for(let j=0;j<3;j++)rod([-1.54,3.24-j*.64,3.72],[.48,2.42-j*.59,5.62],.071,oxide)
- wire([-1.52,3.24,3.73],[-4.06,1.74,-1.55],.81)
- wire([.46,2.32,5.57],[2.54,.84,4.53],.72)
- rod([2.54,1.21,4.53],[2.54,.46,4.53],.117,steel)
- rod([2.54,.51,4.53],[2.51,.84,4.53],.155,oxide)
+ foregroundProp(()=>{
+   for(const [a,b,r,c] of [[-1.85,1.47,.95,cast],[-1.96,-1.8,.86,iron],[1.47,1.6,.86,oxide],
+     [-1.51,-1.34,.967,red],[.96,1.14,.967,red],[1.57,1.85,.36,iron]])rod([a,.889,1.78],[b,.889,1.78],r,c,12,'wall')
+   for(let j=0;j<3;j++)rod([-1.54,3.24-j*.64,3.72],[.48,2.42-j*.59,5.62],.071,oxide)
+   wire([-1.52,3.24,3.73],[-4.06,1.74,-1.55],.81)
+   wire([.46,2.32,5.57],[2.54,.84,4.53],.72)
+   rod([2.54,1.21,4.53],[2.54,.46,4.53],.117,steel)
+   rod([2.54,.51,4.53],[2.51,.84,4.53],.155,oxide)
+ })
  // A snapped supply line at the foot of the cistern and a few
  // pieces of the broken housing in the gap between the two homes.
  for(const [x,z] of [[-2.65,1.16],[2.45,1.53]]){

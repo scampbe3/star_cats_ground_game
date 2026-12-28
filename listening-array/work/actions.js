@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {katanaWrist} from './weapon-exchange.js'
 const V=(...x)=>new T.Vector3(...x)
 const q=(x,y=0,z=0)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ'))
 const {sin,cos,PI}=Math, smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
@@ -56,7 +57,7 @@ export function throwArm({put,D},u,pitch){
 }
 // Fold the limbs in a frame attached to the pelvis, then turn the entire
 // body through one revolution. The weapon travels in the same frame.
-export function tumble({B,P,D,put,ik,gun,cat},u){
+export function tumble({B,P,D,put,ik,gun,cat,handR,sword},u){
  const k=(...keys)=>track(u,...keys)
  const weight=smooth(0,.174,u)*(1-smooth(.812,1,u))
  const saved=weight<1?Object.values(B).map(b=>b.quaternion.clone()):null
@@ -95,15 +96,27 @@ export function tumble({B,P,D,put,ik,gun,cat},u){
    const reach=cat?0:.102-.074*tuck
    ik('thigh'+j,'shin'+j,'foot'+j,V(s*(.165+.055*tuck),y-reach,z),V(s*.24,.25*tuck,1),q(ankle,s*.136),false,s)
  }
- // Keep the muzzle across the chest while the other hand braces.
- const draw=cat?0:tuck
- const grip=V(-.279+.037*draw,.126+.105*(1-tuck)-.081*draw,.318-.027*draw)
- const stock=q(-.034,1.434,-.173)
- const right=V(-.052,-.022,-.069).applyQuaternion(stock).add(grip)
- ik('armR','forearmR','handR',right,V(-.87,-.79,-.17),stock.clone().multiply(q(0,0,1.18)).multiply(q(0,PI/2)),true,-1)
+ let grip,carry
+ if(sword){
+   // Pass the point under the bracing hand, then carry the blade out
+   // over the knees before the boots swing through.
+   const enter=1-smooth(.11,.22,u),across=smooth(.265,.47,u)
+   const rise=smooth(.405,.54,u),exit=smooth(.74,.9,u)
+   grip=V(-.105-.045*across,.027+.055*rise+.046*enter+.06*exit,
+     .389+.187*across+.066*enter-.06*exit)
+   carry=q(1.79-.15*rise-.094*enter,1.59-.19*across-.27*exit).multiply(q(0,-1.17))
+ }else{
+   const draw=cat?0:tuck
+   grip=V(-.279+.037*draw,.126+.105*(1-tuck)-.081*draw,.318-.027*draw)
+   carry=q(-.034,1.434,-.173)
+ }
+ const right=(sword?katanaWrist(carry,carry):V(-.052,-.022,-.069).applyQuaternion(carry)).add(grip)
+ const elbow=sword?V(-1,-1.5,-.2):V(-.87,-.79,-.17)
+ ik('armR','forearmR','handR',right,elbow,carry.clone().multiply(handR),true,-1)
  grip.add(P.handR).sub(right)
  const plant=smooth(.108,.303,u)*(1-smooth(.315,.476,u))
  const brace=V(.306,.044+.119*tuck,.38+.241*plant)
+ if(sword)brace.y+=.16*(1-smooth(.16,.27,u))
  ik('armL','forearmL','handL',brace,V(1,-.45,.36),q(.42,-1.321,-1.136),true,1)
  for(const j of ['L','R']){
    const close=j==='L'?-.21:1
@@ -122,19 +135,26 @@ export function tumble({B,P,D,put,ik,gun,cat},u){
      .708,.314,.733,.374,.758,.468,.791,.584,.82,.661,.845,.746,.89,.875,1,1.05)
  hips.set(.106*sin(2*PI*u),height-.952,.079)
  B.hips.quaternion.copy(turn)
- const armed=turn.clone().multiply(stock)
+ const armed=turn.clone().multiply(carry)
  const pos=grip.applyQuaternion(turn).add(hips)
  if(saved){
    Object.values(B).forEach((b,i)=>b.quaternion.slerp(saved[i],1-weight))
    hips.lerp(p0,1-weight)
  }
  gun.position.lerp(pos,weight)
- gun.quaternion.slerp(armed,weight)
+ if(sword&&saved){
+   // Both the trailing sprint carry and low guard come around the
+   // outside of the hip. Guide the point forward through the blend.
+   const guide=q(1.67,-.36).multiply(q(0,-.7))
+   gun.quaternion.slerp(guide,weight).slerp(guide.slerp(armed,weight),weight)
+ }else gun.quaternion.slerp(armed,weight)
  if(saved){
    // During the tuck and recovery the elbow follows an arc. Derive the
    // grip from that arc instead of sliding the hand along the grip.
    for(const n of ['hips','spine','chest','armR','forearmR','handR'])put(n,B[n].quaternion)
-   gun.position.copy(P.handR).sub(V(-.052,-.022,-.069).applyQuaternion(gun.quaternion))
+   const offset=sword?katanaWrist(D.handR.clone().multiply(handR.clone().invert()),gun.quaternion)
+     :V(-.052,-.022,-.069).applyQuaternion(gun.quaternion)
+   gun.position.copy(P.handR).sub(offset)
    // The incoming step may already have one foot planted. Respect both
    // heel and toe heights during the short contact blend.
    let lift=0

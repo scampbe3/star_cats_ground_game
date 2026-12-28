@@ -1,3 +1,4 @@
+import {buildingForeground} from './foreground.js'
 import {villageCollider} from './plains-bend.js'
 import {longCommon} from './long-common.js'
 import {bridgeDecks} from './badlands-bridges.js'
@@ -10,6 +11,7 @@ import {cloudPlan} from './cloud-plan.js'
 import {entrancePlan} from './gate-plan.js'
 import {district} from './district.js'
 import {tide} from './tide.js'
+import {dryDockPlan} from './dry-dock/plan.js'
 // Plan in metres, looking north (-Z) from the approach. The blade roots
 // and interior arches share these stations. The north end leads into the chamber.
 export const bays=[-3,-12,-21,-30,-39]
@@ -17,7 +19,19 @@ export const floor=1.4, soffit=7.36, roof=8.1
 export const ends=[[0,1],[-42,-1]]
 export const collisionShapes=[]
 function solid(x0,x1,y0,y1,z0,z1,extra={}){
- collisionShapes.push({x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,h:y1,base:y0,id:collisionShapes.length,noClimb:true,...extra})
+ const w=x1-x0,d=z1-z0
+ const item={x:(x0+x1)/2,z:(z0+z1)/2,w,d,h:y1,base:y0,id:collisionShapes.length,noClimb:true,...extra}
+ // A pass hint is for low rails and slender posts. A tall panel can
+ // hide Rose from either side even if it is only a few cm thick.
+ // Only explicitly open frames (mesh, bars, etc.) may span a larger face.
+ if(item.cameraPass){
+   const low=y1-y0<=1.25,slender=Math.max(w,d)<=1.05
+   item.cameraPass=low||slender||item.cameraPass==='open'||!!item.incline
+ }
+ // Tree trunks have dedicated artwork in the same soft pass. Their
+ // footprints and all equipment still block physical and weapon rays.
+ if(buildingForeground||item.tree)item.cameraFade=true
+ collisionShapes.push(item)
 }
 solid(-8,5,-.45,floor,-42,0,{step:true,noClimb:false})
 solid(-8,5,soffit,roof,-42,0)
@@ -79,6 +93,7 @@ for(let z=-177;z<-90;z++){
 }
 rollingPlains(solid)
 longCommon(villageCollider(solid))
+dryDockPlan(solid)
 export const boxes=collisionShapes
 const cells=new Map()
 function index(b,track){
@@ -111,25 +126,30 @@ export function moveDecks(progress,obstacles,walls){
    index(b,leafBins)
  },progress)
 }
-// Reserve stable ray IDs before the game builds its broad-phase arrays.
-// Only a parked bike occupies cells. Re-index on parking, never per frame.
-const parked=[],bins=[]
-for(let i=0;i<4;i++){
- solid(0,0,0,0,0,0,{bike:true})
- parked.push(boxes.at(-1))
+// Reserve ray IDs before constructing the broad-phase arrays. Each
+// mount has its own cells so launching one never removes the other.
+function parking(count,flags){
+ const parked=[],bins=[]
+ for(let i=0;i<count;i++){
+   solid(0,0,0,0,0,0,flags)
+   parked.push(boxes.at(-1))
+ }
+ return (bounds,obstacles,walls)=>{
+   for(const [list,b] of bins)list.splice(list.indexOf(b),1)
+   bins.length=0
+   bounds.forEach((section,i)=>{
+     const b=Object.assign(parked[i],section)
+     const box=obstacles[b.id]
+     box.min.set(b.x-b.w/2,b.base,b.z-b.d/2)
+     box.max.set(b.x+b.w/2,b.h,b.z+b.d/2)
+     walls[b.id].copy(box).expandByScalar(.17)
+     index(b,bins)
+   })
+  }
 }
-export function parkBike(bounds,obstacles,walls){
- for(const [list,b] of bins)list.splice(list.indexOf(b),1)
- bins.length=0
- bounds.forEach((section,i)=>{
-   const b=Object.assign(parked[i],section)
-   const box=obstacles[b.id]
-   box.min.set(b.x-b.w/2,b.base,b.z-b.d/2)
-   box.max.set(b.x+b.w/2,b.h,b.z+b.d/2)
-   walls[b.id].copy(box).expandByScalar(.17)
-   index(b,bins)
- })
-}
+export const parkBike=parking(4,{bike:true})
+export const parkKestrel=parking(6,{skimmer:true})
 const empty=[]
-export function nearby(p){return cells.get(Math.floor(p.x*.25)+512*Math.floor(p.z*.25))||empty}
+import {interior} from './space.js'
+export function nearby(p){return interior?empty:cells.get(Math.floor(p.x*.25)+512*Math.floor(p.z*.25))||empty}
 export const X=472,Z=828

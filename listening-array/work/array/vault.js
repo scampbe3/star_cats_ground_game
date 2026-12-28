@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import {cloudPine} from './cloud-pine.js'
 import {spall} from './spall.js'
 import {patch} from './botany.js'
@@ -112,8 +113,10 @@ export function vault(solid,k,ivy,scene){
  rail(73.09,73.09,-421,-415.79)
  // The case sits on the dry side of the deck with room to pass at the jamb.
  const caseX=73.28, caseZ=-411.66
- solid?.(caseX,caseX+2.22,1.05,2,caseZ,caseZ+4.1)
- solid?.(caseX+.15,caseX+2.07,2,2.36,caseZ+3.14,caseZ+3.91)
+ foreground(()=>{
+   solid?.(caseX,caseX+2.22,1.05,2,caseZ,caseZ+4.1)
+   solid?.(caseX+.15,caseX+2.07,2,2.36,caseZ+3.14,caseZ+3.91)
+ })
  // The light entrance wall owns the exposed corners. Butt the dark walls
  // against it and the roof so no overlapping faces shimmer across the cove.
  const jamb=77.05,soffit=13.9
@@ -143,14 +146,14 @@ export function vault(solid,k,ivy,scene){
  }
  for(let i=0;i<5;i++){
    const z=-415.21+1.12*i
-   slab(78.61,79.52,7.49,7.58,z,z+.81,i===1?iron:light,i===1?'iron':'lit')
+   slab(78.61,79.52,7.49,7.58,z,z+.81,i===1?iron:light,i===1?'iron':'lamp')
  }
  for(const [z,Z] of [[-429,-416.5],[-408.49,-405]])slab(78,78.08,6.17,6.64,z,Z,scarlet)
  slab(78,78.1,9.76,12.57,-428.51,-405.74,ink)
  for(let i=0;i<17;i++){
    const z=-428.38+i*1.34
    slab(78.12,78.24,9.92,12.48,z,z+1.24,i%7===2?0x915632:0x394955)
-   if(i%7===2)slab(78.26,78.3,10.39,10.59,z,z+1.18,light,'lit')
+   if(i%7===2)slab(78.26,78.3,10.39,10.59,z,z+1.18,light,'lamp')
  }
  for(const z of [-427.41,-420.73,-408.27]){
    profile([[77.83,0],[80.35,0],[78.63,8.59],[79.17,14.98],[77.84,14.98]],z,z+1.36,shell)
@@ -276,49 +279,51 @@ export function vault(solid,k,ivy,scene){
  for(const z of [-420.7,-415.68,-412.17])slab(73.03,76.97,1.051,1.07,z-.103,z+.103,scarlet)
  // A ribbed alloy transit case. Keep the hardware inside the original
  // 2.22 x 4.10 m footprint. The lid, skids and corner guards are separate.
- const steel=0x657e81,rim=0x8c9d93,enamel=0x365059
- const part=(a,b,c,d,e,f,t,m='iron')=>slab(caseX+a,caseX+b,c,d,caseZ+e,caseZ+f,t,m)
- part(.04,2.18,1.09,1.87,.04,4.06,enamel)
- part(.01,2.21,1.8,1.85,.01,4.09,ink)
- part(.012,2.208,1.86,1.99,.012,4.088,steel)
- part(.078,2.142,1.99,2,.078,4.022,0x64777c)
- for(const x of [.056,2.164])for(const z of [.16,1.35,2.75,3.94]){
-   beam([caseX+x,1.99,caseZ+z],[caseX+x,2.008,caseZ+z],.037,ink,'iron',6,true)
- }
- for(const z of [.096,1.627,3.09,3.964])part(.098,2.12,2,2.005,z,z+.023,enamel)
- for(const x of [0,2.02]){
-   part(x,x+.2,1.05,1.18,.02,4.08,iron)
-   for(const z of [0,3.87])part(x,x+.2,1.14,1.98,z,z+.23,rim)
-   for(let i=0;i<9;i++){
-     const z=.38+i*.397
-     part(x+.022,x+.178,1.23,1.73,z,z+.1,steel)
+ foreground(()=>{
+   const steel=0x657e81,rim=0x8c9d93,enamel=0x365059
+   const part=(a,b,c,d,e,f,t,m='iron')=>slab(caseX+a,caseX+b,c,d,caseZ+e,caseZ+f,t,m)
+   part(.04,2.18,1.09,1.87,.04,4.06,enamel)
+   part(.01,2.21,1.8,1.85,.01,4.09,ink)
+   part(.012,2.208,1.86,1.99,.012,4.088,steel)
+   part(.078,2.142,1.99,2,.078,4.022,0x64777c)
+   for(const x of [.056,2.164])for(const z of [.16,1.35,2.75,3.94]){
+     beam([caseX+x,1.99,caseZ+z],[caseX+x,2.008,caseZ+z],.037,ink,'iron',6,true)
    }
-   for(const z of [.81,3.06]){
-     part(x+.012,x+.188,1.16,1.92,z,z+.23,ink)
-     part(x,x+.2,1.67,1.89,z+.026,z+.204,bronze)
+   for(const z of [.096,1.627,3.09,3.964])part(.098,2.12,2,2.005,z,z+.023,enamel)
+   for(const x of [0,2.02]){
+     part(x,x+.2,1.05,1.18,.02,4.08,iron)
+     for(const z of [0,3.87])part(x,x+.2,1.14,1.98,z,z+.23,rim)
+     for(let i=0;i<9;i++){
+       const z=.38+i*.397
+       part(x+.022,x+.178,1.23,1.73,z,z+.1,steel)
+     }
+     for(const z of [.81,3.06]){
+       part(x+.012,x+.188,1.16,1.92,z,z+.23,ink)
+       part(x,x+.2,1.67,1.89,z+.026,z+.204,bronze)
+     }
    }
- }
- for(const z of [.008,4.032]){
-   part(.24,1.98,1.25,1.36,z,z+.06,steel)
-   part(.82,1.4,1.48,1.72,z,z+.06,ink)
-   part(.88,1.34,1.6,1.67,z-.008,z+.068,rim)
- }
- for(let i=0;i<3;i++){
-   const x=.15+i*.67
-   part(x,x+.58,2,2.36,3.14,3.91,iron)
-   for(let j=0;j<4;j++)part(x+.06+j*.117,x+.132+j*.117,2.11,2.23,3.126,3.14,light,'lit')
- }
- const coord=(u,y,v)=>[caseX+u,y,caseZ+v]
- line([[.15,2.17,3.52],[-.045,2.12,3.54],[-.105,1.71,3.22],[-.09,1.18,2.86],[.014,1.49,2.42]].map(t=>coord(...t)),.048,ink,'iron',6)
- // Two loose rows, resting on the lid. Angles pivot around each plate's
- // centre so the full length stays within its allotted space.
- for(const [u,v,a] of [[.41,.88,.105],[1.02,.79,-.18],[1.74,.86,-.12],
-                       [.47,2.39,-.23],[1.23,2.27,.22],[1.81,2.41,.065]]){
-   const p=(w,h,l)=>coord(u+w*cos(a)-l*sin(a),2+.124*Math.SQRT1_2+h,v+l*cos(a)+w*sin(a))
-   beam(p(0,0,-.605),p(0,0,.605),.124,0x3bbfb4,'lit',4,true)
-   beam(p(0,.023,-.566),p(0,.023,.562),.104,0x297278,'iron',4,true)
-   for(let j=0;j<6;j++)beam(p(-.043,.099,-.475+j*.14),p(.044,.099,-.475+j*.14),.014,light,'lit')
- }
+   for(const z of [.008,4.032]){
+     part(.24,1.98,1.25,1.36,z,z+.06,steel)
+     part(.82,1.4,1.48,1.72,z,z+.06,ink)
+     part(.88,1.34,1.6,1.67,z-.008,z+.068,rim)
+   }
+   for(let i=0;i<3;i++){
+     const x=.15+i*.67
+     part(x,x+.58,2,2.36,3.14,3.91,iron)
+     for(let j=0;j<4;j++)part(x+.06+j*.117,x+.132+j*.117,2.11,2.23,3.126,3.14,light,'lit')
+   }
+   const coord=(u,y,v)=>[caseX+u,y,caseZ+v]
+   line([[.15,2.17,3.52],[-.045,2.12,3.54],[-.105,1.71,3.22],[-.09,1.18,2.86],[.014,1.49,2.42]].map(t=>coord(...t)),.048,ink,'iron',6)
+   // Two loose rows, resting on the lid. Angles pivot around each plate's
+   // centre so the full length stays within its allotted space.
+   for(const [u,v,a] of [[.41,.88,.105],[1.02,.79,-.18],[1.74,.86,-.12],
+                         [.47,2.39,-.23],[1.23,2.27,.22],[1.81,2.41,.065]]){
+     const p=(w,h,l)=>coord(u+w*cos(a)-l*sin(a),2+.124*Math.SQRT1_2+h,v+l*cos(a)+w*sin(a))
+     beam(p(0,0,-.605),p(0,0,.605),.124,0x3bbfb4,'lit',4,true)
+     beam(p(0,.023,-.566),p(0,.023,.562),.104,0x297278,'iron',4,true)
+     for(let j=0;j<6;j++)beam(p(-.043,.099,-.475+j*.14),p(.044,.099,-.475+j*.14),.014,light,'lit')
+   }
+ })
  const grass=patch()
  for(const [x,z,y] of [[38.38,-423.52,.02],[42,-410.8,.4],[73.77,-407.26,1.05],[45.31,-424.38,1.05]]){
    for(let j=0;j<47;j++){

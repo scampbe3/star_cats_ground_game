@@ -77,15 +77,16 @@ export function clerestory(scene){
  shafts.material.forceSinglePass=true;shafts.name='Witness Chamber · evening light'
  scene.add(shafts)
  const patched=new Map()
- function light(mesh){
+ function light(mesh,direct){
    const material=mesh.material
    if(!material.isMeshLambertMaterial)return
    if(!patched.has(material)){
      const m=material.clone()
      m.onBeforeCompile=shader=>{
        shader.uniforms.panes={value:map}
+       shader.uniforms.directSun=direct
        shader.vertexShader='varying vec3 room;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroom=position;')
-       shader.fragmentShader='varying vec3 room; uniform sampler2D panes;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+       shader.fragmentShader='uniform float directSun; varying vec3 room; uniform sampler2D panes;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
          float d=10.16-room.x;
          vec2 uv=vec2((room.z+.32*d+65.8)/17.6,(room.y+.648*d-7.48)/2.76);
          vec4 pane=texture2D(panes,uv);
@@ -94,7 +95,7 @@ export function clerestory(scene){
          float aperture=smoothstep(0.,.28,d)*edge.x*edge.y;
          float facing=max(.0,dot(normal,normalize(mat3(viewMatrix)*vec3(1.,.648,.32))));
          float warm=exp(-.045*pow(abs(room.z+57.),2.))*.52*smoothstep(-7.,9.,room.x);
-         outgoingLight+=diffuseColor.rgb*(vec3(1.,.49,.12)*warm+aperture*sun*(.56+3.92*facing));
+         outgoingLight+=directSun*diffuseColor.rgb*(vec3(1.,.49,.12)*warm+aperture*sun*(.56+3.92*facing));
          #include <opaque_fragment>
        `)
      }

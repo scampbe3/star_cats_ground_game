@@ -1,3 +1,4 @@
+import {foreground} from './foreground.js'
 import * as T from 'three'
 import {incline} from './incline.js'
 
@@ -98,19 +99,23 @@ export function exchange(solid,k,ivy,scene){
    [14.6,217,7.8],[14.6,225,7.8],[14.6,233,7.8],[14.6,240,7.8],
    [-18,242,2.6],[-9.5,242,2.6],[9.5,242,2.6],[16,242,2.6]
  ]){
-   mass(x-.26,x+.26,-2.4,y-.44,z-.26,z+.26,coal,'wall')
-   k?.slab(x-.41,x+.41,y-.85,y-.46,z-.41,z+.41,iron,'iron')
+   foreground(()=>{
+     mass(x-.26,x+.26,-2.4,y-.44,z-.26,z+.26,coal,'wall')
+     k?.slab(x-.41,x+.41,y-.85,y-.46,z-.41,z+.41,iron,'iron')
+   })
  }
  // Catch the player on the steel chassis and the back of the camp.
- for(const z of [217.13,225.93,234.73])solid?.(16.46,20,7.8,13.45,z,z+5.15)
- solid?.(12.24,13.59,2.6,3.24,209.23,212.16,{noClimb:false})
- solid?.(12.46,13.52,2.6,3.44,208,209.05,{noClimb:false})
+ foreground(()=>{
+   for(const z of [217.13,225.93,234.73])solid?.(16.46,20,7.8,13.45,z,z+5.15)
+   solid?.(12.24,13.59,2.6,3.24,209.23,212.16,{noClimb:false})
+   solid?.(12.46,13.52,2.6,3.44,208,209.05,{noClimb:false})
+ })
  displays(solid,k,false)
  displays(solid,k,true)
  if(!k)return
  shell(k,ivy)
  station(k,ivy)
- return pool(scene)
+ return pool(scene,k)
 }
 
 // An asymmetric crown carries the island's old split relay. Four battered
@@ -145,12 +150,12 @@ function shell(k,ivy){
      jaw([[5.04,4],[7.65,4],[7.9,5.64],[5.04,5.64]],1.32,1.35,red)
      for(const d of [-3.25,1.37]){
        line([[b*5,2.71,a+d*s],[b*5,6.8,a+d*s],[b*3.26,8.53,a+d*s],[0,8.53,a+d*s]],.155,coal)
-       line([[b*4.97,4.14,a+d*s],[b*4.97,6.42,a+d*s],[b*3.08,8.31,a+d*s],[b*.44,8.31,a+d*s]],.055,sun,'lit')
+       line([[b*4.97,4.14,a+d*s],[b*4.97,6.42,a+d*s],[b*3.08,8.31,a+d*s],[b*.44,8.31,a+d*s]],.055,sun,'lamp')
      }
    }
    push(-7.55,7.55,8.56,10.61,-3.2,1.41,bone)
    push(-6.73,6.73,9.02,9.81,1.41,1.49,coal)
-   push(-4.43,4.43,9.26,9.34,1.5,1.54,gold,'lit')
+   push(-4.43,4.43,9.26,9.34,1.5,1.54,gold,'lamp')
    for(let j=0;j<3;j++)wall([[-1.95+j*1.35,9.01],[-1.06+j*1.35,9.01],[-.58+j*1.35,9.85],[-1.47+j*1.35,9.85]],1.53,1.61,red)
    for(const x of [-24,-16,-8,0,8,16,24]){
      const b=x*.96
@@ -270,7 +275,7 @@ function shell(k,ivy){
  }
 }
 
-function pool(scene){
+function pool(scene,k){
  const clock={value:0},r=dice(551)
  // Project the wall openings, columns, dark monitor rack and stair rails
  // into the water. One small repeating texture perturbs their silhouettes.
@@ -340,7 +345,7 @@ function pool(scene){
  water.name='Drowned Exchange · blackwater'
  scene.add(water)
  // A fan of softly edged shafts shares one draw. Shorter planes cut
- // around the intact roof beams. The lamp below uses the same material.
+ // around the intact roof beams. The lamp below fades independently.
  const vert=[],color=[],indices=[]
  function pt(p,c){
    const i=vert.length/3
@@ -360,6 +365,7 @@ function pool(scene){
    const x=r()*7.8-3.46,z=218+r()*5.4
    shaft(x,z,-6,-5.4,r()*.71+.09,.0032+r()**5*.0201)
  }
+ const split=indices.length
  for(const [x,y,z,w,c] of [[12.94,3.78,208.5,1.46,[.57,.27,.08]],[12.9,3.484,208.5,1.36,[.18,.056,.009]]]){
    const center=pt([x,y,z],c)
    for(let j=0;j<21;j++){
@@ -373,7 +379,11 @@ function pool(scene){
  geo.setIndex(indices)
  const glow=new T.MeshBasicMaterial({vertexColors:true,depthWrite:false,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,fog:false})
  glow.forceSinglePass=true
- const rays=new T.Mesh(geo,glow)
+ const halo=glow.clone()
+ k.lampHalo(halo)
+ geo.addGroup(0,split,0)
+ geo.addGroup(split,indices.length-split,1)
+ const rays=new T.Mesh(geo,[glow,halo])
  rays.name='Drowned Exchange · last light'
  scene.add(rays)
  return (t,cam)=>{
@@ -387,49 +397,53 @@ function station({group,slab,beam,line,face,mul},ivy){
  // The transformer bank on the dry utility deck. Ribbed cores, porcelain
  // insulators and unbroken power lines continue into the surviving wall.
  for(const z of [217.13,225.93,234.73]){
-   slab(16.46,20,7.8,8.27,z,z+5.15,coal)
-   slab(16.53,19.87,8.27,12.79,z+.16,z+5,blue,'wall')
-   slab(16.71,19.56,12.79,13.17,z+.22,z+4.96,steel)
-   slab(16.49,19.9,13.17,13.42,z+.03,z+5.12,silt)
-   for(let i=0;i<18;i++){
-     const x=16.17,t=z+.23+i*.267
-     slab(x,16.58,8.45,12.68,t,t+.147,i%3?0x43485d:steel,'wall')
-     slab(x-.018,x,8.45,12.68,t,t+.147,0xa3aebb,'iron')
-   }
-   for(let i=0;i<3;i++){
-     const t=z+.91+i*1.69
-     slab(16.51,17.1,8.64,11.56,t,t+.65,coal)
-     beam([17.38,13.42,t],[17.38,15.28,t],.157,black,'iron',8)
-     for(let j=0;j<7;j++)beam([17.38,13.45+j*.233,t],[17.38,13.55+j*.233,t],.31,blue,'wall',8)
-     beam([17.38,15.26,t],[17.38,15.62,t],.116,gold)
-     line([[17.38,15.59,t],[17.47,15.66,t+.18],[19.54,15.29,t],[20.76,16.29,t]],.056,black)
-   }
+   foreground(()=>{
+     slab(16.46,20,7.8,8.27,z,z+5.15,coal)
+     slab(16.53,19.87,8.27,12.79,z+.16,z+5,blue,'wall')
+     slab(16.71,19.56,12.79,13.17,z+.22,z+4.96,steel)
+     slab(16.49,19.9,13.17,13.42,z+.03,z+5.12,silt)
+     for(let i=0;i<18;i++){
+       const x=16.17,t=z+.23+i*.267
+       slab(x,16.58,8.45,12.68,t,t+.147,i%3?0x43485d:steel,'wall')
+       slab(x-.018,x,8.45,12.68,t,t+.147,0xa3aebb,'iron')
+     }
+     for(let i=0;i<3;i++){
+       const t=z+.91+i*1.69
+       slab(16.51,17.1,8.64,11.56,t,t+.65,coal)
+       beam([17.38,13.42,t],[17.38,15.28,t],.157,black,'iron',8)
+       for(let j=0;j<7;j++)beam([17.38,13.45+j*.233,t],[17.38,13.55+j*.233,t],.31,blue,'wall',8)
+       beam([17.38,15.26,t],[17.38,15.62,t],.116,gold)
+       line([[17.38,15.59,t],[17.47,15.66,t+.18],[19.54,15.29,t],[20.76,16.29,t]],.056,black)
+     }
+   })
    for(const a of [z+.61,z+4.69])beam([20.68,4.12,a],[13.11,7.49,a],.37,steel,'wall')
  }
  // Small refuge just past the sealed panel door.
- const x=12.94
- slab(12.3,13.56,3.07,3.21,209.28,212.13,0x8f7960,'wall')
- slab(12.39,13.56,3.21,3.29,209.41,212.11,0xbfb392,'wall')
- for(const u of [12.46,13.38]){
-   beam([u,2.6,209.54],[u,3.08,210.32],.061,steel)
-   beam([u,2.6,210.32],[u,3.08,209.54],.061,iron)
-   beam([u,2.6,211.41],[u,3.08,211.99],.061,steel)
-   beam([u,2.6,211.99],[u,3.08,211.41],.061,iron)
- }
- slab(12.45,13.42,3.29,3.47,209.46,209.97,cloud)
- slab(12.14,13.56,3.29,3.37,210.5,211.98,iron,'wall')
- slab(12.14,12.27,2.83,3.37,210.5,211.98,iron,'wall')
- for(const z of [210.63,210.79,211.63]){
-   slab(12.11,13.58,3.37,3.38,z,z+.07,bone)
-   slab(12.11,12.15,2.84,3.37,z,z+.07,bone)
- }
- slab(12.46,13.52,2.6,3.44,208,209.05,0x6f5244,'wall')
- slab(12.38,13.59,3.36,3.46,207.92,209.11,iron)
- for(const t of [208.18,208.76])slab(12.44,13.54,2.6,3.49,t,t+.099,coal,'iron')
- const pole=(y,Y,r,c,m='iron')=>beam([x,y,208.5],[x,Y,208.5],r,c,m,10)
- pole(3.49,3.61,.206,coal);pole(3.61,3.98,.16,0xffba32,'lit');pole(3.98,4.06,.211,iron)
- pole(4.06,4.13,.118,coal)
- for(const d of [-1,1])line([[x,3.51,208.5+.181*d],[x,4.11,208.5+.18*d],[x,4.26,208.5]],.028,black)
+ foreground(()=>{
+   const x=12.94
+   slab(12.3,13.56,3.07,3.21,209.28,212.13,0x8f7960,'wall')
+   slab(12.39,13.56,3.21,3.29,209.41,212.11,0xbfb392,'wall')
+   for(const u of [12.46,13.38]){
+     beam([u,2.6,209.54],[u,3.08,210.32],.061,steel)
+     beam([u,2.6,210.32],[u,3.08,209.54],.061,iron)
+     beam([u,2.6,211.41],[u,3.08,211.99],.061,steel)
+     beam([u,2.6,211.99],[u,3.08,211.41],.061,iron)
+   }
+   slab(12.45,13.42,3.29,3.47,209.46,209.97,cloud)
+   slab(12.14,13.56,3.29,3.37,210.5,211.98,iron,'wall')
+   slab(12.14,12.27,2.83,3.37,210.5,211.98,iron,'wall')
+   for(const z of [210.63,210.79,211.63]){
+     slab(12.11,13.58,3.37,3.38,z,z+.07,bone)
+     slab(12.11,12.15,2.84,3.37,z,z+.07,bone)
+   }
+   slab(12.46,13.52,2.6,3.44,208,209.05,0x6f5244,'wall')
+   slab(12.38,13.59,3.36,3.46,207.92,209.11,iron)
+   for(const t of [208.18,208.76])slab(12.44,13.54,2.6,3.49,t,t+.099,coal,'iron')
+   const pole=(y,Y,r,c,m='iron')=>beam([x,y,208.5],[x,Y,208.5],r,c,m,10)
+   pole(3.49,3.61,.206,coal);pole(3.61,3.98,.16,0xffba32,'lamp');pole(3.98,4.06,.211,iron)
+   pole(4.06,4.13,.118,coal)
+   for(const d of [-1,1])line([[x,3.51,208.5+.181*d],[x,4.11,208.5+.18*d],[x,4.26,208.5]],.028,black)
+ })
  // Broken steel grating and windblown leaves at the flood mark.
  for(const z of [207.21,213.02]){
    slab(8.25,9.76,2.61,2.625,z,z+1.16,black,'iron')

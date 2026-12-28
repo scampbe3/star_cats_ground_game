@@ -1,5 +1,6 @@
 // Night Dispensary. The long axis of the ward follows the planting beds.
 // Coordinates here are local to the clinic, with +Z facing the village.
+import {foreground} from './foreground.js'
 import {incline,handrail} from './incline.js'
 import {random} from './highland-stone.js'
 
@@ -68,13 +69,15 @@ export function commonClinic(solid,k,ivy){
  hit(-8.33,-4.27,deck,1.78,-5.56,-4.65)
  hit(-9.33,-8.44,deck,1.53,-5.48,1.97)
  hit(-8.39,-4.2,deck,1.74,.87,2.16)
- hit(-3.69,-2.33,deck,1.85,-1.28,1.64)
- hit(-2.1,2.82,deck,3.37,-6.09,-5.02)
- hit(2.98,7.95,deck,3.51,-6.09,-5.47)
- hit(4.46,6.86,deck,1.7,-1.48,-.38)
- hit(6.84,7,deck,3.06,-1.45,-1.29)
- hit(1.8,3.55,deck,1.72,.2,1.16)
- hit(8.02,8.66,deck,2.24,-4.86,-1.74)
+ foreground(()=>{
+   hit(-3.69,-2.33,deck,1.85,-1.28,1.64)
+   hit(-2.1,2.82,deck,3.37,-6.09,-5.02)
+   hit(2.98,7.95,deck,3.51,-6.09,-5.47)
+   hit(4.46,6.86,deck,1.7,-1.48,-.38)
+   hit(6.84,7,deck,3.06,-1.45,-1.29)
+   hit(1.8,3.55,deck,1.72,.2,1.16)
+   hit(8.02,8.66,deck,2.24,-4.86,-1.74)
+ })
  // The wing curves around the ward. A separate shell on either side
  // of the glazing lets each pane light the room as well as the street.
  bayWindow(tools)
@@ -104,7 +107,7 @@ export function commonClinic(solid,k,ivy){
  cap(tools)
  porch(tools)
  garden(tools)
- ward(tools)
+ foreground(()=>ward(tools))
 }
 
 function bayWindow({hit,box,face,bar,k}){
@@ -131,7 +134,7 @@ function bayWindow({hit,box,face,bar,k}){
    for(const d of [.012,-.241]){
      for(const [lo,hi,c] of [[1.53,3.16,i===3?0xffc169:0xffd482],[3.21,3.92,0xf59a4e]]){
        const q=[p(.046,lo,d),p(.954,lo,d),p(.954,hi,d),p(.046,hi,d)]
-       face(d>0?q:q.reverse(),c,'lit')
+       face(d>0?q:q.reverse(),c,'window')
      }
    }
    if(i<7){
@@ -198,14 +201,14 @@ function cap({box,bar,post,line,face,vine,k}){
    box(8.93,8.99,1.88,3.64,z,z+1.74,patina)
    for(let j=0;j<3;j++){
      const s=z+j*.55+.07
-     box(8.99,9.01,1.99,3.54,s,s+.49,0xe5a45b,'lit')
+     box(8.99,9.01,1.99,3.54,s,s+.49,0xe5a45b,'window')
      box(8.99,9.16,1.79,1.9,s,s+.51,ash,'wall')
    }
  }
  for(let i=0;i<7;i++){
    const x=-3.43+i*1.69
    box(x,x+1.28,2.98,3.98,-6.436,-6.36,patina)
-   box(x+.06,x+1.22,3.08,3.88,-6.45,-6.432,i%3?lamp:0xfaab56,'lit')
+   box(x+.06,x+1.22,3.08,3.88,-6.45,-6.432,i%3?lamp:0xfaab56,'window')
    for(const h of [3.36,3.64])box(x,x+1.28,h,h+.043,-6.58,-6.448,iron)
  }
  for(const x of [-3.38,-2.7]){
@@ -240,7 +243,7 @@ function porch({box,bar,post,line,face,vine,k}){
    for(const h of [1.78,2.1])bar([u,h,3.16],[u,h,3.24],.033,brass)
  }
  box(-1.74,2.74,3.55,3.73,2.81,3.144,bronze)
- box(-.726,1.726,3.571,3.645,3.14,3.16,lamp,'lit')
+ box(-.726,1.726,3.571,3.645,3.14,3.16,lamp,'lamp')
  box(-.83,1.83,deck,deck+.024,2.52,2.89,brass)
  box(-.83,1.83,deck+.024,deck+.031,2.59,2.8,ink)
  const x=-2.68,z=4.48,h=3.05
@@ -250,7 +253,7 @@ function porch({box,bar,post,line,face,vine,k}){
  const sphere=(i,j)=>[x+radius[j]*cos(i*PI/8),h-.361+j*.144,z+radius[j]*sin(i*PI/8)]
  for(let i=0;i<16;i++){
    for(let j=0;j<5;j++){
-     face([sphere(i,j),sphere(i,j+1),sphere(i+1,j+1),sphere(i+1,j)],j===0?lamp:j===4?0xffb44e:cream,'lit')
+     face([sphere(i,j),sphere(i,j+1),sphere(i+1,j+1),sphere(i+1,j)],j===0?lamp:j===4?0xffb44e:cream,'lamp')
    }
    if(i%4===0)line(radius.map((r,j)=>sphere(i,j)),.021,bronze)
    bar(sphere(i,2),sphere(i+1,2),.022,brass)
@@ -276,7 +279,7 @@ function porch({box,bar,post,line,face,vine,k}){
  line([[-3.004,1.59,3.45],[-3.004,1.68,3.45],[-2.75,1.68,3.45],[-2.75,1.59,3.45]],.02,bronze)
  for(let i=0;i<3;i++)box(-3.79,-3.751,1.51+i*.126,1.569+i*.126,4.09,4.89,i?brass:lamp,i?'iron':'lit')
  box(-3.851,-3.789,1.45,1.89,4.036,4.94,patina)
- for(const x of [-.63,1.63])box(x-.055,x+.055,.331,.492,5.349,5.38,lamp,'lit')
+ for(const x of [-.63,1.63])box(x-.055,x+.055,.331,.492,5.349,5.38,lamp,'lamp')
  // Close the ramp-side edge of the porch.
  for(const u of [1.77,3.03])post(u,5.28,deck,deck+.93,.043,iron)
  post(3.03,3.33,deck,deck+.93,.043,iron)
@@ -323,8 +326,8 @@ function garden(tools){
      if(j===0||i===1&&j===2||i===5&&j===5)continue
      const pane=[pts[j],right[j],right[j+1],pts[j+1]]
      const shade= j===12?(i===1?0xffcf7a:0xeaa362):j===6?0x65a1a3:[0x72969a,0xbdd0c2,0x648587,0x8abbab,0x789b9c][(j+i*3)%5]
-     face(pane,shade,j===12?'lit':'iron')
-     face(pane.reverse(),j===12?0xe69754:0x7d9994,j===12?'lit':'iron')
+     face(pane,shade,j===12?'window':'iron')
+     face(pane.reverse(),j===12?0xe69754:0x7d9994,j===12?'window':'iron')
      if(j>0&&j<5&&(i===1||i===4)){
        const [a,h,b]=pts[j],[u,y,z]=pts[j+1]
        face([[a+.075,h,b+.016],[a+.175,h,b+.016],[u+.33,y,z+.016],[u+.226,y,z+.016]],0xc0ded2)
@@ -341,7 +344,7 @@ function garden(tools){
  for(const x of [-8.54,-6.71,-4.9]){
    post(x,-2.1,3.46,4.34,.025,bronze)
    bar([x,3.44,-3.36],[x,3.44,-.64],.096,iron)
-   bar([x,3.385,-3.32],[x,3.385,-.68],.076,cream,6,'lit')
+   bar([x,3.385,-3.32],[x,3.385,-.68],.076,cream,6,'lamp')
  }
  // Three benches surround a clear garden aisle.
  for(const [l,r,z,v] of [[-8.33,-4.27,-5.56,-4.65],[-9.33,-8.44,-5.48,1.97],[-8.39,-4.2,.87,2.16]]){
@@ -417,7 +420,7 @@ function ward({box,bar,line,post,face,rand}){
      }
    }
  }
- box(-2.04,2.74,3.155,3.198,-5.29,-5.04,lamp,'lit')
+ box(-2.04,2.74,3.155,3.198,-5.29,-5.04,lamp,'lamp')
  // Examination table, adjustable head end, drip stand and wall scope.
  for(const x of [4.66,6.66])for(const z of [-1.31,-.56]){
    post(x,z,deck+.07,1.35,.056,iron)
@@ -479,6 +482,6 @@ function ward({box,bar,line,post,face,rand}){
  for(const x of [-2.15,1.52,5.47]){
    const z=x>4?-1.6:-2.98
    box(x-.26,x+.26,4.24,4.393,z-1.19,z+1.19,iron)
-   box(x-.17,x+.17,4.194,4.245,z-1.11,z+1.11,cream,'lit')
+   box(x-.17,x+.17,4.194,4.245,z-1.11,z+1.11,cream,'lamp')
  }
 }

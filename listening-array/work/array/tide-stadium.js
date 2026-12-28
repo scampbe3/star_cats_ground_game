@@ -109,7 +109,7 @@ function gallery(k,rnd){
    band(a,b,77.54,22.81,77,23.39,i%8<3?red:sand)
    band(a,b,77,23.39,86,22.08,ash)
    band(a,b,77.56,22.47,77.54,22.81,ink,'wall')
-   if(i%8!==3&&i%7!==0)band(a+.002,b-.002,77.51,22.54,77.49,22.67,light,'lit')
+   if(i%8!==3&&i%7!==0)band(a+.002,b-.002,77.51,22.54,77.49,22.67,light,'lamp')
    if(i%2||i%32===26){
      const f=i%32===26?b:a
      spur(f,.44,[[85.7,20.5],[85.7,22.1],[77.06,23.39],[77.61,22.39],[82,21.79]],sand)
@@ -462,10 +462,11 @@ function approach(solid,k,ivy){
      const z=131.7+j*4.32
      slab(s*4.97-.22,s*4.97+.22,2.6,10,z-.29,z+.29,sand)
      beam([s*4.79,7.85,z],[s*2.88,10.01,z],.37,ivory,'shell')
-     slab(s*4.74-.035,s*4.74+.035,3.5,4.44,z-.073,z+.073,light,'lit')
+     slab(s*4.74-.035,s*4.74+.035,3.5,4.44,z-.073,z+.073,light,'lamp')
      if(s>0)continue
      slab(-4.95,4.95,9.74,10,z-.31,z+.31,shade)
-     slab(-2.38,2.38,9.71,9.74,z-.12,z+.12,j===2||j===5?iron:light,'lit')
+     const broken=j===2||j===5
+     slab(-2.38,2.38,9.71,9.74,z-.12,z+.12,broken?iron:light,broken?'iron':'lamp')
      for(const a of [-3.53,3.32])slab(a,a+.21,2.6,2.62,z,z+2.59,j%3?rust:gold,'wall')
    }
  }
@@ -488,7 +489,7 @@ function approach(solid,k,ivy){
    const x=5.7*d
    slab(x-.88,x+.88,2.6,16.16,162.45,163.5,sand)
    slab(x-.53,x+.53,3.67,9.69,163.5,163.59,iron,'wall')
-   slab(x-.19,x+.19,5.22,8.37,163.59,163.63,light,'lit')
+   slab(x-.19,x+.19,5.22,8.37,163.59,163.63,light,'lamp')
  }
  ivy.push([4.14,16.18,164.9,2.17,3.68,'x',0,1])
 }

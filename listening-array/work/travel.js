@@ -14,6 +14,8 @@ const normal=new T.Vector3()
 // Use the supporting triangle, not a smoothed normal across the edge
 // of the next cliff. Averaging can block the last step over a crest.
 function cliff(x,z){
+ // A cut shoreline can have several slopes inside one grid triangle.
+ if(ground.surfaceNormal?.(x,z,normal))return normal.x**2+normal.z**2>grade**2
  let i=Math.floor(x),j=Math.floor(z),s=1
  // Some shorelines cut a cell from (i,j) to (i+1,j+1). Use only
  // vertices of the remaining land triangle to test the slope.
@@ -109,6 +111,8 @@ export function floorAt(p){
  return top
 }
 export function ledgeAt(p,dir,maxDistance=.58,low=false){
+ const lip=!low&&ground.ledge?.(p,dir,maxDistance)
+ if(lip)return lip
  let best=null
  for(const b of nearby(p)){
    if(b.noClimb||b.step||b.base>p.y+1.3||b.h>p.y+3.98||narrow(b)!==low||p.y>b.h-.09||!within(p,b,maxDistance))continue
@@ -282,6 +286,7 @@ export function travel(g,p,dir,velocity,dt,collide,forward,wantsClimb){
      nextY=y
      g.speedY=min(g.speedY,0)
    }
+   if(g.grounded)ground.slideAtEdge?.(p,oldX,oldZ)
    collide(p,radius,max(prevY,nextY),g.speedY<0,g.grounded,oldX,oldZ,aboveSurface)
    // Test the full gradient, even when cutting across the slope at an
    // angle. Using just the rise along the movement vector allows climbing
@@ -314,6 +319,10 @@ export function travel(g,p,dir,velocity,dt,collide,forward,wantsClimb){
    if(g.speedY>0)for(const b of nearby(p)){
      if(b.base<prevY+1.85||nextY+1.92<b.base||!within(p,b,.3))continue
      nextY=b.base-1.92;g.speedY=0
+   }
+   if(g.speedY>0&&ground.ceiling){
+     const maxY=ground.ceiling(p.x,p.z)-1.92
+     if(nextY>maxY&&prevY<=maxY+.01){nextY=maxY;g.speedY=0}
    }
    p.y=nextY
    if(g.jetTrail){

@@ -50,8 +50,16 @@ export function survey(x,z){
  const u=-x-bend,v=radius-z
  return [-bend-Math.atan2(u,v)*(straight-bend)/arc,radius-Math.sqrt(u*u+v*v)]
 }
-// Preserve the original diagonal on the rotated half of the metre grid.
-export const turnedCell=(i,j)=>j>=cz||i< -bend&&j>=radius
+// Follow the diagonal of the exposed scarp under the fort breach, so
+// the rock meets the remaining wall without a row of triangular spikes.
+export function turnedCell(i,j){
+ if(j>=cz){
+   const t=i-offsetX
+   if(t>=-3&&t<11&&Math.abs(j-offsetZ+t-1652)<4)return false
+   return true
+ }
+ return i< -bend&&j>=radius
+}
 
 export function villageCollider(solid){
  return (l,r,b,t,n,s,flags)=>{
