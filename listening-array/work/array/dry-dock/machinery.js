@@ -1,5 +1,5 @@
-import {welders,supports} from './plan.js'
-// Dry-dock servicing gear. The near caps of all bearings face the inspection deck.
+import {welders,keelFeet,keelY,saddleY,stand} from './plan.js'
+// Dry-dock servicing gear. Bearing caps face the outer inspection aisles.
 export function machinery(k) {
   const {T, scene, box, beam, cyl, mat, glow} = k
   const v = (x,y,z) => new T.Vector3(x,y,z)
@@ -22,7 +22,8 @@ export function machinery(k) {
     }
   }
   // Two pairs of telescopic service rams, each with a seated base ring.
-  for (const [x,z] of supports) {
+  const underShip=k.newPart()
+  for (const [x,z] of keelFeet) {
     const band = (bottom,top,r,m) => cyl([x,bottom,z],[x,top,z],r,m,16)
     band(0,.09,.83,carbon)
     band(.08,.38,.76,casing)
@@ -32,48 +33,48 @@ export function machinery(k) {
     band(.72,.76,.552,bronze)
     band(.94,1.05,.57,steel)
     band(1.05,1.17,.5,black)
-    band(1.17,3.79,.41,chrome)
-    for (const h of [1.46,2.92]) band(h,h+.042,.42,steel)
+    band(1.17,saddleY-.29,.41,chrome)
+    for (const h of [1.46,2.92,saddleY-1.06]) band(h,h+.042,.42,steel)
     for(const sx of [-1,1]) {
       const rx=x+sx*.36
-      cyl([rx,1,z+.24],[rx,3.78,z+.24],.067,carbon,8)
+      cyl([rx,1,z+.24],[rx,saddleY-.3,z+.24],.067,carbon,8)
       cyl([rx,1,z+.24],[rx,1.41,z+.24],.094,casing,8)
-      cyl([rx,3.31,z+.24],[rx,3.72,z+.24],.094,casing,8)
+      cyl([rx,saddleY-.77,z+.24],[rx,saddleY-.36,z+.24],.094,casing,8)
     }
-    band(3.66,3.76,.48,bronze)
-    band(3.76,3.88,.54,black)
-    band(3.88,4.07,.65,steel)
-    band(4.07,4.39,.77,carbon)
-    box(x,4.276,z,1.64,.21,1.63,casing)
+    band(saddleY-.42,saddleY-.32,.48,bronze)
+    band(saddleY-.32,saddleY-.2,.54,black)
+    band(saddleY-.2,saddleY-.01,.65,steel)
+    band(saddleY-.01,saddleY+.31,.77,carbon)
+    box(x,saddleY+.19,z,1.64,.21,1.63,casing)
     for (let i=0;i<8;i++) {
       const a=i*Math.PI*.25, rx=x+.665*Math.cos(a),rz=z+.665*Math.sin(a)
       cyl([rx,.438,rz],[rx,.506,rz],.057,bronze,6)
     }
     lamp(x,.235,z+.755)
-    lamp(x,3.984,z+.645,.87)
+    lamp(x,saddleY-.10,z+.645,.87)
   }
-  const cableStart=k.newPart()
-  for(const [x,end,z,dip] of [[.4,3.38,.5,.74],[.61,3.44,.73,.51],[5.02,9.27,1.43,1.02],[5.08,9.1,1.16,.75],[5.22,9.35,.81,.89]]) {
-    const y=4.26, mid=(x+end)*.5
+  // Leave the forward saddle clear between the two cable runs.
+  for(const [x,end,z,dip] of [[.4,3.02,.5,.74],[.61,3.12,.73,.51],[5.38,9.27,1.43,1.02],[5.48,9.1,1.16,.75],[5.62,9.35,.81,.89]]) {
+    const y=keelY+.09, mid=(x+end)*.5
     cable([v(x,y+.29,z),v(x+.27,y-dip*.55,z),v(mid,y-dip,z+.13),v(end-.42,y-dip*.67,z),v(end,y+.38,z)],.083,black)
     for (const ax of [x,end]) cyl([ax,y-.19,z],[ax,y+.16,z],.144,casing,8)
   }
-  // Empty portable service stand with braced legs.
-  k.attach(cableStart)
-  const px=9.65, py=1.72, pz=-.48
+  k.attach(underShip)
+  // The portable stand stays on the deck beside the hydraulic plant.
+  const {x:px,z:pz,halfDepth}=stand,py=1.72,foot=halfDepth-.19
   for(const i of [-1,1]) {
     for(const j of [-1,1]){
-      box(px+i*1.5,py/2,pz+j*.62,.142,py,.142,casing)
-      box(px+i*1.5,.052,pz+j*.62,.28,.104,.28,carbon)
-      beam([px-i*1.5,.1,pz+j*.62],[px+i*1.5,py,pz+j*.62],.086,.086,steel)
-      beam([px+i*1.5,.1,pz-j*.62],[px+i*1.5,py,pz+j*.62],.071,.071,steel)
+      box(px+i*1.5,py/2,pz+j*foot,.142,py,.142,casing)
+      box(px+i*1.5,.052,pz+j*foot,.28,.104,.28,carbon)
+      beam([px-i*1.5,.1,pz+j*foot],[px+i*1.5,py,pz+j*foot],.086,.086,steel)
+      beam([px+i*1.5,.1,pz-j*foot],[px+i*1.5,py,pz+j*foot],.071,.071,steel)
     }
-    box(px,py-.15,pz+i*.61,3.27,.19,.14,carbon)
-    lamp(px+i*1.27,py,pz+.813,.72)
+    box(px,py-.15,pz+i*foot,3.27,.19,.14,carbon)
+    lamp(px+i*1.27,py,pz+halfDepth,.72)
   }
-  box(px,py,pz,3.63,.16,1.6,casing)
-  box(px,py+.099,pz,3.65,.038,1.63,bronze)
-  box(px,py+.124,pz,3.52,.03,1.48,steel)
+  box(px,py,pz,3.63,.16,2*halfDepth-.03,casing)
+  box(px,py+.099,pz,3.65,.038,2*halfDepth,bronze)
+  box(px,py+.124,pz,3.52,.03,2*halfDepth-.15,steel)
 
   // Bearings and hydraulic links built around the contact-to-base line.
   const joint=(p,front,r) => {
@@ -113,10 +114,10 @@ export function machinery(k) {
     cable([at(.06,.45,-.26),at(.22,.92,-.26),at(.65,1.12,-.26),at(.96,.45,-.26)],.097*r,black)
   }
   function welder(base,elbow,wrist,tip,r,flip){
-    const front=v(-9,2,26).sub(elbow).normalize()
+    const front=v(-9,2,26*Math.sign(base.z)).sub(elbow).normalize()
     front.y=0
     front.normalize()
-    rod(v(base.x,-6,base.z),base,1.1,carbon,16)
+    rod(v(base.x,-7.8,base.z),base,1.1,carbon,16)
     rod(base.clone().addScaledVector(up,-.68),base,.88,bronze)
     rod(base,base.clone().addScaledVector(up,.21),.82,casing)
     link(base,elbow,front,r,flip)

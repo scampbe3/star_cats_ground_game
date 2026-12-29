@@ -18,7 +18,10 @@ export function threshold(audio,onSwap){
  }
  function prompt(p,g){
    if(trip||!g.grounded||g.dash||g.roll||g.climb||g.ladder||g.slash||g.riding||g.reload)return ''
-   if(interior)return abs(p.x)<2.31&&p.z>=27.08&&abs(p.y-1.34)<.15?'E   Return to mountain grotto':''
+   if(interior){
+     const {x,z}=interior.plan.gatePos
+     return abs(p.x-x)<2.31&&p.z>=z-3.7&&abs(p.y-1.34)<.15?'E   Return to mountain grotto':''
+   }
    return abs(p.x-199.5)<=1.76&&p.z>=-675.48&&p.z<=-670.64&&abs(p.y-84.075)<.19?'E   Scan and enter temple':''
  }
  function start(g,p,lost=false){

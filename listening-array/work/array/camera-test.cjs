@@ -502,7 +502,16 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
         check(palm().distanceTo(wrap(player.gun))<.005,'Lost the wrap during stride')
         const axis=player.root.worldToLocal(player.gun.localToWorld(p.clone().set(0,1,0)))
           .sub(player.root.worldToLocal(player.gun.getWorldPosition(p.clone())))
-        if(!gait)check(axis.x<-.84&&axis.z>0&&axis.z<.18,'Low guard should point out to the side')
+        if(!gait){
+          check(axis.x<-.84&&axis.z>0&&axis.z<.18,'Low guard should point out to the side')
+          // Check both the initial stance and the settled idle. The free
+          // hand stays low with a soft elbow and a nearly straight wrist.
+          const shoulder=joint('armL'),elbowL=joint('forearmL'),hand=joint('handL')
+          const flex=elbowL.clone().sub(shoulder).angleTo(hand.clone().sub(elbowL))
+          check(hand.y<shoulder.y-.32&&hand.y<elbowL.y-.09&&hand.z<shoulder.z+.22,'Free hand raised in low guard')
+          check(flex>.28&&flex<.8,'Free elbow folded or locked in low guard')
+          check(Math.abs(player.rig.getObjectByName('handL').quaternion.w)>Math.cos(Math.PI/36),'Bent free wrist in low guard')
+        }
         if(gait>=1){
           check(elbow>176,'Sword elbow crooked during stride')
           check(normal.y<-.55-.09*sprint,'Sword palm needs to face down through the stride')
@@ -520,6 +529,12 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
           check(axis.angleTo(p.clone().set(0,1,0).applyQuaternion(q.setFromEuler(r)))<.001,'Changed moving blade angle')
         }
       }
+    }
+    // Looking up tips the sheath towards the elbow as the free hand rises.
+    for(const relax of [0,1])for(let i=0;i<=50;i++){
+      player.pose({draw:1,relax,block:i/50,pitch:.77,t:i/hz})
+      const elbow=sheath.worldToLocal(player.rig.getObjectByName('forearmL').getWorldPosition(p.clone()))
+      check(Math.hypot(elbow.x,elbow.z)>.115,'Free elbow crossed the sheath while raising guard')
     }
     const drawBlade=()=>{
      qa.start(4)

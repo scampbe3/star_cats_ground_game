@@ -4,7 +4,17 @@
 
 Extract the ZIP before opening the game. The image galleries described below can be generated from source with `node array/shots.cjs` and `node array/gallery.cjs` after building.
 
-Open **Star Cats - The Listening Array.html** in Chrome or Edge with WebGL 2 enabled. The 42 Explore starts lead into one continuous offline level. **Crosscut · Dry Dock (test)** opens a separate playable room from the main menu.
+Open **Star Cats - The Listening Array.html** in Chrome or Edge with WebGL 2 enabled. The 42 Explore starts lead into one continuous offline level. The Dry Dock, War Table and Lower Collar are separate Crosscut test rooms.
+
+## Crosscut Lower Collar
+
+Choose **Lower Collar · Rim** to start above the shaft or **Lower Collar · Ring** to start on the walkway 11.2 metres below. From the rim, stand directly below the observation window, look down and step off above the broad landing. The passage on the other side of the ring climbs gently to a door around the bend. All three doors stay sealed.
+
+If you miss a landing, Rose returns to the level she last stood on. Press **P** or **Esc** and choose **Restart** to return to your original start, or **Main menu** to leave.
+
+## Crosscut war table
+
+Choose **Crosscut · War Table (test)** to start on the upper steps overlooking the hologram. Descend to the table or take the stairs on either side to the console galleries. Rose can climb onto the plinth with **E**. The projected landscape lets her and her shots pass through. The far door stays sealed. Press **P** or **Esc** and choose **Restart** to return to the steps or **Main menu** to leave.
 
 ## Crosscut dry dock
 
@@ -26,7 +36,7 @@ For a view of sunset, look west across the water at Lantern Docks around **17:40
 
 Choose **Mountain grotto** and walk across the dry basin to the amber seam. Press **E** on the apron to start the scan. The locks release and the pressure doors slide apart. Rose steps inside automatically. The screen briefly fades to black as the temple loads.
 
-Inside Crosscut, the white tree stands between two open chasms. Follow the left ledge to the ivy-covered doorway or take the switchback on the right to the upper door. Both passages end at closed gates for now. A fall returns Rose to the entry balcony.
+Inside Crosscut, the white tree stands between two open chasms. From the center dais, follow the left ledge to the ivy-covered doorway, take the switchback on the right to the upper door, or turn back toward the entry balcony and follow the descending ramp to the lower door. All three passages end at closed gates for now. A fall returns Rose to the entry balcony.
 
 To return to the summit, face the lip of the entry balcony and press **E** to climb up. Walk to the amber seam behind the balcony and press **E**. Your gear and time of day carry across, and parked vehicles stay outside.
 
@@ -338,6 +348,7 @@ With desktop Chrome installed, run these from work after building.
     node array/highland-test.cjs
     node array/banks-test.cjs
     node array/rail-test.cjs
+    node array/war-table-test.cjs
     node array/perf.cjs 1920 3 1.8
     node array/timing.cjs
     node array/see.cjs --release

@@ -1,5 +1,7 @@
 import {quayEntry,cradleEntry,berthsEntry} from './quay-plan.js'
 import {createHub} from './temple/index.js'
+import {createWarTable,warEntry} from './war-table/index.js'
+import {createLowerCollar,rimEntry,ringEntry} from './lower-collar/index.js'
 import {hubCollision} from './hub-collision.js'
 import {interior,setInterior} from './space.js'
 import {threshold} from './passage.js'
@@ -51,7 +53,7 @@ let bridge,lift,dockHoist,dock,eq,jets,chargeFx,fx=[],flashLight,bladeTick,bike,
 const foes=[], damageEnemy=()=>{}, damagePlayer=()=>{}, deflectGrenade=()=>null
 
 const actors=new T.Group(),passage=threshold(audio,arrive)
-let activeScene,hub,fieldEquipment
+let activeScene,hub,warTable,collar,fieldEquipment
 
 /*PLAYER*/
 
@@ -75,6 +77,8 @@ function activate(space){
 function resetSpace(){
  passage.reset()
  hub?.equipment.clear()
+ warTable?.equipment.clear()
+ collar?.equipment.clear()
  activate(null)
 }
 function enterPassage(lost=false){
@@ -97,14 +101,23 @@ function arrive(to){
  }
  for(const {a} of fx)discard(a)
  fx=[];flashLight.intensity=0
- const mountain=to==='summit'
- activate(mountain?null:hub)
+ const mountain=to==='summit',rescue=to==='recover'&&interior===collar
+ if(!rescue)activate(mountain?null:hub)
  const p=player.root.position
- if(mountain)p.set(199.5,84.075,-674.88)
- // Face across the wide overlap of balcony and dais, clear of the left chasm.
- else p.set(1.46,1.34,12.38)
- const yaw=mountain?0:.212
- Object.assign(g,{floor:p.y,yaw,oldYaw:yaw,pitch:mountain?.035:.151,grounded:true,
+ let yaw,pitch
+ if(rescue){
+   const [x,z,heading,tilt,height]=g.collarEntry
+   p.set(x,height,z)
+   yaw=heading;pitch=tilt
+ }else if(mountain){
+   p.set(199.5,84.075,-674.88)
+   yaw=0;pitch=.035
+ }else{
+   // Offset the approach from the gate so both side doors frame the tree.
+   p.set(hub.plan.arrival.x,1.34,hub.plan.arrival.z)
+   yaw=Math.atan2(p.x,p.z)+.05;pitch=.11
+ }
+ Object.assign(g,{floor:p.y,yaw,oldYaw:yaw,pitch,grounded:true,
    climb:null,stepOnto:null,leap:false,airCarry:false,jetAvailable:!!g.boots,jetTrail:false,
    jetTime:0,air:0,speedY:0,impact:0,stepHold:0,catchTime:0,stepView:0,rollWeight:0,
    move:0,gaitSpeed:0,coastSpeed:0,drive:0,bank:0,turn:0,pivot:0,trailS:0,trailF:0,
@@ -181,7 +194,7 @@ function atCharger(p){
 // Resolve the prompt and the E key together when the bike and lift
 // are both in reach. Keep the panel usable even with a bike beside it.
 function service(p){
- if(g.inDryDock)return
+ if(g.inDryDock||(interior&&interior!==hub))return
  const entry=!eq.throwing&&!eq.turret?.dropping&&passage.prompt(p,g)
  if(entry)return {target:passage,message:entry}
  if(interior)return
@@ -210,8 +223,12 @@ function movePlayer(dt){
  const p=player.root.position
  if(passage.busy){passageFrame(dt);return}
  if(interior){
-   if(p.y< -8.5){enterPassage(true);return}
-   const notice=service(p)?.message||(!g.climb&&g.grounded&&interior.ledge(p,{z:-cos(g.yaw)},.68)?'E   Climb up':'')
+   if(interior===hub&&p.y< -8.5){enterPassage(true);return}
+   if(interior===collar){
+     if(p.y< -18){enterPassage(true);return}
+     if(g.grounded)g.collarEntry=p.y< -5?ringEntry:rimEntry
+   }
+   const notice=service(p)?.message||(!g.climb&&g.grounded&&interior.ledge(p,{x:-sin(g.yaw),z:-cos(g.yaw)},.68)?'E   Climb up':'')
    ladderHint.hidden=!notice
    if(ladderHint.textContent!==notice)ladderHint.textContent=notice
    stepPlayer(dt)
@@ -302,7 +319,8 @@ function start(where=0){
  /*STATE*/
  g.inDryDock=where===42
  dock.setActive(g.inDryDock)
- $('daylight').hidden=g.inDryDock
+ const collarStart=where===44||where===45
+ $('daylight').hidden=g.inDryDock||where===43||collarStart
  g.timeOffset=startMinutes
  g.plainSafe=null
  g.spareCell=false;g.cellUntil=0;g.cellText=''
@@ -331,8 +349,24 @@ function start(where=0){
    [fortBike.x+1.45,fortBike.z-.68,PI-.14,.015],
    [...farmPoint(8,-44),PI+farmYaw-.17,-.047],[...onPlains(-rimStation,rimOffset),PI-.32,-.32],
    [forkX+1.42,forkZ-.7,PI-.14,.075],[...onPlains(-1450,-62),PI-.26,.044],quayEntry,
-   cradleEntry,berthsEntry,dockEntry
+   cradleEntry,berthsEntry,dockEntry,warEntry,rimEntry,ringEntry
  ][where]
+ // Create the isolated room only on its first menu start. Use its own
+ // ground and equipment from the very first shadow and camera probes.
+ if(where===43){
+   if(!warTable){
+     warTable=createWarTable(scene)
+     warTable.equipment=equipmentFor(warTable.scene)
+   }
+   activate(warTable)
+ }else if(collarStart){
+   if(!collar){
+     collar=createLowerCollar(()=>player.root.position.y)
+     collar.equipment=equipmentFor(collar.scene)
+   }
+   g.collarEntry=where===45?ringEntry:rimEntry
+   activate(collar)
+ }
  g.floor=height??(where>=27?ground(x,z):where>=4?4:where===1||where===2?1.4:ground(x,z))
  g.yaw=yaw;g.pitch=pitch
  player.root.position.set(x,g.floor,z);player.root.rotation.set(0,yaw+PI,0)
@@ -361,6 +395,9 @@ function events(){
  $('cradle').onclick=()=>start(40)
  $('berths').onclick=()=>start(41)
  $('drydock').onclick=()=>start(42)
+ $('wartable').onclick=()=>start(43)
+ $('collar').onclick=()=>start(44)
+ $('collarring').onclick=()=>start(45)
  $('garage').onclick=()=>start(32)
  for(const [i,id] of ['freight','bandits','homesteads','crater','gullies','mine'].entries())$(id).onclick=()=>start(i+33)
  $('coast').onclick=()=>start()
@@ -483,7 +520,8 @@ async function checkRefresh(){
 let lastView={}
 function drawWorld(){
  if(interior){
-   hub.render(renderer,cam,()=>renderView(renderer,activeScene,cam,player,g))
+   interior.drift?.(g.time)
+   interior.render(renderer,cam,()=>renderView(renderer,activeScene,cam,player,g))
    return
  }
  const playing=mode==='play'

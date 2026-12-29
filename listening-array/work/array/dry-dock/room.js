@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {buildInterior} from './interior.js'
+import {dockFog} from './finishes.js'
 import {dockX,dockY,dockZ} from './plan.js'
 
 // Only the test start activates this isolated set. Rose, the camera and
@@ -20,7 +21,7 @@ export function dryDock(scene,renderer){
        shadows:{enabled:shadows.enabled,type:shadows.type,autoUpdate:shadows.autoUpdate}}
      for(const o of saved.visible)o.visible=false
      scene.background=new T.Color(0x0a111f)
-     scene.fog=new T.FogExp2(0x302637,.008)
+     scene.fog=dockFog()
      Object.assign(shadows,{enabled:true,type:T.PCFSoftShadowMap,autoUpdate:false,needsUpdate:true})
      scene.add(room)
    }else{

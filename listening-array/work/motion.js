@@ -518,9 +518,10 @@ export function motion(model,cat,gun,back=null,offhand=null,holster=null){
    // A stride swings the whole arm from the shoulder. Keep the wrist
    // just short of full extension so the elbow never locks or flips.
    const span=R.forearmR.length()+R.handR.length()
-   // Bend the elbow in the low guard to keep the glove above the pistol.
-   const slack=mix(.0016+.019*lowGuard,.00012,groundMove)
-   const carry=V(-.226-.03*lowGuard-.023*low,-.32-.014*idle+.035*low,.019-.02*idle)
+   const slack=mix(.0016,.00012,groundMove)
+   // Clear the thigh pistol by swinging the low guard out from the
+   // shoulder. Shortening the reach here kicks the elbow up at rest.
+   const carry=V(-.226-.06*lowGuard-.023*low,-.32-.014*idle+.035*low,.019-.02*idle)
      .lerp(V(-.186-.085*low,-.36+.009*swing+.055*low,-.048+.04*swing)
        .lerp(V(-.166,-.36+.008*swing,-.095+.036*swing),race),trail)
    carry.x-=(.04-.03*low)*groundMove
@@ -559,10 +560,22 @@ export function motion(model,cat,gun,back=null,offhand=null,holster=null){
      free.lerp(arc.add(P.armL),plant)
    }
    const lead=guard*(1-cut)
-   free.lerp(P.armL.clone().add(V(.063-.125*poise,-.055+.057*poise-.052*idle,.335)),lead)
-   free.lerp(V(.051,-.179,-.068).applyQuaternion(rot).add(gun.position),both)
    const balance=euler(-.14+.31*swing,-.42-.31*turn,.47).multiply(handL)
-     .slerp(euler(-.53,-.42,.16).multiply(handL),lead).slerp(rot.clone().multiply(handL),both)
+   if(lead){
+     // Let the open hand hang just ahead of the belt, palm in. As Rose
+     // settles, ease the forearm down a little farther with the wrist.
+     const offset=V(.09+.005*idle,-.38-.01*idle,.16-.015*idle)
+     const relaxed=euler(-.59+.08*idle,0,-1.57+.04*idle).multiply(euler(.22,0,0))
+     if(crouch){
+       // Retain the forward reach over the raised knee.
+       offset.lerp(V(.063-.125*poise,-.055+.057*poise-.052*idle,.335),crouch)
+       relaxed.slerp(euler(-.53,-.42,.16).multiply(handL),crouch)
+     }
+     free.lerp(offset.add(P.armL),lead)
+     balance.slerp(relaxed,lead)
+   }
+   free.lerp(V(.051,-.179,-.068).applyQuaternion(rot).add(gun.position),both)
+   balance.slerp(rot.clone().multiply(handL),both)
    // Swing the free arm from the shoulder. A chest-relative target
    // used to fold the wrist as the shoulder overtook the hand.
    const looseArm=groundMove*(1-blade.strength)
@@ -578,6 +591,8 @@ export function motion(model,cat,gun,back=null,offhand=null,holster=null){
      const brace=soft(0,.21,block)*(1-soft(.5,.89,block))
      const target=P.handR.clone().add(V(.136,-.059,-.01)).sub(P.armL).clampLength(.14,.39)
      free.lerp(target.add(P.armL),brace)
+     // Arc forward as the hand lifts from the belt, clearing the sheath.
+     free.z+=.36*lead*(1-crouch)*brace*(1-brace)
      balance.slerp(euler(-.25,-1.28,.58).multiply(handL),brace)
    }
    const pole=V(.92,-.87,-.49)

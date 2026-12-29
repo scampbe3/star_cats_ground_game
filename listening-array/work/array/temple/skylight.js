@@ -2,14 +2,20 @@ import * as T from 'three'
 
 // All distances for the sunlight, the actual openings and their shadows come
 // from the same roof plane. The long axis of a slot is oblique to the walls.
+// Keep the sun's footprint centred just to one side of the trunk.
+const y=18,slopeX=.74,slopeZ=-.47
 export const well={
-  x:10.08, y:14.8, z:-6.4, azimuth:.629, spacing:2.13, width:.74, length:3.63,
-  slopeX:.74, slopeZ:-.47
+  x:y*slopeX-.872, y, z:y*slopeZ+.556, azimuth:.629, spacing:2.13, width:.74, length:3.63,
+  slopeX,slopeZ
 }
-export const across=[Math.cos(well.azimuth),Math.sin(well.azimuth)]
-export const along=[-across[1],across[0]]
-export function skylight({kit,mat,perim}){
- const {x,y,z,spacing,width,length}=well
+export function skyAxes({azimuth}){
+ const across=[Math.cos(azimuth),Math.sin(azimuth)]
+ return {across,along:[-across[1],across[0]]}
+}
+export const {across,along}=skyAxes(well)
+export function skylight({kit,mat,perim},roof=well){
+ const {across,along}=skyAxes(roof)
+ const {x,y,z,spacing,width,length,slopeX,slopeZ}=roof
  const point=(u,v)=>[x+u*across[0]+v*along[0],z+u*across[1]+v*along[1]]
  const profile=points=>points.map(([a,b])=>new T.Vector2(a,-b))
  const shape=new T.Shape(profile(perim))
@@ -48,7 +54,7 @@ export function skylight({kit,mat,perim}){
    fragmentShader:`varying vec3 sight;
      void main(){
        vec3 v=normalize(sight);
-       float sun=max(0.,dot(normalize(vec3(.74,1.,-.47)),v));
+       float sun=max(0.,dot(normalize(vec3(${slopeX},1.,${slopeZ})),v));
        vec3 horizon=mix(vec3(2.93,.79,.24),vec3(1.23,1.35,1.57),smoothstep(.37,1.02,v.y));
        vec3 c=horizon+vec3(3.58,1.73,.61)*pow(sun,5.);
        gl_FragColor=vec4(c,1.);
@@ -77,7 +83,7 @@ export function skylight({kit,mat,perim}){
    flutes.holes.push(new T.Path(profile(aperture)))
    shade.holes.push(new T.Path(profile(aperture)))
    reveal(aperture,throat,'edge',y+.19,y+.22)
-   const outside=slot(width*.62,length*.57).map(([xx,zz])=>[xx+.92*well.slopeX,zz+.92*well.slopeZ])
+   const outside=slot(width*.62,length*.57).map(([xx,zz])=>[xx+.92*slopeX,zz+.92*slopeZ])
    reveal(throat,outside,lining,y+.22,y+1.11)
    layer(new T.Shape(profile(outside)),glass,y+1.11).name='Sunlit sky'
  }

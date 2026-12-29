@@ -56,30 +56,85 @@ async function journey(){
    const hub=qa.state.interior
    check(beam&&slide&&fade&&swaps===1&&!last&&!qa.passage.busy,'complete transition')
    check(hub&&qa.state.scene!==scene&&qa.eq!==field&&p.y===1.34&&g.primary===selected,'local space and loadout')
-   check(!qa.nearby(p).length&&qa.waterAt(p.x,p.z)<-29&&qa.ground(-5,-14)===-29&&qa.ground(-14,1)===-29,'open pits')
+   const {front,ramp,gatePos}=hub.plan
+   check(hypot(p.x,p.z)>28&&p.z>front[1][1]+2.5&&gatePos.x>12,'tree setback and offset entry')
+   check(abs(front[3][0]-front[0][0]-29.2)<.01&&front[4][1]===front[5][1]&&front[5][0]<-16,'fixed lip, flush gate wall and widened return')
+   for(const x of [0,.5,1,1.5,2]){
+     const [a,b]=x<front[1][0]?front:front.slice(1)
+     const lip=a[1]+(x-a[0])*(b[1]-a[1])/(b[0]-a[0])
+     check(qa.ground(x,lip-.1)===0&&qa.ground(x,lip+.1)===1.34,'solid floor at entry lip')
+   }
+   check(!qa.nearby(p).length&&qa.waterAt(p.x,p.z)<-29&&qa.ground(-7,-21)===-29&&qa.ground(-25.5,1.8)===-29,'open pits')
    if(hz===60)qa.drawWorld()
    const v=(...args)=>p.clone().set(...args)
    check(abs(qa.range(v(0,1.5,6),v(0,0,-1))-5.26)<.02,'tree contact')
-   check(abs(qa.range(v(-5,5,-14),v(0,0,-1))-5.6)<.03,'chasm wall')
+   const {inner,outer,y:base}=hub.plan.tier
+   check(base<-.4&&hub.tree.position.y===base&&qa.ground(0,0)===base,'lowered tree and roots')
+   for(let i=0;i<16;i++){
+     const a=i*PI/8,dx=Math.cos(a),dz=Math.sin(a)
+     for(const f of [-.25,0,.25,.5,.75,1,1.25]){
+       const r=inner+f*(outer-inner),h=base*(1-Math.max(0,Math.min(1,f)))
+       const x=dx*r,z=dz*r
+       check(abs(qa.ground(x,z)-h)<.001,'tier and splayed rim')
+       check(abs(qa.range(v(x,2,z),v(0,-1,0))-(2-h))<.001,'surface impact on tier')
+     }
+     const rr=(inner+outer)/2
+     check(abs(qa.range(v(5*dx,base/2,5*dz),v(dx,0,dz))-(rr-5))<.001,'horizontal rim impact')
+   }
+   check(abs(qa.range(v(-7,5,-21),v(0,0,-1))-14.672)<.03,'chasm wall')
+   check(abs(qa.range(v(0,5,6),v(0,1,0))-12.98)<.03,'raised ceiling')
+   // Probe both sides of the joint, including the approach to the flat turn.
+   const [low,high]=ramp, [x,z]=high.pts[2], [u,w]=high.pts[3]
+   check(hypot(low.pts[1][0]-x,low.pts[1][1]-z)<1e-6,'shared switchback corner')
+   for(const f of [.01,.25,.5,.75,.99]){
+     for(const [deck,side] of [[low,-1],[high,1]]){
+       const a=x+(u-x)*f+side*.01,b=z+(w-z)*f-side*.01
+       check(abs(qa.ground(a,b)-deck.height(a,b))<.001,'continuous switchback surface')
+     }
+   }
+   // Check the full usable width of each descent, including both level seams.
+   for(const deck of ramp.slice(4,6)){
+     const [a,b,,d]=deck.pts
+     for(const along of [0,.001,.5,.999,1]){
+       for(const across of [.08,.5,.92]){
+         const [x,z]=a.map((v,i)=>v+(b[i]-v)*across+(d[i]-v)*along)
+         check(abs(qa.ground(x,z)-deck.height(x,z))<.001,'lower ramp support')
+       }
+     }
+   }
    check(qa.eq.deploy(),'turret on entry deck')
    tick(1.2)
    check(abs(qa.eq.turret.root.position.y-1.34)<.02,'turret support')
-   qa.keys.KeyW=true;tick(1.08);qa.keys.KeyW=false;tick(.33)
-   check(g.grounded&&abs(p.y)<.005&&p.z<8,'default heading lands on the dais')
-   walk(4.1,-6.38,0);walk(6.41,-7.38,0);walk(7.33,-6.78,0)
-   walk(14.53,.61,2.1);walk(15.75,1.86,2.1);walk(18.69,-1,2.1);walk(17.47,-2.25,2.1)
-   walk(12.21,-7.66,4.2);walk(11.88,-9.72,4.2);walk(13.49,-11.28,4.2)
-   walk(12.21,-7.66,4.2);walk(17.47,-2.25,2.1);walk(18.69,-1,2.1)
-   walk(15.75,1.86,2.1);walk(14.53,.61,2.1);walk(7.33,-6.78,0);walk(6.41,-7.38,0)
-   walk(3.66,-6.1,0);walk(-6.64,-5.8,0);walk(-12.4,-7.8,0);walk(-15.22,-9.27,0)
-   walk(-9.55,-5.15,0);g.yaw=PI;qa.keys.KeyW=true;tick(3.6)
+   qa.keys.KeyW=true;tick(1.72);qa.keys.KeyW=false;tick(.33)
+   check(g.grounded&&abs(p.y)<.005&&p.z<22,'default heading lands on the dais')
+   walk(3,14,0);walk(3,8,base);walk(6,0,base)
+   walk(14,0,0);walk(8,-13,0)
+   const route=[
+     [14.88,-18.26,0],[15.82,-17.29,0],[25.83,-7.01,2.1],[26.98,-5.83,2.1],
+     [30.24,-9,2.1],[29.09,-10.18,2.1],[21.42,-18.06,4.2],[21.22,-20.24,4.2]
+   ]
+   for(const step of route)walk(...step)
+   walk(24.51,-23.45,4.2)
+   for(const step of route.reverse())walk(...step)
+   walk(6.65,-11.1,0);walk(-12.1,-10.56,0);walk(-22.57,-14.2,0);walk(-27.7,-16.87,0)
+   walk(-14,-9,0);walk(-10,9,0)
+   // Approach from the tree, take the single turn, enter the lower passage and return.
+   const descent=[[-7.5,17.21,0],[-11.9,17.21,0],[-16.19,17.21,-1.3],[-21.48,17.21,-2.6],
+     [-24.6,21.16,-3.9],[-27.35,24.63,-5.2],[-30.07,28.08,-5.2]]
+   for(const step of descent)walk(...step)
+   check(!hint.textContent.includes('Return'),'lower passage distinct from summit gate')
+   for(const step of descent.reverse())walk(...step)
+   walk(-10,9.5,0);walk(-17.38,-9.37,0);g.yaw=PI;qa.keys.KeyW=true;tick(3.6)
    check(g.grounded&&qa.state.interior===hub&&abs(p.y-1.34)<.001&&!qa.passage.busy,'chasm recovery')
-   walk(1.7,8,0)
+   qa.keys.KeyW=false;tick(.3)
+   walk(10,19,0);walk(1.7,21.9,0)
    g.yaw=PI;qa.keys.KeyW=true;tick(.8);qa.keys.KeyW=false;tick(.2)
    check(g.canClimb&&hint.textContent.includes('Climb'),'entry lip')
    key();tick(1.3)
    check(g.grounded&&abs(p.y-1.34)<.005,'climb onto balcony')
-   walk(0,29.4,1.34)
+   walk(0,43,1.34)
+   check(!hint.textContent.includes('Return'),'old gate position has no prompt')
+   walk(14.4,43,1.34)
    check(hint.textContent.includes('Return'),'way out')
    key();tick(1.3)
    check(qa.state.scene===scene&&qa.eq===field&&!qa.state.interior&&!qa.passage.busy&&abs(p.y-84.075)<.01&&!qa.eq.turret,'summit restored')

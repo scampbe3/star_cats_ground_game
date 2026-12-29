@@ -1,12 +1,16 @@
 import {switchback} from './ramp.js'
-import {skylight} from './skylight.js'
+import {descent} from './descent.js'
+import {dais} from './dais.js'
+import {wallRelief,vault} from './armour.js'
+import {outline,creepers,overheadIvy} from './growth.js'
+import {skylight,well} from './skylight.js'
 import {cornice} from './cornice.js'
 import {shafts} from './shafts.js'
 import * as T from 'three'
 import {weatherTexture} from '../coast-air.js'
 import {glowMap, toolkit} from '../crosscut/kit.js'
 const V=(...v)=>new T.Vector3(...v)
-function palette(){
+export function palette(){
  let seed=385
  const field=weatherTexture(()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const mat={}
@@ -50,7 +54,7 @@ function palette(){
        
        float edge=pow(1.-abs(dot(normalize(vViewPosition),normal)),4.);
        outgoingLight+=vec3(.012,.007,.008)*edge+diffuseColor.rgb*.047;
-       float fade=smoothstep(-9.6,-.75,pMetal.y)*.986+.014;
+       float fade=smoothstep(-14.,-4.7,pMetal.y)*.986+.014;
        outgoingLight*=vec3(fade,fade,fade+.026*(1.-fade));
        #include <opaque_fragment>
      `)
@@ -66,10 +70,20 @@ export function room(scene,ivy){
  const arch=new T.Group();scene.add(arch)
  const mat=palette(),kit=toolkit(arch,mat)
  const stemMat=new T.MeshPhongMaterial({color:0x543524,shininess:7})
- const A=[-22,9],B=[-11.92,-19.6],C=[5.4,-19.6],D=[20,-4.6],E=[20,12]
- const perim=[A,B,C,D,E,[9.2,19],[9.2,31],[-9.2,31],[-9.2,19]]
- const pit=-29, high=4.2, leftT=19.48
- const doors=[[leftT,0,6.12,3.26],null,[11.6,high,4.93,2.51]],doorways=[]
+ // Widen the chamber around the roots, preserving the shape of the climb lip.
+ const scale=1.82,entryShift=14
+ const expand=([x,z])=>[x*scale,z*scale]
+ const balcony=([x,z])=>[x,z+entryShift]
+ const [A,B,C,D]=[[-22,9],[-11.92,-19.6],[5.4,-19.6],[20,-4.6]].map(expand)
+ const front=[[-9.2,18.49],[1.4,10.34],[12.58,7.5],[20,7.5]].map(balcony)
+ const rear=[[20,31],[-16.6,31],[-16.6,20.9]].map(balcony)
+ const gatePos={x:14.4,z:rear[0][1]-.5}
+ const arrival={x:7.3,z:13.25+entryShift}
+ const entry=[...front,...rear]
+ const perim=[A,B,C,D,front[3],...rear]
+ const pit=-29, high=4.2, leftT=19.48*scale, rightT=19
+ const doors=[[leftT,0,6.12,3.26],null,[rightT,high,4.93,2.51]],doorways=[]
+ doors[7]=[14.8,-5.2,5.48,2.85]
  function slab(pts,y0,y1,m='floor',bevel=.035){
    const g=kit.poly(pts.map(([x,z])=>[x,-z]),y0,y1,m,bevel)
    g.rotation.x=-Math.PI/2
@@ -96,11 +110,16 @@ export function room(scene,ivy){
    const v=sill.clone().addScaledVector(along,side).addScaledVector(inward,depth)
    return [v.x,v.z]
  }
- const raised=[landing(-5.46,0),landing(-5.18,3.65),[-11.42,-3.52],[-8.58,-1.24],[-8.89,3.79],[-7.52,7.4],[-.45,10.6],[9.2,19]]
- const bank=[landing(5.48,0),landing(4.93,3.45),[-10.61,-9.86],[-7.92,-8.65],[-2.22,-8.65],[2.98,-9.56],[5.4,-11.88],C]
- const core=[raised[0],...bank,D,E,...raised.slice(1).reverse()]
- slab(core,pit-.5,-.24,'side',0).userData.sunMask=true
- slab(core,-.24,0,'floor',.017)
+ // Anchor the last corner to the balcony so the floor continues under
+ // the climbable lip, even where the left chasm meets the approach.
+ const raised=[landing(-6.6,0),landing(-6.2,4.6),...[
+   [-11.42,-3.52],[-8.58,-1.24],[-8.89,3.79],[-7.52,7.4]
+ ].map(expand),balcony([-.8,12.05]),balcony([9.2,19])]
+ const bank=[landing(6.6,0),landing(6.1,4.4),...[
+   [-10.61,-9.86],[-7.92,-8.65],[-2.22,-8.65],[2.98,-9.56],[5.4,-11.88]
+ ].map(expand),C]
+ const core=[raised[0],...bank,D,front[3],balcony([20,12]),...raised.slice(1).reverse()]
+ const tier=dais({core,kit,scale,slab,pit})
  slab(perim,pit-.5,pit,'black',0)
  const rake=(a,b,y,h)=>{
    const x=a[0],z=a[1],yaw=-Math.atan2(b[1]-z,b[0]-x)
@@ -120,30 +139,29 @@ export function room(scene,ivy){
      }
    }
  }
- shafts({slab,line,rake,arch,kit,toolkit,mat,bank,raised,ivy})
- const front=[[-9.2,18.49],[1.4,10.34],[12.58,7.5],[20,7.5]]
- const entry=[...front,E,...perim.slice(5)]
+ const lower=descent({slab,line,arch,mat,toolkit,ivy,pit,rim:raised.slice(5,7),wall:[rear[2],A],door:doors[7]})
+ shafts({line,rake,arch,toolkit,mat,bank,raised,ivy,mouth:lower.mouth})
  slab(entry,pit-.01,1.34)
- line(front,1.342,.074)
- for(let i=1;i<front.length;i++)rake(front[i],front[i-1],1.34,1.34)
- line(front.map(([x,z])=>[x,z+.38]),1.343,.062,'seal')
- line(front.map(([x,z])=>[x,z+.48]),1.343,.021,'copper')
- const ramp=switchback({slab,line,rake,ivy,arch,mat,toolkit,C,D})
- for(const [r,k,m] of [[6.51,.02,'seal'],[6.55,.021,'copper'],[7.12,.022,'seal'],[7.94,.03,'seal'],[7.99,.012,'bronze']]){
-  const q=kit.mesh(new T.RingGeometry(r,r+k,180),m);q.rotation.x=-Math.PI/2;q.position.y=.007;q.userData.trim=true
- }
- shadow(0,0,0,5.9,5.9,0,.96);shadow(0,0,0,3.9,3.9,0,.94)
- shadow(3.55,0,.72,7.1,1.31,.23,.92)
- shadow(2.72,0,1.08,3.41,.79,.18,.86)
- kit.flare(1.17,.013,-.05,10.7,8.51,0xff9a45,.33,true)
- kit.flare(1.35,.014,.06,5.25,4.45,0xffbc73,.3,true)
- kit.flare(1.85,1.355,10.96,4.8,1.7,0xff9945,.18,true)
+ const lip=[rear[2],...front]
+ line(lip,1.342,.074)
+ for(let i=1;i<lip.length;i++)rake(lip[i],lip[i-1],1.34,1.34)
+ line(lip.map(([x,z])=>[x,z+.38]),1.343,.062,'seal')
+ line(lip.map(([x,z])=>[x,z+.48]),1.343,.021,'copper')
+ const ramp=switchback({slab,line,rake,ivy,arch,mat,toolkit,C,D,rightT,high})
+ ramp.push(...lower.surfaces)
+ shadow(0,tier.y,0,5.9,5.9,0,.96);shadow(0,tier.y,0,3.9,3.9,0,.94)
+ shadow(3.55,tier.y,.72,7.1,1.31,.23,.92)
+ shadow(2.72,tier.y,1.08,3.41,.79,.18,.86)
+ kit.flare(1.17,tier.y+.013,-.05,10.7,8.51,0xff9a45,.33,true)
+ kit.flare(1.35,tier.y+.014,.06,5.25,4.45,0xffbc73,.3,true)
+ kit.flare(1.85,1.355,10.96+entryShift,4.8,1.7,0xff9945,.18,true)
  skylight({kit,mat,perim})
+ overheadIvy(ivy,vault({arch,mat,toolkit}))
  const trimTargets=cornice({arch,mat,toolkit,perim})||[]
  function wall(a,b,index,door){
    const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),u=[dx/L,0,dz/L]
    const t=door?door[0]:L/2,y=door?door[1]:0,w=door?door[2]:0,h=door?door[3]:0
-   const left=-t,right=L-t,lo=pit-.6-y,hi=15.6-y
+   const left=-t,right=L-t,lo=pit-.6-y,hi=well.y+.8-y
    const group=new T.Group();group.rotation.y=-Math.atan2(dz,dx);group.position.set(a[0]+u[0]*t,y,a[1]+u[2]*t);arch.add(group)
    const {poly,beam,mesh,flare}=toolkit(group,mat)
    function panel(l,r,b,t,z,m,d=.085,bv=.014){
@@ -162,6 +180,11 @@ export function room(scene,ivy){
       return hit&&hit.distance<2.1?2.012-hit.distance-offset:0
     }
     ivy.patch(x0.toArray(),u,UP,pts,size,seed+index*48+7,conform)
+   }
+   // Taper both sides of a branching runner. Each leaf still conforms to
+   // the actual armour, including where the vine crosses the cornice.
+   function runner(seed,...points){
+     foliage(outline(points),.32,.43,seed)
    }
    // Stem positions are wall-local, with heights relative to the door mantle.
    function trail(points,seed){
@@ -214,7 +237,7 @@ export function room(scene,ivy){
      flare(0,.14,-5.6,5,1.33,0xec7313,.21)
      const glow=new T.PointLight(0xff8a48,big?4:3.4,5,1.7);glow.position.set(0,h-.09,.22);group.add(glow)
    }else panel(left-.06,right+.06,lo,hi,0,'wall',.69,0)
-   if(index>=3){
+   if(index>=3&&!door&&L>7){
      const k=left+L*.23
      poly([[left,lo],[k,lo],[k+2.06,6.45],[k+4.7,8.36],[k+5.3,9.15],[left,9.58]],.00,.19,'seal')
      poly([[left,lo],[k-.17,lo],[k+1.89,6.58],[k+4.19,8.32],[left,9.15]],.12,.38,'metal')
@@ -222,6 +245,8 @@ export function room(scene,ivy){
      poly([[k-.7,1.62],[k+1.28,6.36],[k+1.58,6.46]],.37,.4,'copper',.004)
      poly([[right-.17,2.37],[right-.15,7.75],[left+3.2,8.66],[right-2.38,6.63]],.00,.19,'metal')
    }
+   wallRelief({poly,flare,index,y,left,right})
+   creepers(index,(seed,...points)=>foliage(outline(points),.32,.49,seed))
    if(index===0){
       // Old ivy on the left of the room trails down the shaft wall.
       const offset=-8.58
@@ -255,19 +280,42 @@ export function room(scene,ivy){
         [[-5.18,-.04],[-3.46,-.16],[-3.82,-1.44],[-2.59,-2.44],[-2.76,-2.74],[-3.82,-2.58],[-3.98,-3.28],[-4.82,-3.49],[-4.69,-2.21],[-5.26,-1.68]],.368,322)
    }
    if(index===1){
+      // Broken swags beneath the high band, visible beyond the tree crown.
+      runner(81,[-12,14.1,.12],[-8.4,13.28,.75],[-6.2,13.62,.51],[-4.6,12.74,.83],[-1,12.3,.36],[1.7,10.8,.05])
+      runner(82,[-8.4,13.6,.72],[-9.3,12.04,.64],[-8.56,11.3,.44],[-8.14,9.8,.58],[-6.88,8.5,.08])
+      runner(83,[-4.8,12.9,.51],[-4.08,11.84,.34],[-4.56,10.71,.16],[-4.28,9.9,.04])
       // Wall opposite the open pit. Unequal fingers leave most of the drop bare.
       foliage([[-8.62,8.69],[-7.33,9.6],[-6.62,8.79],[-5.29,9.43],[-3.61,8.98],[-2.68,8.06],[-.76,7.28],[-2.18,7.16],[-2.64,6.24],[-3.61,7.26],[-4.81,7.45],[-4.25,6.24],[-5.46,5.58],[-5.94,4.24],[-5.9,3.46],[-6.36,2.51],[-6.46,3.88],[-7.22,4.46],[-7.72,5.99],[-8.6,5.11]],.09,.395,75)
       foliage([[3.02,-3.64],[3.49,-1.48],[3.83,1.21],[5.2,2.12],[5.59,3.91],[6.83,4.26],[7.04,6.6],[8.64,7.75],[8.65,-1.46],[7.49,-.38],[6.54,-1.21],[6.06,.48],[5.03,-.99],[4.99,-2.37],[4.29,-2.09],[3.51,-3.53]],.05,.414,47)
    }
    if(index===2){
+      // Let one strand cross the folded band beside the skylight.
+      runner(94,[-11.9,13.64,.06],[-10.33,12.88,.58],[-10.47,11.96,.68],[-9.35,11.52,.45],[-9.67,10.24,.89],[-8.3,9.06,.81],[-6.64,8.84,.53],[-5.46,7.56,.16],[-5.61,6.88,.05])
+      runner(95,[-8.6,9.53,.45],[-8.81,8.22,.61],[-9.98,7.33,.44],[-9.65,6.11,.23],[-10.03,4.72,.05])
+      runner(96,[-8.69,9.28,.63],[-6.94,9.48,.32],[-5.39,9.06,.33],[-4.21,9.59,.06])
+      runner(90,[14.9,10.2,.08],[12,9.36,.5],[10.62,9.66,.75],[8.6,8.64,1.12],[8.12,7.1,.76],[6.5,6.82,.63],[5.36,5.74,.16])
+      runner(91,[10.7,9.35,.5],[11.4,8.36,.76],[11.27,7.27,.33],[12.39,5.85,.52],[12.54,4.2,.09])
+      runner(92,[9,8.62,.68],[7.08,8.56,.43],[5.48,9.05,.29],[3.2,8.7,.06])
+      runner(93,[8.33,7.62,.59],[8.94,6.14,.49],[8.46,4.63,.18],[8.65,3.86,.04])
       foliage([[-4.25,.15],[-3.81,1.35],[-2.47,1.87],[-2.52,2.82],[-1.27,3.77],[.31,4.03],[1.25,4.71],[2.54,4.53],[3.44,4.93],[4.64,5.06],[5.77,6.44],[6.13,6.21],[5.83,5.29],[4.22,4.08],[4.05,3.04],[4.61,1.12],[5.35,.35],[3.31,.07],[2.6,1.23],[2.27,2.76],[1.61,3.17],[-.92,3.06],[-1.86,2.76],[-2.66,1.07],[-3.03,.12]],.37,.398)
+   }
+   if(index===7){
+      // A sweeping fork from the shaft wall to the buried lintel, with
+      // isolated tendrils hanging clear of the threshold and its lamps.
+      runner(101,[-10.3,15.7,.13],[-9.2,13.2,.87],[-9.52,11.04,1.13],[-8.44,9.87,.79],[-8.28,8.1,1.16],[-6.2,7.58,.92],[-5.12,5.96,.48],[-3.39,5.67,.81],[-1.15,3.53,.12])
+      runner(102,[-8.45,8.73,.73],[-8.66,6.65,.55],[-7.54,5.62,.89],[-7.68,3.36,.54],[-6.66,1.84,.3],[-7.1,.13,.08])
+      runner(103,[-7.93,10.44,.08],[-6.4,8.02,.58],[-4.7,8.36,.42],[-2.45,7.3,.25],[-1.9,6.4,.03])
+      runner(104,[-3.35,5.83,.45],[-3.21,4.18,.63],[-3.86,3.18,.38],[-4.24,1.6,.07])
+      runner(105,[.81,3.44,.08],[2.25,3.99,.56],[3.48,3.12,.72],[4.42,3.36,.65],[5.38,1.33,.75],[5.29,-.94,.4],[6.42,-3.29,.06])
+      runner(106,[4.42,3.41,.43],[5.77,4.15,.41],[6.93,3.8,.17],[7.99,4.38,.07])
+      trail([[-1.71,.92,.22],[-1.71,.51,.36,.34,.62],[-1.63,.28,.41,.29,-.68],[-1.78,.08,.44,.26,.28],[-1.76,-.19,.43,.19,-.41]],1122)
    }
  }
  perim.forEach((p,i)=>wall(p,perim[(i+1)%perim.length],i,doors[i]))
  // The inner face of the summit seal sits against the rear wall of
  // the entry balcony. Its amber seam is visible across the chamber.
  const seal=new T.Group()
- seal.position.set(0,1.34,30.8)
+ seal.position.set(gatePos.x,1.34,gatePos.z)
  arch.add(seal)
  const gate=toolkit(seal,{...mat,gateWine:mat.wine,dark:mat.deep,hull:mat.metal,trim:mat.bronze,plate:mat.blade,void:mat.black})
  gate.gate(0,0,4.8,3.8)
@@ -278,7 +326,8 @@ export function room(scene,ivy){
    brace([[2.61,.13],[2.44,2.71],[2.54,2.45],[2.65,.13]],-.18,-.14,'copper')
  }
  // Leaves on the lip of the entry balcony and an off-centre patch just inside.
- ivy.patch([0,1.37,0],X,F,[[-8.52,-18.36],[-6.85,-17.54],[-6.32,-16.99],[-5.72,-17.17],[-4.77,-16.25],[-4.12,-15.32],[-3.16,-15.44],[-2.75,-14.1],[-1.23,-13.63],[-1.51,-14.74],[-.59,-15.26],[.58,-14.72],[.34,-15.88],[-.77,-16.76],[-2.13,-16.49],[-2.34,-17.82],[-5.66,-18.64],[-6.22,-19.56],[-7.39,-19.18]],.374,290)
+ ivy.patch([-16.6,1.373,gatePos.z+.5],X,F,[[.27,4.5],[.54,1.71],[1.66,1.07],[.99,.17],[3.28,.03],[4.69,1.06],[3.36,1.24],[4.82,3.05],[5.62,3.26],[4.28,3.54],[2.03,2.09],[1.34,2.76]],.355,304)
+ ivy.patch([0,1.37,entryShift],X,F,[[-8.52,-18.36],[-6.85,-17.54],[-6.32,-16.99],[-5.72,-17.17],[-4.77,-16.25],[-4.12,-15.32],[-3.16,-15.44],[-2.75,-14.1],[-1.23,-13.63],[-1.51,-14.74],[-.59,-15.26],[.58,-14.72],[.34,-15.88],[-.77,-16.76],[-2.13,-16.49],[-2.34,-17.82],[-5.66,-18.64],[-6.22,-19.56],[-7.39,-19.18]],.374,290)
  arch.traverse(o=>{o.castShadow=!!o.userData.sunMask})
- return {arch,plan:{perim,core,front:entry,ramp,doorways}}
+ return {arch,plan:{perim,core,tier,front:entry,ramp,doorways,gatePos,arrival,entryShift,ceilingY:well.y}}
 }

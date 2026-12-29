@@ -1,5 +1,5 @@
 import {inQuay,quayEntry,cradleEntry,berthsEntry} from './quay-plan.js'
-import {dockX,dockY,dockZ,inPit} from './dry-dock/plan.js'
+import {dockX,dockY,dockZ,inPit,spawnWall} from './dry-dock/plan.js'
 import {MathUtils} from 'three'
 import {inBasin,craterFloor,inSinkhole} from './wastes-land.js'
 import {north} from './plains-plan.js'
@@ -21,7 +21,7 @@ const middle=[-113.89,24.05,-251,-1.39,-.1]
 const last=[-105.8,26.25,-259.77,-1.57,0]
 const port=[-97.8,26.7,-260.1,-.52,.31]
 export const home=[-96.66,38.53,-268.75,-.29,-.037]
-export const dockEntry=[dockX-4.3,dockZ+22.9,-.17,.065,dockY]
+export const dockEntry=[dockX-4.3,dockZ+spawnWall-5,-.16,.06,dockY]
 function dockRecovery(g,p){
  // A partial foothold at the lip or on machinery is not a safe landing.
  // Save the approach before Rose reaches the edge of either service pit.

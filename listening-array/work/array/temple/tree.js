@@ -30,7 +30,7 @@ function paper(){
  return tex
 }
 
-export function addTree(scene,ivy){
+export function addTree(scene,ivy,floorY){
  const rnd=random(5849),pos=[],rgb=[],norm=[],uv=[],idx=[]
  const group=new T.Group();group.name='Grotto • sycamore';scene.add(group)
  const white=new T.Color(0xfff8f3),dark=new T.Color(0x58342b),snap=new T.Color(0xd49958)
@@ -226,7 +226,7 @@ export function addTree(scene,ivy){
      const u=V(n.z,0,-n.x).normalize(),v=n.clone().cross(u)
      const angle=ir(.16,.95)*(leafID%2?-1:1)
      pt.addScaledVector(u,sin(angle)*size*.205).addScaledVector(v,-cos(angle)*size*.205)
-     ivy.leaf(pt.toArray(),n.toArray(),size,angle,leafID++)
+     ivy.leaf([pt.x,pt.y+floorY,pt.z],n.toArray(),size,angle,leafID++)
    }
    limb(nodes,5,1,'vine')
  }
@@ -234,5 +234,6 @@ export function addTree(scene,ivy){
  vein([[.32,5.02],[.68,5.33],[1.13,5.73],[1.48,6.065],[1.77,6.30],[2.0,6.64]],.87)
  tree.geometry.setDrawRange(0,Infinity)
  bake(group,'Dead ivy stem',new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+ group.position.y=floorY
  return group
 }

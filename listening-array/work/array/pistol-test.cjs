@@ -34,6 +34,13 @@ function checkFit(){
      for(let i=0;i<gun.count;i++)top=Math.max(top,v.fromBufferAttribute(gun,i).applyMatrix4(pistol.matrixWorld).y)
      const gap=bottom-top
      if(!(gap>.012&&gap<(blade?.06:.04)))throw Error('Idle pistol clearance '+gap+' with blade='+blade)
+     // The glove must clear the sight with the sword arm still relaxed.
+     if(blade){
+       const joint=name=>player.rig.getObjectByName(name).getWorldPosition(v.clone())
+       const elbow=joint('forearmR')
+       const angle=joint('armR').sub(elbow).angleTo(joint('handR').sub(elbow))*180/Math.PI
+       if(!(angle>167&&angle<178))throw Error('Idle sword elbow angle '+angle)
+     }
    }
  }
  // With the same breathing phase the torso should stay upright all the

@@ -1,8 +1,8 @@
 import * as T from 'three'
-export function shafts({line,rake,arch,toolkit,mat,bank,raised,ivy}){
- // Both cut edges descend uninterrupted to the bottom of the hub.
+export function shafts({line,rake,arch,toolkit,mat,bank,raised,ivy,mouth}){
+ // Break the rim and vertical plating where the descent meets the dais.
  const rims=[bank.slice().reverse(),raised.slice(0,-1)]
- for(const rim of rims){
+ for(const rim of [rims[0],[...rims[1].slice(0,6),mouth[0]],[mouth[1],...rims[1].slice(6)]]){
    line(rim,.002,.063)
    for(let j=1;j<rim.length;j++){
      const a=rim[j-1],b=rim[j]
@@ -28,7 +28,7 @@ export function shafts({line,rake,arch,toolkit,mat,bank,raised,ivy}){
    ivy.patch([a[0],.03,a[1]],[x,0,z],[z,0,-x],top,.39,seed)
    ivy.patch([a[0]-.105*z,0,a[1]+.105*x],[x,0,z],[0,1,0],fall,.35,seed+1)
  }
- spread(rims[1],5,
+ spread([mouth[1],raised[6]],0,
    [[.23,.13],[.87,.44],[1.15,1.27],[2.47,1.14],[3.22,2.12],[4.67,1.46],[5.36,2.08],[5.55,1.48],[6.91,1.62],[7.46,.76],[8.63,.59],[8.1,.29],[7.43,.02],[6.82,.27],[6.33,-.012],[4.12,-.01],[3.18,.37],[2.02,.04]],
    [[1.45,.02],[2.19,-.48],[2.62,.03],[4.07,0],[4.43,-1.07],[4.95,-.58],[5.21,-1.32],[5.6,-2.74],[5.94,-2.18],[5.93,-1.21],[6.71,-.46],[6.25,0]],855)
  spread(rims[0],3,

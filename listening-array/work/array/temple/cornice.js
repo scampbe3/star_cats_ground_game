@@ -1,10 +1,11 @@
 import * as T from 'three'
+import {well} from './skylight.js'
 
 // Sweep the armour around the room as one continuous section. Each station
 // is the intersection of the two adjoining offset walls, even at a return.
 export function cornice({arch,mat,toolkit,perim}){
   const {mesh,flare}=toolkit(arch,mat)
-  const base=[11.34,10.12,10.94,11.52,10.28,11.14,10.49,10.49,11.14]
+  const drop=[3.46,4.68,3.86,3.28,4.28,3.94,4.31,3.66]
   const n=perim.length
   const axes=perim.map(([x,z],i)=>{
     const [a,b]=perim[(i+1)%n]
@@ -17,7 +18,7 @@ export function cornice({arch,mat,toolkit,perim}){
   })
   function station(i,d,y){
     const [x,z]=perim[i], m=miters[i]
-    return [x+d*m.x, y===null?14.82:base[i]+y, z+d*m.y]
+    return [x+d*m.x, well.y+(y===null?.02:y-drop[i]), z+d*m.y]
   }
   const buffers={}
   function tri(m,a,b,c){
@@ -35,8 +36,8 @@ export function cornice({arch,mat,toolkit,perim}){
   ]
   // Sparse, tapered inlays terminate within a single plate, keeping
   // the shadow line and the folded edges unbroken across the corners.
-  const wine={0:[.32,.84],2:[.43,.9],4:[.14,.69],7:[.21,.87]}
-  const lamps={0:[.755,6],1:[.3,4],3:[.63,5],6:[.28,4],8:[.42,5]}
+  const wine={0:[.32,.84],2:[.43,.9],4:[.14,.69],6:[.21,.87]}
+  const lamps={0:[.755,6],1:[.3,4],3:[.63,5],5:[.28,4],7:[.42,5]}
   for(let i=0;i<n;i++){
     const j=(i+1)%n,u=axes[i],normal=normals[i]
     for(let k=0;k<section.length-1;k++){

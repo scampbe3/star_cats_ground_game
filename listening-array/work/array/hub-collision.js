@@ -21,35 +21,36 @@ function polygon(pts,height){
  return {sides,contains,height,normal}
 }
 
-// All decks are cut from the same polygons as the art. In particular the
-// two runs share just one flat return. No box spans the V between them.
-export function hubCollision({perim,core,front,ramp,doorways}){
+// Both ramp routes supply the same planes for rendering and physical support.
+export function hubCollision({perim,core,tier,front,ramp,doorways,ceilingY}){
  const decks=[],faces=[],roofs=[]
+ const {inner,outer,y:low}=tier,rise=-low/(outer-inner)
  function deck(pts,height){
    const floor=polygon(pts,height)
    decks.push(floor)
    for(const side of floor.sides)faces.push({...side,top:height,bottom:pit})
+   return floor
  }
- function wall(a,b,low=pit,high=16,offset=0){
+ function wall(a,b,low=pit,high=ceilingY,offset=0){
    const side=edge(a,b)
    side.x-=side.dz*offset;side.z+=side.dx*offset
    faces.push({...side,bottom:low,top:()=>high})
  }
- deck(core,()=>0)
+ const dais=deck(core,()=>0)
  deck(front,()=>1.34)
  for(const {pts,height} of ramp)deck(pts,height)
  for(let i=0;i<perim.length;i++){
    const a=perim[i],b=perim[(i+1)%perim.length],side=edge(a,b)
    const door=doorways.find(o=>o.a===a)
    if(!door){
-     wall(a,b,pit,16,i===6?.34:i>=3?.28:0)
+     wall(a,b,pit,ceilingY,i===5?.5:i>=3?.28:0)
      continue
    }
    const {t,w,h,y}=door
    const pos=(u,d=0)=>[a[0]+side.dx*(t+u)+side.dz*d,a[1]+side.dz*(t+u)-side.dx*d]
    const k=w/2-(h>3?.78:.70)
-   wall(a,pos(-k),pit,16,.31);wall(pos(k),b,pit,16,.31)
-   wall(pos(-k),pos(k),y+h,16,.31)
+   wall(a,pos(-k),pit,ceilingY,.31);wall(pos(k),b,pit,ceilingY,.31)
+   wall(pos(-k),pos(k),y+h,ceilingY,.31)
    const l=pos(-k,-.33),r=pos(k,-.33),s=pos(k,5.68),q=pos(-k,5.68)
    wall(l,q);wall(q,s);wall(s,r)
    deck([l,r,s,q],()=>y)
@@ -64,12 +65,18 @@ export function hubCollision({perim,core,front,ramp,doorways}){
    }
    return surface
  }
- const floor=(x,z)=>support(x,z)?.height(x,z)??pit
+ function floor(x,z){
+   const r=hypot(x,z)
+   if(r<outer)return max(low,(r-outer)*rise)
+   return support(x,z)?.height(x,z)??pit
+ }
  function normal(x,z,out){
+   const r=hypot(x,z)
+   if(r>inner&&r<outer)return out.set(-rise*x/r,1,-rise*z/r).normalize()
    const deck=support(x,z)
    return deck?out.copy(deck.normal):out.set(0,1,0)
  }
- const ceiling=(x,z)=>roofs.find(cap=>cap.contains(x,z))?.height()??14.8
+ const ceiling=(x,z)=>roofs.find(cap=>cap.contains(x,z))?.height()??ceilingY
  // E can grab the 1.34 m entry balcony from the main floor. Intersect
  // the actual oblique edge at the player's x, then use the game's pull-up.
  function ledge(p,dir,maxDistance){
@@ -116,16 +123,21 @@ export function hubCollision({perim,core,front,ramp,doorways}){
      if(y<f.bottom-pad||y>f.top(x,z)+pad)continue
      best=dist;out?.set(nx*dir,0,nz*dir)
    }
+   // The core's top plane ends at the lip. The lower disc and conical
+   // return replace it for camera, weapon and ground contact rays.
    for(const deck of decks){
      const n=deck.normal,rate=d.dot(n)
      if(rate>=-1e-8)continue
      const distance=((deck.height(p.x,p.z)-p.y)*n.y+pad)/rate
-     if(distance>=0&&distance<best&&deck.contains(p.x+d.x*distance,p.z+d.z*distance)){
+     if(distance<0||distance>=best)continue
+     const x=p.x+d.x*distance,z=p.z+d.z*distance
+     if(deck===dais&&x*x+z*z<outer*outer)continue
+     if(deck.contains(x,z)){
        best=distance;out?.copy(n)
      }
    }
    if(d.y>0){
-     let cap=(14.78-pad-p.y)/d.y
+     let cap=(ceilingY-.02-pad-p.y)/d.y
      for(const roof of roofs){
        const t=(roof.height()-pad-p.y)/d.y
        if(t>=0&&t<cap&&roof.contains(p.x+t*d.x,p.z+t*d.z))cap=t
@@ -133,10 +145,31 @@ export function hubCollision({perim,core,front,ramp,doorways}){
      if(cap>=0&&cap<best){best=cap;out?.set(0,-1,0)}
    }
    const a=d.x*d.x+d.z*d.z,b=p.x*d.x+p.z*d.z
+   if(d.y<0){
+     const t=(low+pad-p.y)/d.y
+     if(t>=0&&t<best&&hypot(p.x+d.x*t,p.z+d.z*t)<=inner){best=t;out?.set(0,1,0)}
+   }
+   // Intersect r(t)^2 = (outer + (y(t)-pad)/rise)^2, taking the
+   // crossing from free space into the sloped face.
+   const radius=outer+(p.y-pad)/rise,dr=d.y/rise
+   const A=a-dr*dr,B=b-radius*dr,C=p.x*p.x+p.z*p.z-radius*radius
+   const delta=B*B-A*C
+   if(delta>0){
+     const root=sqrt(delta)
+     const t=B>0?-C/(B+root):(root-B)/A
+     const y=p.y+t*d.y-pad
+     if(t>=0&&t<best&&y>=low&&y<=0){
+       best=t
+       if(out){
+         const x=p.x+t*d.x,z=p.z+t*d.z
+         out.set(-rise*x,hypot(x,z),-rise*z).normalize()
+       }
+     }
+   }
    const disc=b*b-a*(p.x*p.x+p.z*p.z-(.74+pad)**2)
    if(a>1e-9&&b<0&&disc>0){
      const t=(-b-sqrt(disc))/a
-     if(t>=0&&t<best&&p.y+t*d.y>=0&&p.y+t*d.y<=7.52){
+     if(t>=0&&t<best&&p.y+t*d.y>=low&&p.y+t*d.y<=low+7.52){
        best=t;out?.set(p.x+d.x*t,0,p.z+d.z*t).normalize()
      }
    }
