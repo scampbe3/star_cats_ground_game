@@ -357,12 +357,8 @@ export function botany(scene,ground,trailX,coastEdge){
    if(x<-14.97&&abs(z+100)<4.08)return 0
    if(x>coastEdge(z)+.25||x<-24)return 0
    if(z<-170.65&&abs(x-2.1)<4.22)return 0
-   if(z<-42&&z>-70&&x<11.88&&x>-18)return 0
-   if(z<=-69.6&&z>=-80.15&&x>-12.13&&x<9.2)return 0
-   if(z< -80&&z>=-83.22&&x>-8.4&&x<5.4)return 0
-   if(z< -83.2&&z>=-86.83&&x>-6.8&&x<3.8)return 0
-   if(x>-8.22&&x<5.2&&z>-42.22&&z<.22)return 0
-   if(x>-4.24&&x<1.24&&z>-46.2&&z<4.28)return 0
+   if(z> -79.8&&z<.25&&x> -16.2&&x<(z< -41.8?11.3:5.3))return 0
+   if((z< -79&&z> -87.4||z>0&&z<=4)&&abs(x+1.5)<2.08)return 0
    if(z< -132.9&&z> -152&&x<9.4){
      if(z< -134&&z> -151&&x> -2.5&&x<6.7)return max(0,(abs(x-2.1)-3.2)*.55)
      return 0
@@ -443,11 +439,9 @@ export function botany(scene,ground,trailX,coastEdge){
    const {x,y,z}=camera.position
    camera.updateWorldMatrix(true,false)
    frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-   const inside=x>-6.62&&x<3.77&&z<-.13&&z>-41.87&&y<7.25
    for(const {x0,x1,z0,z1,mesh,farStart} of regions){
      const d=max(x0-x,x-x1,z0-z,z-z1)
-     // The hall's solid west wall occludes the strip directly behind it.
-     mesh.visible=d<154&&!(inside&&x1<0)&&frustum.intersectsBox(mesh.geometry.boundingBox)
+     mesh.visible=d<154&&frustum.intersectsBox(mesh.geometry.boundingBox)
      if(mesh.visible)mesh.geometry.setDrawRange(d>95?farStart:0,Infinity)
    }
  }

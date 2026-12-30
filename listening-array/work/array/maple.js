@@ -60,7 +60,8 @@ function grow(kit,x,y,z,h,seed){
  const map=p=>[x+h*p.x,y+h*p.y,z+h*p.z]
  const face=(q,c,m='wall')=>kit.face(q.map(map),c,m)
  const bark=[0x422831,0xba7547,0x6e4b32,0x4d2b27,0x875939,0x785637,0xb78764,0x4c3330,0x744125,0x946d45,0x493126,0x99573d]
- function wood(path,radii,n){
+ const soil=p=>kit.rootGround?Math.min(0,kit.rootGround(x+p.x*h,z+p.z*h)-y)/h:0
+ function wood(path,radii,n,trunk=false){
    let before,axis=v(0,0,1)
    for(let i=0;i<path.length;i++){
      const dir=path[Math.min(i+1,path.length-1)].clone().sub(path[Math.max(i-1,0)]).normalize()
@@ -70,7 +71,10 @@ function grow(kit,x,y,z,h,seed){
      const ring=[]
      for(let j=0;j<n;j++){
        const a=j*tau/n+i*.41,r=radii[i]*rnd(.75,1.13)*.88
-       ring.push(path[i].clone().addScaledVector(axis,r*cos(a)).addScaledVector(u,r*sin(a)))
+       const point=path[i].clone().addScaledVector(axis,r*cos(a)).addScaledVector(u,r*sin(a))
+       // Keep the open bottom of the trunk buried on the downhill side.
+       if(trunk&&i===0)point.y+=soil(point)
+       ring.push(point)
      }
      if(before)for(let j=0;j<n;j++){
        const k=(j+1)%n
@@ -80,18 +84,17 @@ function grow(kit,x,y,z,h,seed){
    }
  }
  const path=[[0,-.038,0],[0,.038,.014],[.045,.144,.032],[.013,.228,.076],[.015,.295,.148],[-.016,.389,.181],[-.042,.47,.164],[.002,.515,.241],[.032,.536,.316],[.042,.65,.34],[.069,.674,.394],[.072,.802,.388],[.084,.905,.444]].map(p=>v(...p))
- wood(path,[.15,.103,.072,.064,.058,.048,.046,.041,.032,.03,.024,.021,.006],12)
+ wood(path,[.15,.103,.072,.064,.058,.048,.046,.041,.032,.03,.024,.021,.006],12,true)
  for(let j=0;j<11;j++){
    const a=tau*j/11
    const p=(r,rise,b=0)=>{
      const tip=v(cos(a+b)*r,rise,sin(a+b)*r)
-     if(kit.rootGround&&r>.08){
-       const d=kit.rootGround(x+tip.x*h,z+tip.z*h)-y
-       tip.y+=Math.min(0,d)/h*Math.min(1,(r-.08)*10)
-     }
+     tip.y+=soil(tip)*Math.min(1,r/.14)
      return tip
    }
-   wood([p(.027,.143),p(.082,.059,.16),p(.142,.029,-.07),p(rnd(.18,.29),-.004,.22),p(rnd(.28,.355),-.026,.32)],[.038,.038,.024,.014,.003],5)
+   // The trunk leans away from the planting point. Bury each root's
+   // open first ring in the actual trunk section above the flare.
+   wood([path[2],p(.082,.059,.16),p(.142,.029,-.07),p(rnd(.18,.29),-.004,.22),p(rnd(.28,.355),-.026,.32)],[.038,.038,.024,.014,.003],5)
  }
  // Overlap drooping sprays below each branch so that both sides of
  // the crown have a ragged leaf silhouette when seen from the stairs.

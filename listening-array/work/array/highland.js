@@ -6,6 +6,7 @@ import {dryness,dryCrown,fanScale,weatherTrail} from './highland-foliage.js'
 import {fabric} from './fabric.js'
 import {patch} from './botany.js'
 import {cloudPine} from './cloud-pine.js'
+import {sprayQuad} from './tree-sprays.js'
 import {station,highlandGround as ground,driveDistance,vergeClearance} from './highland-plan.js'
 import {ridgeHouse} from './ridge-house.js'
 import {geology,strata,random} from './highland-stone.js'
@@ -72,31 +73,26 @@ function woodland(k,rnd){
    }
  }
  function crown(x,y,z,r){
-   const base=0x738f35
    const fan=fanScale(x,y,z)
-   // Consume the same random sequence even on bare branches. Later
-   // rocks and ground cover depend on it.
-   const leafFace=(points,color)=>{if(fan>.1)face(points,dryCrown(color,x,z),'iron')}
-   // Draw the leaf clusters in towards their twig as the crown thins.
    r*=fan
    for(let i=0;i<6;i++){
      const angle=i*2.4,reach=r*rnd(.14,.91)
-     const a=x+reach*cos(angle),b=z+reach*sin(angle),h=y+r*rnd(-.31,.27)
-     const w=r*rnd(.41,.68),top=[a+.17*w,h+.49*w,b],bottom=[a,h-.35*w,b]
-     const leaf=(v,u,d)=>[a+u*w*cos(v),h+d*w,b+u*w*sin(v)]
+     const pos=[x+reach*cos(angle),y+r*rnd(-.31,.27),z+reach*sin(angle)]
+     const w=r*rnd(.41,.68)
      for(let j=0;j<8;j++){
-       const t=j*PI/4,v=t+PI/4,P=leaf(t,1,.07*sin(3*t)),Q=leaf(v,1,.07*sin(3*v))
-       leafFace([top,Q,P],k.mul(base,rnd(.69,1.53)))
-       leafFace([bottom,P,Q],j%3?0x204539:0x364f29)
-       leafFace([P,Q,leaf(t+.31,1.12,rnd(.16,.45))],j%3?0x638d2c:0xc5ca43)
-       if(j%3===1)leafFace([leaf(t,.62,.22),leaf(v,.81,.11),leaf(t+.42,.94,.51)],j%2?0xd1d94e:0x9dc947)
+       // Keep the trail's seeded sequence intact on bare branches too.
+       const light=rnd(.78,1.43),rise=rnd(.13,.61)
+       if(fan<=.1)continue
+       const a=angle+j*PI/4,upper=j%2
+       const col=upper?(j===3?0xb8ce4d:0x88b449):0x49773c
+       const points=sprayQuad(pos,a,w*(1.36-.4*rise),w*.82,w*(upper?rise:-rise*.8),w*.21*sin(3*a))
+       face(points,dryCrown(k.mul(col,light),x,z),'broadSpray')
      }
    }
  }
  return (x,y,z,h,kind,rootGround)=>{
    if(!kind){
-     // Pine boughs are quads and their needle fans are triangles.
-     const pineFace=(pts,c)=>face(pts,pts.length===3?dryCrown(c,x,z):c,'iron')
+     const pineFace=(pts,c,m)=>m==='pineSpray'?face(pts,dryCrown(c,x,z),m):face(pts,c,'iron')
      cloudPine({face:pineFace,group(){},rootGround,fanScale},x,y,z,h,Math.round(x*131-z))
      return
    }
@@ -189,9 +185,8 @@ export function highland(solid,k,ivy,scene){
  if(solid)return plan(solid)
  const geo=geology(scene),material=maidenhair()
  const rnd=random(51352),bands=[],copse=fabric(scene,{})
- // Keep only a few groves in the frustum. Broad crowns, needles and
- // tapered branches all use a single vertex-coloured material per grove.
- const tree=woodland({...copse,face:(a,c)=>copse.face(a,c,'iron')},rnd)
+ // Cull the branches and both leaf materials in the same trail sections.
+ const tree=woodland(copse,rnd)
  const rim=geo.bank(),rock=strata(rim,rnd)
  for(const [s,d,h,type] of trees){
    const {x,z}=station(s,d)

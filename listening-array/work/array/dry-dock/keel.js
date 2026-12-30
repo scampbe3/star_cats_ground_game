@@ -16,7 +16,7 @@ const frames=[
  [20.70,11.27,.03,.095,.023,11.31]
 ]
 
-export function keel({T,armor,glow},strip,wingEdge){
+export function keel({T,armor,glow},strip){
  const {hull,plate,mantle,joint,trim,iron,seal,bronze,light,white,wine}=armor
  // A chamfered panel on a sloping surface. The vanes, vents and lights
  // share the rake of the skin under them, even on the rising bow.
@@ -104,12 +104,14 @@ export function keel({T,armor,glow},strip,wingEdge){
      for(const [l,r,m,d,e] of bottom)strip(p(l,d),p(r,e),c(r),c(l),m)
      strip(p(1),point(row,1,1,0),point(row,2,1,0),c(1),hull)
    }
-   // Slotted heat shields inside the swept wing edges.
+ }
+ // Emit these with the starboard blade so they share its hinge and mirror.
+ return function shields(wingEdge){
    for(let i=1;i<wingEdge.length;i++){
      const [x,y]=wingEdge[i-1],[end,h]=wingEdge[i]
      const skin=(u,z,d)=>{
        const along=u-.62*(z-2.62)
-       return new T.Vector3(along,y+(along-x)*(h-y)/(end-x)-d,z*side)
+       return new T.Vector3(along,y+(along-x)*(h-y)/(end-x)-d,z)
      }
      const count=Math.max(1,Math.round((end-x)/3)),pitch=(end-x-.84)/count
      for(let j=0;j<count;j++){

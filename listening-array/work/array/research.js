@@ -1,3 +1,4 @@
+import {ropeCamp,labStation} from './field-stations.js'
 import {sunhouse} from './sunhouse.js'
 import {river} from './river.js'
 import {lookout} from './lookout.js'
@@ -13,10 +14,12 @@ import {vault} from './vault.js'
 import {receiver} from './receiver.js'
 
 export function research(solid,k,ivy,scene){
+ ropeCamp(solid,k)
  crossing(solid,k,ivy)
  sunhouse(solid,k,ivy,scene)
  if(k)receiver(k)
  campus(solid,k,ivy,scene)
+ labStation(solid,k)
  const updates=[lookout(solid,k,ivy,scene),river(solid,k,ivy,scene),summit(solid,k,ivy,scene),highland(solid,k,ivy,scene),
   vault(solid,k,ivy,scene),k?archiveWater(scene):null,botanical(solid,k,ivy,scene),sluice(solid,k,ivy,scene),resonator(solid,k,ivy,scene)]
  return (t,cam,visitor)=>{for(const f of updates)f?.(t,cam,visitor)}

@@ -1,12 +1,12 @@
 import * as T from 'three'
-import {rearGate,sideGate,supports} from './plan.js'
+import {gateBays,stand,pitDepth,roofHeight} from './plan.js'
 
 // Use the same haze in the game and in the standalone inspection camera.
 export const dockFog=()=>new T.FogExp2(0x2e2129,.0065)
 
 // Bake soft pools from the actual fixtures once, rather than adding a
 // dynamic light for every triplet. Red is the deck, green the cornice
-// and blue the contact shade at the feet of the lifting columns.
+// and blue the contact shade under the repair lift.
 function bakeSpill(scene){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=512
@@ -29,6 +29,7 @@ function bakeSpill(scene){
  scene.updateMatrixWorld(true)
  scene.traverse(o=>{
    if(!o.isSprite)return
+   for(let p=o;p;p=p.parent)if(p.userData.moving)return
    const {x,y,z}=pos.setFromMatrixPosition(o.matrixWorld).sub(scene.position)
    if(y<4)pool(x,z,'#ff0000',.65*o.material.opacity,1.55+o.scale.x)
    if(y>10.9&&y<11.2){
@@ -38,10 +39,10 @@ function bakeSpill(scene){
      pool(x+6*Math.sin(yaw),z+6*Math.cos(yaw),'#ff0000',.34,2.9,11,yaw)
    }
  })
- for(const [x,z,yaw,s] of [rearGate,sideGate]){
+ for(const [x,z,yaw,s] of Object.values(gateBays)){
    pool(x+2.9*s*Math.sin(yaw),z+2.9*s*Math.cos(yaw),'#ff0000',.83,2.5*s,8*s,yaw)
  }
- for(const [x,z] of supports)pool(x,z,'#0000ff',1,2.1)
+ pool(stand.x,stand.z,'#0000ff',1,3.3,2.36)
  const t=new T.CanvasTexture(canvas)
  t.flipY=false
  return t
@@ -85,9 +86,10 @@ export function dockFinish(field,origin){
      s.uniforms.weather={value:field}
      s.uniforms.spill=spill
      s.uniforms.dockOrigin={value:origin}
+     s.uniforms.wellDepth={value:pitDepth}
      s.vertexShader='uniform vec3 dockOrigin; varying vec3 vDock;\n'+s.vertexShader.replace(
-       '#include <begin_vertex>','#include <begin_vertex>\nvDock=(modelMatrix*vec4(position,1.)).xyz-dockOrigin;')
-     s.fragmentShader='uniform sampler2D weather,spill; varying vec3 vDock;\n'+s.fragmentShader
+       '#include <begin_vertex>','#include <begin_vertex>\nvec4 localDock=vec4(position,1.);\n#ifdef USE_INSTANCING\nlocalDock=instanceMatrix*localDock;\n#endif\nvDock=(modelMatrix*localDock).xyz-dockOrigin;')
+     s.fragmentShader='uniform sampler2D weather,spill; uniform float wellDepth; varying vec3 vDock;\n'+s.fragmentShader
        .replace('#include <color_fragment>',`
          #include <color_fragment>
          vec3 p=vDock;
@@ -103,8 +105,7 @@ export function dockFinish(field,origin){
        `)
        .replace('#include <opaque_fragment>',`
          ${flat?`
-         // The deck and dome catch diffuse light only. The amber cove
-         // washes the outside of the dome and falls off toward the crown.
+         // Diffuse light on the deck and the upper shaft surrounds.
          float roof=smoothstep(16.,19.,p.y);
          float wash=roof*(1.-smoothstep(19.3,24.8,p.y));
          outgoingLight=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+
@@ -125,6 +126,13 @@ export function dockFinish(field,origin){
          #include <opaque_fragment>
        `)
      if(honed)burnish(s)
+     // Occlude by height below the deck, including the welder columns.
+     // Apply after the room haze so the lowest part stays completely black.
+     s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',`
+       #include <fog_fragment>
+       float shaftLight=1.-smoothstep(1.7,wellDepth*.74,max(-vDock.y,vDock.y-${roofHeight}));
+       gl_FragColor.rgb*=shaftLight*shaftLight;
+     `)
    }
    return m
  }

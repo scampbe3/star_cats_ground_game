@@ -1,3 +1,4 @@
+import {seedHouse,seedHousePlot} from './seed-house.js'
 import {outcrop,face} from './shore-ridge.js'
 import {weight,rim} from './common-bend.js'
 import {townX,townZ} from './plains-bend.js'
@@ -15,7 +16,7 @@ import {arid,stubbleStart,stubble,wash} from './badlands-plan.js'
 import {random} from './highland-stone.js'
 import {ground} from './heights.js'
 import {exposure,escarpment} from './plains-cliff.js'
-import {passN,farX,south,smooth,lipX,vanes,inland,tread,track,plainRoad} from './plains-plan.js'
+import {passN,farX,south,smooth,lipX,vanes,inland,tread,track,plainRoad,seedTrail} from './plains-plan.js'
 import {farmTurf,yard,plot} from './common-plan.js'
 import {patch} from './botany.js'
 import {cloudPine} from './cloud-pine.js'
@@ -56,7 +57,7 @@ const trees=[
  [-501,78.2,4.1,442],[-539,78.2,3.8,258],[-544,75.9,3.4,926],
  [-605,74.4,4.1,378],[-632,69.3,3.6,914],[-689,74.8,3.2,626],
  // Isolated groups mark the low folds in the new north pasture.
- [-97,-30,4.6,914],[-105,-35,3.3,35],[-123,-56,5.3,471],
+ [-97,-30,4.6,914],[-105,-35,3.3,35],[-127,-54,5.3,471],
  [-151,-45,5.6,122],[-156,-47,3.6,566],[-160,-44,4.4,31],
  [-198,-62,5.2,731],[-221,-47,5.7,842],[-225,-49,3.8,107],
  [-258,-68,3.4,111],[-268,-56,5.6,536,true],[-307,-61,4.8,119],
@@ -107,7 +108,7 @@ function fieldRanges(g,meadow,flowers,pick){
  return ranges
 }
 function sweep(scene){
- const cells=[]
+ const cells=[],discard=patch(true)
  let seed=14692
  const r=(a=0,b=1)=>a+(b-a)*((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const meadowEnd=930
@@ -158,8 +159,10 @@ function sweep(scene){
      const h=fit*(ear?.93:.68)*r(.78,1.26)*(1+.097*wave)*(1-.36*pasture)
      const w=r(1.26,1.85)*(.68+.32*fit)*(1-.56*dry)
      const yaw=r(-2,2),shade=r(1.01,1.36)+.076*wave
+     const trail=seedTrail(X,Z)
+     if(seedHousePlot(X,Z)||trail>.13)continue
      if(abs(X-oldDials[0][0])<.94&&abs(Z-oldDials[0][1])<.94)continue
-     pack.tuft(X,0,Z,w,h,yaw,tile,shade,ground)
+     pack.tuft(X,0,Z,w,h*(1-5.7*trail),yaw,tile,shade,ground)
    }
    const meadow=pack.count
    if(z0+size>360&&x1>=48&&x1-size<offsetX+93)dryTufts(pack,drySeed,x1,z0,size)
@@ -171,7 +174,7 @@ function sweep(scene){
      const line=sin(.154*z-.086*x+.89*sin(.164*x+.075*z))
      const drift=weight(X,Z)>.5?plainRoad(X,Z):abs(track(x)-z+1.26*sin(.22*x))
      if(r()<.043||line>.89&&sin(x*.153+z*.19)>-.38||drift>1.7&&drift<4.5&&r()<.83)
-       pack.poppies(X,0,Z,r(1.12,1.59),r,ground)
+       (seedHousePlot(X,Z)||seedTrail(X,Z)?discard:pack).poppies(X,0,Z,r(1.12,1.59),r,ground)
    }
    const mesh=pack.finish(scene,'Rolling Plains · Oats and poppies')
    mesh.castShadow=false
@@ -222,6 +225,7 @@ export function rollingPlains(solid,k,scene){
  })
  for(const [i,[x,z,angle,scale]] of oldDials.entries())
    sites.push([x,ground(x,z),z,angle,scale,i+1])
+ seedHouse(solid,k,scene,ground)
  dryGarden(solid,k)
  rockArch(solid,k)
  oreMine(solid,k)

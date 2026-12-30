@@ -57,7 +57,9 @@ async function journey(){
    check(beam&&slide&&fade&&swaps===1&&!last&&!qa.passage.busy,'complete transition')
    check(hub&&qa.state.scene!==scene&&qa.eq!==field&&p.y===1.34&&g.primary===selected,'local space and loadout')
    const {front,ramp,gatePos}=hub.plan
-   check(hypot(p.x,p.z)>28&&p.z>front[1][1]+2.5&&gatePos.x>12,'tree setback and offset entry')
+   check(hypot(p.x,p.z)>28&&p.z>front[1][1]+2.5,'tree setback')
+   check(abs(gatePos.x-(front[4][0]+front[5][0])/2)<.001&&gatePos.z===front[4][1]-.5,'entry centered on balcony wall')
+   check(abs(p.x-gatePos.x)<.001,'arrival aligned with the gate')
    check(abs(front[3][0]-front[0][0]-29.2)<.01&&front[4][1]===front[5][1]&&front[5][0]<-16,'fixed lip, flush gate wall and widened return')
    for(const x of [0,.5,1,1.5,2]){
      const [a,b]=x<front[1][0]?front:front.slice(1)
@@ -67,6 +69,27 @@ async function journey(){
    check(!qa.nearby(p).length&&qa.waterAt(p.x,p.z)<-29&&qa.ground(-7,-21)===-29&&qa.ground(-25.5,1.8)===-29,'open pits')
    if(hz===60)qa.drawWorld()
    const v=(...args)=>p.clone().set(...args)
+   // Probe the three passages two metres beyond their sills, in each wall's local axes.
+   const profiles=[[3.62,1.25/3.26],[3.19,.87/2.51],[3.74,.87/2.85]]
+   check(hub.plan.doorways.length===profiles.length,'three temple passages')
+   for(const [i,{a,b,t,w,h,y}] of hub.plan.doorways.entries()){
+     const [span,slope]=profiles[i],L=hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L
+     const x=a[0]+t*dx+2*dz,z=a[1]+t*dz-2*dx,inside=v(x,y+1,z)
+     check(abs(h-3.5)<.001&&abs(w-2*h*slope-span)<.001,'matching headers and original jamb angle')
+     check(qa.ground(x,z)===y&&abs(qa.range(inside,v(0,1,0))-(h-1))<.001,'passage headroom')
+     for(const s of [-1,1]){
+       check(abs(qa.range(inside,v(s*dx,0,s*dz))-(w/2-1.93*slope-.14))<.001,'passage side clearance')
+     }
+   }
+   // The switchback rises over an open shaft. Check the broad walk at
+   // several points around the bend, plus the void next to the landing.
+   for(const a of [-.59,-.3,0,.3,.59]){
+     const dx=Math.cos(a),dz=Math.sin(a)
+     check(qa.ground(18*dx,18*dz)===0&&qa.ground(20*dx,20*dz)===-29,'east walk and shaft')
+   }
+   for(const [x,z] of [[24,-3],[26,0],[21,10]]){
+     check(qa.ground(x,z)===-29&&qa.range(v(x,3,z),v(0,-1,0),10)===10,'open drop past the switchback')
+   }
    check(abs(qa.range(v(0,1.5,6),v(0,0,-1))-5.26)<.02,'tree contact')
    const {inner,outer,y:base}=hub.plan.tier
    check(base<-.4&&hub.tree.position.y===base&&qa.ground(0,0)===base,'lowered tree and roots')
@@ -85,6 +108,10 @@ async function journey(){
    check(abs(qa.range(v(0,5,6),v(0,1,0))-12.98)<.03,'raised ceiling')
    // Probe both sides of the joint, including the approach to the flat turn.
    const [low,high]=ramp, [x,z]=high.pts[2], [u,w]=high.pts[3]
+   for(const f of [.02,.5,.98]){
+     const [a,b]=low.pts[0].map((p,i)=>p+(low.pts[3][i]-p)*f)
+     check(qa.ground(a-.05,b-.05)===0&&abs(qa.ground(a+.05,b+.05)-low.height(a+.05,b+.05))<.001,'full switchback approach')
+   }
    check(hypot(low.pts[1][0]-x,low.pts[1][1]-z)<1e-6,'shared switchback corner')
    for(const f of [.01,.25,.5,.75,.99]){
      for(const [deck,side] of [[low,-1],[high,1]]){
@@ -127,15 +154,21 @@ async function journey(){
    walk(-10,9.5,0);walk(-17.38,-9.37,0);g.yaw=PI;qa.keys.KeyW=true;tick(3.6)
    check(g.grounded&&qa.state.interior===hub&&abs(p.y-1.34)<.001&&!qa.passage.busy,'chasm recovery')
    qa.keys.KeyW=false;tick(.3)
+   walk(10,19,0);walk(13.7,11,0);walk(16.4,0,0)
+   g.yaw=-PI/2;qa.keys.KeyW=true
+   for(let i=0;i<2*hz&&p.y> -2;i++)tick()
+   check(p.x>18&&!g.grounded&&p.y<=-2,'fall off the east walk')
+   qa.keys.KeyW=false;tick(2.6)
+   check(g.grounded&&qa.state.interior===hub&&abs(p.y-1.34)<.001&&!qa.passage.busy,'switchback shaft recovery')
    walk(10,19,0);walk(1.7,21.9,0)
    g.yaw=PI;qa.keys.KeyW=true;tick(.8);qa.keys.KeyW=false;tick(.2)
    check(g.canClimb&&hint.textContent.includes('Climb'),'entry lip')
    key();tick(1.3)
    check(g.grounded&&abs(p.y-1.34)<.005,'climb onto balcony')
-   walk(0,43,1.34)
-   check(!hint.textContent.includes('Return'),'old gate position has no prompt')
    walk(14.4,43,1.34)
-   check(hint.textContent.includes('Return'),'way out')
+   check(!hint.textContent.includes('Return'),'old gate position has no prompt')
+   walk(gatePos.x,43,1.34)
+   check(hint.textContent.includes('Return'),'return through centered entry')
    key();tick(1.3)
    check(qa.state.scene===scene&&qa.eq===field&&!qa.state.interior&&!qa.passage.busy&&abs(p.y-84.075)<.01&&!qa.eq.turret,'summit restored')
    qa.animate(g.time,qa.state.cam,qa.doors,false,p)

@@ -62,6 +62,23 @@ export function channelStacks(ground,solid,stone={tri(){}},trace=()=>{}){
      if(rand()<.63)stack(x,z+side*rand(1.3,3.7),r*.63,r*.74,-17,rand(4,9),.39,9,x)
    }
  }
+ // Turn the causeway beds around the east face of the headland. The
+ // channel scan runs along x, so it misses this north-south wall.
+ // Leave the inlet open below the projecting kitchen balcony.
+ const beds=[
+   [162.7,-319.2,4.7,3.7,1.22],[166.5,-319.7,3.7,4.1,.54],
+   [167.3,-315.8,3.8,4.2,1.86],[166.7,-311.1,3.4,4.1,2.33],
+   [164.3,-308.9,3.25,2.4,.27],[161.6,-304.6,2.3,4.5,-2.05],
+   [164.3,-298.3,3.7,3.2,.64],[167.2,-295.3,3.9,4.1,1.94],
+   [166.6,-290.7,3.8,4.8,2.45],[167.7,-285.3,4.1,4.4,1.63],
+   [166.9,-280.4,3.9,5.2,2.24],[166.3,-274.5,4.2,5.6,1.3],
+   [170.3,-318.2,2.5,3.1,-7.85],[169.9,-313.6,2.7,3.2,-9.7],
+   [170.2,-292.3,2.7,3.6,-6.57],[170.9,-281.8,2.8,3.4,-8.56]
+ ]
+ const roll=coastSeed(8669)
+ for(const [i,[x,z,w,d,top]] of beds.entries()){
+   stack(x,z,w,d,-17,top+17,-.36,9+i%3,i*1.73,stone.tri,roll)
+ }
 }
 
 export function stoneStacker(stone,trace,rand,solid,{contact,cover}={}){

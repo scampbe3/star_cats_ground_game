@@ -35,10 +35,10 @@ export function wallRelief({poly,flare,index,y,left,right}){
    }
    flare(x+s*width*1.6,13.44-y,.59,2.72,1.26,0xff7821,.2)
  }
- if(index<3||index===7){
-   course(left+.16,right-.16,11.27,.86)
-   if(index!==2)course(left+.26,right-.24,6.97,.36)
- }
+ // Use recessed joints on the returns too. A face-height overlay here
+ // would cut through the fluted ribs and the wine-coloured inlays.
+ course(left+.16,right-.16,11.27,.86)
+ if(index!==2)course(left+.26,right-.24,index===5?8.12:6.97,.36)
  if(index===0){
    rib(-27.4,1,-6.8,1.37,true)
    rib(-15.6,-1,-2.7,.98,false)
@@ -55,7 +55,7 @@ export function wallRelief({poly,flare,index,y,left,right}){
    rib(-10.38,1,-6.21,1.33,false)
    rib(8.35,1,-9.63,1.16,true)
  }else if(index!==6){
-   rib(right*.61,-1,2.19,1.12,index!==4)
+   rib(right*.61,-1,index===3?-6.25:2.19,1.12,index!==4)
    if(index===4){
      // A narrow echo of the summit lock on the adjoining return.
      panel([[-.73,9.94],[1.88,9.94],[1.32,4.38],[.47,3.29]],.12,'seal')
@@ -64,8 +64,8 @@ export function wallRelief({poly,flare,index,y,left,right}){
      panel([[1.17,8.74],[1.34,9.53],[1.07,5.11]],.195,'copper',.146)
      return
    }
-   // Stepped vent in the broad blank panel beside the entry.
-   const x=right*.06,h=index===3?4.74:5.08
+   // Lift the rear vent clear of the centered gate's lintel.
+   const x=index===5?-1.125:right*.06,h=index===5?6.08:4.74
    panel([[x-1.13,h+.91],[x+3.38,h+.91],[x+3,h-.22],[x-.67,h-.22]],.08,'seal')
    for(let i=0;i<5;i++){
      const l=x-.79+i*.76

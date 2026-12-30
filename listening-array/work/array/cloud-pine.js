@@ -1,12 +1,13 @@
 import {foreground} from './foreground.js'
+import {sprayQuad} from './tree-sprays.js'
 import {Vector3} from 'three'
 
 const tau=2*Math.PI,vec=(...p)=>new Vector3(...p)
 const bark=[0x352728,0x905338,0xc78051,0x653927,0x352729,0x955638,0x4b2f26,0xc57a48,0x36262a,0x875132,0x51312b,0xba844c]
-const needles=[0x566830,0x718030,0x4c6831,0x889231,0x365335]
+const needles=[0x415e39,0x58723d,0x38553c,0x687b37,0x304d3e]
+const tips=[0x81a144,0xb9b947,0x71934b,0x8daa4b,0x689246]
 
-// A bent leader and horizontal fans of shoots. Everything, down to the
-// needle tips, shares the same opaque static batch across the whole grove.
+// A bent leader and horizontal fans of shoots, batched across the grove.
 export function cloudPine(kit,x,y,z,h,seed=1,rootReach=Infinity){
  return foreground(()=>grow(kit,x,y,z,h,seed,rootReach))
 }
@@ -41,25 +42,25 @@ function grow(kit,x,y,z,h,seed,rootReach){
      last=ring
    }
  }
- // Pointed outer fans break the outline of each tuft. The underside stays
- // dark while the folded blades along its upper edge catch the sun.
+ // The lower fans hang into shadow. Roll and stagger the upper shoots
+ // to catch light above the pad, even when seen level with a branch.
  function tuft(p,r){
    if(kit.fanScale){
      r*=kit.fanScale(...world(p))
      if(r<.004)return
    }
    const a0=rnd(0,tau),tilt=rnd(-.16,.16)
-   const tip=(a,d,b)=>p.clone().add(vec(Math.cos(a)*d+.27*b,b+tilt*d*Math.cos(a),Math.sin(a)*d*.81).multiplyScalar(r))
-   const top=tip(0,.08,.39),bottom=tip(0,-.07,-.27),rim=[]
-   for(let j=0;j<10;j++)rim.push(tip(a0+tau*j/10,rnd(.64,1.09),rnd(-.17,.07)))
+   function fan(a,d,w,base,b,roll,color){
+     const points=sprayQuad([0,base*r,0],a,d*r,w*r,(b-base+tilt*d*Math.cos(a))*r,roll*r)
+     kit.face(points.map(([u,v,t])=>world(vec(p.x+u,p.y+v,p.z+.81*t))),color,'pineSpray')
+   }
    for(let j=0;j<10;j++){
-     const a=a0+tau*(j+.5)/10,b=rim[j],d=rim[(j+1)%10]
-     const point=tip(a,rnd(.85,1.18),rnd(.12,.42)),mid=tip(a,.5,.14)
-     skin([bottom,b,d],j%2?0x223832:0x364931)
-     skin([top,d,b],needles[j%5])
-     skin([b,d,point],j%3?0x49662c:0x85952c)
-     skin([mid,d,tip(a+.29,rnd(.8,1.21),rnd(.3,.61))],j%3?0xa8b93d:0xeebe43)
-     if(j%2===0)skin([mid,top,tip(a+.29,.64,rnd(.44,.67))],j%4?0xadb53e:0xeac34d)
+     const a=a0+tau*j/10,d=rnd(.97,1.29),w=rnd(.45,.67)
+     const low=rnd(-.34,.13),high=rnd(.09,.56),reach=rnd(.78,1.19),roll=rnd(-.23,.23)
+     const stagger=j%2?.33:rnd(.14,.5)
+     fan(a,d,w,.08,low,roll,needles[j%5])
+     fan(a+stagger,reach,w,.28+roll,high,-roll,tips[j%5])
+     if(!(j%2))fan(a-.27,d*.82,w*1.14,-.11,high-.07,roll,0x698738)
    }
  }
 

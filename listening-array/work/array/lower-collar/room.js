@@ -4,13 +4,20 @@ import {makeIvy} from '../temple/ivy.js'
 import {skylight} from '../temple/skylight.js'
 import {passage, hallFacet, opening} from './passage.js'
 import {windowKit,grate,door} from './fittings.js'
-import {hammer} from './hammer.js'
-import {ore} from './ore.js'
 import {shaft} from './shaft.js'
 import {palette} from './palette.js'
+import {boothX,upperGate,path,mid,outside} from './layout.js'
+import {farGallery} from './far-gallery.js'
+import {slidingGate} from './gates.js'
+import {controlBooth} from './booth.js'
+import {gallery,sunlight} from './gallery.js'
 const pi=Math.PI, tangent=Math.tan(pi/8)
 const oct=r=>Array.from({length:8},(_,i)=>{let a=i*pi/4-pi/8;return [Math.sin(a)*r/Math.cos(pi/8),-Math.cos(a)*r/Math.cos(pi/8)]})
-export const hi=14.5,wall=20.4,mid=-11.2,inside=5.76,outside=8.35
+export {mid,outside}
+export const hi=14.5,wall=20.4,inside=5.76
+// The rim start faces the shaft along the bisector of wall panels 4 and 5.
+// Cut across their shared corner to put the seal directly behind Rose.
+export const rimBay={face:4.5,radius:20.56,offset:.825}
 export function room(scene,well){
  const arch=new T.Group();scene.add(arch)
  const mat=palette(),kit=toolkit(arch,mat)
@@ -25,10 +32,10 @@ export function room(scene,well){
   g.rotation.x=-pi/2
   return g
  }
- function band(r,R,y,h,m,b=0,omit=-1,name=''){
+ function band(r,R,y,h,m,b=0,omit=[],name=''){
   const a=oct(r),f=oct(R)
   for(let i=0;i<8;i++){
-   if(i===omit)continue
+   if(omit.includes(i))continue
    const j=(i+1)%8
    slab([a[i],a[j],f[j],f[i]],y,h,m,b).name=name
   }
@@ -48,13 +55,14 @@ export function room(scene,well){
  }
  const aperture=opening(hi,mid,outside)
  band(hi,wall,0,.62,'floor',.008)
- band(hi-.025,hi+.09,.012,.07,'bronze',0,-1,'Pit rim')
+ band(hi-.025,hi+.09,.012,.07,'bronze',0,[],'Pit rim')
  band(hi+.09,hi+.16,.005,.04,'seal')
  band(hi+.185,hi+.201,.004,.03,'copper')
  band(hi-.05,hi+.025,-.18,.35,'metal')
  band(hi-.06,hi+.02,-.49,.044,'copper')
- band(wall-.24,wall,.15,.16,'seal')
- band(wall-.25,wall,.155,.044,'metal')
+ band(wall-.24,wall,.15,.16,'seal',0,[2])
+ band(wall-.25,wall,.155,.044,'metal',0,[2])
+ const gates=[]
  const threshold={x:-1.4,y:mid,h:3.16,head:.95,foot:1.93}
  shaft(arch,aperture,threshold)
  const vent=group(facet(7,hi,-3.85),0,-4.0485,.009)
@@ -64,9 +72,18 @@ export function room(scene,well){
  for(let i=0;i<8;i++){
    const w=tangent*wall
    const q=facet(i,wall,0),{poly,flare}=toolkit(q,mat)
-   poly([[-w,-.1],[w,-.1],[w,10],[-w,10]],-.64,0,'wall',0)
-   poly([[-w,.064],[-w,.902],[w,.902],[w,.064]],.003,.049,'side')
-   poly([[-w,.748],[-w,.80],[w,.80],[w,.748]],.05,.077,'edge')
+   if(i===0){
+     const observation=group(q,boothX,.42,0)
+     observation.name='Observation window'
+     windowKit(observation,mat,w,boothX)
+   }else if(i===2){
+     gates.push(slidingGate(arch,scene,mat,upperGate,path[2][1]-upperGate.z,w-upperGate.z,10,'Upper door'))
+   }else poly([[-w,-.1],[w,-.1],[w,10],[-w,10]],-.64,0,'wall',0)
+   for(const [l,r] of i===2?[[-w,upperGate.z-1.95],[upperGate.z+1.95,w]]:[[-w,w]]){
+     poly([[l,.064],[l,.902],[r,.902],[r,.064]],.003,.049,'side')
+     poly([[l,.748],[l,.80],[r,.80],[r,.748]],.05,.077,'edge')
+     if(i===2)poly([[l,0],[l,.155],[r,.155],[r,0]],0,.25,'metal',0)
+   }
    poly([[-w,6.46],[-w,6.55],[w,6.55],[w,6.46]],.023,.059,'seal')
    poly([[-w,9.95],[w,9.95],[w-.27,7.52],[-w+.27,7.52]],0,.57,'roof',.07)
    poly([[-w+.38,7.34],[w-.38,7.34],[w-.82,7.88],[-w+.82,7.88]],.13,.91,'metal',.026)
@@ -77,25 +94,37 @@ export function room(scene,well){
    blade([[-w+.21,.06],[-w+.81,.06],[-w+3.10,7.39],[-w+1.82,7.39]],.34,'metal')
    blade([[-w+1.94,3.58],[-w+3.32,6.60],[-w+4.93,7.15],[-w+2.92,7.15]],.14,'wine',.042)
    blade([[-w+2.48,4.76],[-w+5.6,7.36],[-w+4.02,7.36]],.295,'blade')
-   if(i===0){
-     const observation=group(q,-1.93,.42,.085)
-     observation.name='Observation window'
-     windowKit(observation,mat)
-   }
-   if(i===2){
-     const top=group(q,-4.15,0,.194)
-     top.name='Upper door'
-     door(top,mat)
-   }
-   const lights=i===2?[-.98,2.19,5.52]:[-5.34,-1.89,1.83,5.52]
+   const lights=i===2?[-.98,2.19,5.52]:
+     i===4?[-5.34,-1.2,2.94]:
+     i===5?[-3.4,1.06,5.52]:[-5.34,-1.89,1.83,5.52]
    for(const a of lights)lamp(q,a,.52,.084)
  }
+ // Return the wall panel, skirting and overhead rib across the corner.
+ // The ends of each strip run into the two angled walls at the same depth.
+ const bay=facet(rimBay.face,rimBay.radius,0)
+ const trim=toolkit(bay,mat)
+ function returnPanel(y,h,front,m,back=0){
+   const w=(wall-(rimBay.radius-front)*Math.cos(pi/8))/Math.sin(pi/8)+.025
+   trim.poly([[-w,y],[w,y],[w,h],[-w,h]],back,front,m,0)
+ }
+ returnPanel(-.08,9.95,0,'wall',-.46)
+ returnPanel(0,.155,.25,'metal')
+ returnPanel(.064,.902,.049,'side')
+ returnPanel(.748,.8,.077,'edge',.049)
+ returnPanel(6.46,6.55,.059,'seal')
+ returnPanel(7.64,9.95,.57,'roof')
+ returnPanel(7.34,7.88,.91,'metal')
+ returnPanel(7.42,7.46,.922,'copper',.906)
+ const arrival=group(bay,rimBay.offset,0,.087)
+ arrival.name='Rim entrance'
+ door(arrival,mat)
  // A complete mid-shaft walkway with bevelled inner and outer edges.
  band(inside,outside,mid,.25,'floor',.012)
  band(inside+.05,outside-.054,mid-.235,.56,'side')
- band(inside-.02,inside+.071,mid+.019,.083,'bronze',0,-1,'Ring rim')
- band(outside-.089,outside+.008,mid+.02,.064,'bronze',0,0)
- band(outside-.159,outside-.126,mid+.018,.04,'seal',0,0)
+ band(inside-.02,inside+.071,mid+.019,.083,'bronze',0,[],'Ring rim')
+ // Both the door landing and the bridge interrupt the outer edge.
+ band(outside-.089,outside+.008,mid+.02,.064,'bronze',0,[0,hallFacet])
+ band(outside-.159,outside-.126,mid+.018,.04,'seal',0,[0,hallFacet])
  band(inside+.162,inside+.192,mid+.018,.04,'copper')
  band(inside+.01,inside+.21,mid-.28,.178,'metal')
  band(inside+.114,outside-.149,mid-.781,.087,'copper')
@@ -159,8 +188,8 @@ export function room(scene,well){
  let seed=2223
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
  function vine(i,path,sz=.32,z=.54){
-   let face=facet(i,wall,0)
-   face.updateMatrixWorld()
+   const face=typeof i==='number'?(i===rimBay.face?bay:facet(i,wall,0)):i
+   face.updateWorldMatrix(true,false)
    const normal=new T.Vector3(0,0,1).transformDirection(face.matrixWorld)
    const curve=new T.CatmullRomCurve3(path.map(([x,y])=>face.localToWorld(new T.Vector3(x,y,z))))
    const count=Math.ceil(curve.getLength()/sz*2.65)
@@ -185,11 +214,22 @@ export function room(scene,well){
  vine(1,[[4.5,4.88],[4.04,5.37],[2.97,5.44],[1.98,4.56]],.33)
  vine(1,[[6.4,5.1],[7.34,3.1],[7,2.21],[6.18,.8]],.35)
  vine(0,[[-6.9,5.9],[-4.86,5.19],[-3.6,5.37],[-2.73,5.14]],.31)
+ // A few strands caught in the draft at the rim entrance. Keep the
+ // seam and all three mantle lamps clear when turning around at spawn.
+ vine(rimBay.face,[[-3.12,7.38],[-2.73,6.05],[-3.05,5.21],[-2.18,4.41],[-2.49,3.18],[-1.86,2.4],[-2.17,1.23]],.38,.16)
+ vine(rimBay.face,[[-2.73,5.04],[-2.01,4.79],[-1.18,4.86],[-.72,4.25],[.26,3.95],[.64,3.58]],.32,.15)
+ vine(rimBay.face,[[-2.13,4.44],[-1.67,3.78],[-1.74,3.17],[-1.14,2.86]],.27,.15)
  growth.patch([-10.84,.03,12.04],[1,0,0],[0,0,-1],[[-1.13,-2.1],[-.87,-1.6],[-.15,-1.93],[.19,-1.05],[1.38,-1.38],[1.08,-.94],[2.24,-.70],[1.29,-.45],[.47,-.48],[-.44,.26],[-.62,.37],[-1.36,.15],[-1.82,.51]],.29,20)
+ const updateBooth=controlBooth(arch,scene,mat,gates,lamp,vine)
+ gallery(arch,mat,lamp,vine)
+ const far=farGallery(arch,scene,mat,gates,lamp,vine,growth)
+ const drift=sunlight(arch,mat,far.slots)
+ function updateInstruments(time,stroke){
+   updateBooth(time,stroke)
+   far.update(time,stroke)
+   drift(time)
+ }
  growth.finish()
  skylight({kit,mat,perim:oct(21)},well)
- // Keep the ceiling socket, point and ore on the local axis of both rings.
- hammer(arch,mat)
- const drift=ore(arch,mat)
- return {arch,drift}
+ return {arch,mat,gates,updateInstruments}
 }

@@ -2,10 +2,9 @@ import {daylight,startMinutes,skyUniforms} from './daylight.js'
 import * as T from 'three'
 import {fabric} from './fabric.js'
 import {mountCrane} from './gate-crane.js'
-import {shell} from './array.js'
-import {hall} from './hall.js'
-import {witness} from './witness.js'
-import {entrance,entranceLight} from './entrance.js'
+import {shoreLight} from './clock-hall/light.js'
+import {station} from './clock-hall/station.js'
+import {harborLight} from './harbor-light.js'
 import {weatherLight} from './weather-room.js'
 import {research,researchVisible} from './research.js'
 import {bluffDetails} from './bluff-details.js'
@@ -17,6 +16,7 @@ import {ridge} from './highland-plan.js'
 import {fadeProps} from './shoulder.js'
 import {survey,townX,townZ,offsetX,offsetZ} from './plains-bend.js'
 import {longCommon} from './long-common.js'
+import {seedHouseLight} from './seed-house.js'
 import {rollingPlains} from './plains.js'
 import {washWind} from './badlands-wind.js'
 import {farmPoint,farmYaw,terraceY} from './wastes-land.js'
@@ -40,10 +40,7 @@ export function buildScene(scene,renderer){
  kit.onLampPower=onLampPower
  kit.lampPower=sky.lampPower
  kit.lampHalo=m=>{m.userData.lampHalo=true}
- shell(kit,ivy,flowers)
- const shafts=hall(scene,kit,ivy,flowers)
- const chamber=witness(scene,kit,ivy)
- entrance(kit,ivy)
+ station(null,kit,ivy)
  cloudbank(kit)
  const updateDistrict=district(null,kit,ivy,scene)
  bluffDetails(kit,ivy)
@@ -67,6 +64,11 @@ export function buildScene(scene,renderer){
  const local=new Set(['plainHomes','plainMarket','plainPump','plainCommon'])
  for(const [m,k] of runs){
    if(local.has(k))village.add(m)
+   if(k.startsWith('clock')&&/-(iron|shell|wall)$/.test(m.name))m.material=weathered(m.material.clone(),m.name.endsWith('-iron'))
+   if(k.startsWith('clock')&&k!=='clockRail'){
+     if(m.name.endsWith('-floor'))m.material=m.material.clone()
+     shoreLight(m,sky.direct)
+   }
    if(k==='plainRuin'){
      const [x,z]=farmPoint(0,0)
      m.geometry.rotateY(farmYaw).translate(x,0,z)
@@ -81,7 +83,8 @@ export function buildScene(scene,renderer){
    }else if((k==='lanternDocks'||k==='lanternRuin'||k==='plainMine'||k.startsWith('plainFort')||k==='plainBridges'||k.startsWith('oreLift')||k.startsWith('plainOldDial'))&&!m.name.endsWith('-lit')){
      m.material=weathered(m.material.clone(),m.name.endsWith('-iron'))
    }
-   if(m.name==='plainDesert-wall'||m.name==='plainMineRock-wall'||m.name==='plainDialSand-wall'){
+   if(k==='plainSeedHouse'&&!m.name.endsWith('-lit'))seedHouseLight(m)
+   if(m.name==='plainSeedStone-wall'||m.name==='plainDesert-wall'||m.name==='plainMineRock-wall'||m.name==='plainDialSand-wall'){
      m.material=new T.MeshLambertMaterial({map:rockMap,vertexColors:true})
      m.material.onBeforeCompile=shader=>{
        // Fabric UVs tile every six metres. Match the mesa projection.
@@ -90,9 +93,8 @@ export function buildScene(scene,renderer){
      }
    }
  }
- entranceLight(runs,sky.lampPower)
  weatherLight(runs,sky.direct,sky.lampPower)
- for(const [m,k] of runs)if(k==='witness'||k==='chamber')chamber.light(m,sky.direct)
+ harborLight(runs,sky.direct,scene)
  // Decorate the final materials, including site-specific light and wear.
  fadeProps(runs)
  const lowerCoast=scene.children.filter(m=>m.userData.lowerCoast)
@@ -137,17 +139,13 @@ export function buildScene(scene,renderer){
     townCamera.position.set(townZ-z,y,x-townX)
     updateCommon(t,townCamera)
     meadow(t,cam)
-    const inside=x>-6.62&&x<3.77&&z<-.13&&z>-41.87&&y<7.25
-    const visible=first||z<176&&z>-116
-    // Sightlines through the hall's two portals and the east clerestory.
-    const room=first||z>-110&&z<106
-    const enclosed=x>-16&&x<9.98&&z<-46&&z>-68&&y<7.55
     // Behind the high ridge the massif masks every building, including
     // the dam. Keep the west rim clear of this cut for views down the coast.
     const behindRidge=!first&&z< -677&&x>192&&x<325&&y>66
     // The cut exposes long views behind Rain Gate. Match the hanging
     // growth to the district instead of leaving ivy over open sea.
-    cityIvy.visible=first||(!behindRidge&&z< -38)
+    const offshore=x>10&&y>10&&z>=-118&&z<=28
+    cityIvy.visible=first||(!behindRidge&&(z< -46||offshore))
     for(const m of lowerCoast)m.visible=!behindRidge
     for(const [m,k] of runs){
       if(k.startsWith('oreLift')||k==='plainBridges'||k.startsWith('plainFort')||k==='plainQuarters'||k==='plainRuin'||k==='plainMine'||k==='plainMineTrim'||k==='plainMineRock'||k==='plainSurvey'){
@@ -165,11 +163,10 @@ export function buildScene(scene,renderer){
         continue
       }
       if(behindRidge){m.visible=false;continue}
-      // Long view through the open Array doorway includes the full
-      // Tide Lens silhouette. Keep the blades above the slotted roof.
+      // Keep both the stadium and the sea line in view from the station.
       m.visible=first||(k==='plainDesert'?z>160:k.startsWith('plain')?z> -208
        :k.startsWith('lens')?z>-116
-       :k==='wings'||k==='structure'?true
+       :k.startsWith('clock')?z>-340&&z<265
        :k==='cape'?z>-77
        :k==='southCape'?z>75&&z<968
        :k.startsWith('bowl')?z>55||y>22
@@ -177,22 +174,17 @@ export function buildScene(scene,renderer){
        :k.startsWith('exchange')?z>85
        :k.startsWith('cut')||k==='skimmers'?z>62||y>22
        :z>210?false
-       :k.startsWith('lantern')?z<-66
+       :k.startsWith('lantern')?z<-66||offshore
        :k==='bluff'?z< -112
        :/^(receiver|pumphut|sunhouse|viaduct|island|labNear|flora|bath|fork|sluice|vault|river|summit)/.test(k)?researchVisible(k,x,z)
        :k==='weather'?x< -63&&z< -230&&y>16
        :k==='underpass'?x<12&&(z< -168||inland>.05)
-       :k.startsWith('rain')?(z<-38||inland>.05)&&!inside&&!enclosed
+       :k.startsWith('rain')?(z<-38||inland>.05||offshore)
        :k==='cableCellReserve'&&spareCell?false
        :k.startsWith('cableCell')?z< -108&&z> -378&&x<98
-       :k.startsWith('cable')||k.startsWith('tap')||k==='plaza'||k==='crossings'||k==='westCut'?z<-46&&!enclosed
-       :k==='hall'||k==='details'?visible:k==='witness'?room
-       :k==='anteInterior'?z<-30&&z>-128
-       :k==='gatefront'?z<-30
-       :k==='cloudRooms'?z<-48:k.startsWith('cloud')?z<70&&!enclosed&&!inside:true)
+       :k.startsWith('cable')||k.startsWith('tap')||k==='plaza'||k==='crossings'||k==='westCut'?z<-46||offshore
+       :k==='cloudRooms'?z<-48:k.startsWith('cloud')?z<70:true)
     }
-    shafts(visible,t)
-    chamber.update(t,room)
     first=false
  }
  return {animate,runs,reefs,sunlight,onLampPower}

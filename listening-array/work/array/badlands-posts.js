@@ -1,3 +1,4 @@
+import {cableLookout} from './cable-lookout.js'
 import {foreground} from './foreground.js'
 import {onPlains} from './plains-bend.js'
 import {site,flight,railRun} from './badlands-sites.js'
@@ -693,6 +694,7 @@ function watchHouse(a){
 }
 
 export function washPosts(solid,k){
+ cableLookout(solid,k)
  k?.group('plainMine')
  for(const [s,t,y,build] of [[1239,33,5.55,toll],[1426,-4,8,checkpoint],[1774,17.3,plainY-.5,bridgeGate],
      [1211,-42,5.5,archToll],[1378,-64,22,spanPost]]){

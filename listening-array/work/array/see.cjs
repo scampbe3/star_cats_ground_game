@@ -23,8 +23,8 @@ const { chromium }=require('playwright-core'),path=require('node:path'),{pathToF
  await page.evaluate(()=>qa.start(1))
  await snap('interior')
  await page.evaluate(()=>qa.start(2))
- await snap('witness')
- for(const [name,x,y,z,yaw,pitch] of [['near',-1.5,0,8.6,0,.098],['harp',.72,1.4,-11,.42,.145],['sea',2,1.4,-17,-1.6,-.09],['back',-1.5,1.4,-39,0,.075],['threshold',-1.5,1.4,-46,0,.24],['westgallery',-12.04,4.4,-52,-1.14,.02],['meadow',14,0,14,.39,.13],['flank',22,0,-36,.76,.39]]){
+ await snap('tram')
+ for(const [name,x,y,z,yaw,pitch] of [['near',-1.5,0,8.6,0,.098],['tree',-4,1.4,-20,-.62,-.19],['sea',2,1.4,-17,-1.6,-.09],['back',-1.5,1.4,-39,0,.075],['threshold',-1.5,1.4,-46,0,.24],['westgallery',-10,14,-57,-1.57,.02],['meadow',14,0,14,.39,.13],['flank',22,0,-36,.76,.39]]){
     await page.evaluate(({x,y,z,yaw,pitch})=>{const {player,g}=qa.state;g.yaw=yaw;g.pitch=pitch;player.root.position.set(x,y||qa.ground(x,z),z);qa.camera()},{x,y,z,yaw,pitch})
     await snap(name)
  }
@@ -33,8 +33,8 @@ const { chromium }=require('playwright-core'),path=require('node:path'),{pathToF
  await page.locator('#back').click();await page.locator('#inside').click()
  await snap('interior')
  await page.keyboard.press('p')
- await page.locator('#back').click();await page.locator('#witness').click()
- await snap('witness')
+ await page.locator('#back').click();await page.locator('#tram').click()
+ await snap('tram')
  await page.keyboard.press('p')
  await page.locator('#back').click();await page.locator('#cloudbank').click()
  await snap('cloudbank')

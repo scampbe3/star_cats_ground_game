@@ -1,5 +1,5 @@
 import {bankZ} from './heights.js'
-import {lastTap} from './last-tap.js'
+import {lastTap,tapApron} from './last-tap.js'
 import {rainGate} from './rain-gate.js'
 import {westDocks} from './west-docks.js'
 import {ruinedQuay} from './ruined-quay.js'
@@ -90,19 +90,7 @@ export function district(solid,k,ivy,scene){
    solid?.(l,r,b,t,n,s,extra)
    k?.slab(l,r,b,t,n,s,c,m)
  }
- // A shallow depressed channel lies below the outfalls, with a shallow
- // water surface rendered separately. Leave a real recess in the slab.
- for(const [l,r,n,s,y] of [[-44,44,-258,-201.5,4],[-44,-22,-201.5,-195.5,4],
-    [-22,-11,-201.5,-195.5,3.7],[-11,44,-201.5,-195.5,4],[-44,44,-195.5,-189,4]]){
-   // Omit the two socket footprints. The pump builder supplies both
-   // the sloped collars and the actual surfaces inside these openings.
-   if(n===-258||s===-189){
-     const [a,b]=n===-258?[-205.48,-202.08]:[-194.92,-191.52]
-     for(const [x,X,z,Z] of [[l,r,n,a],[l,r,b,s],[l,-20.87,a,b],[-17.47,r,a,b]]){
-       block(x,X,-16,y,z,Z,white,'floor',{step:true})
-     }
-   }else block(l,r,-16,y,n,s,white,'floor',{step:true})
- }
+ tapApron(solid,k,white)
  // Turning left at the cistern leads onto a waterside apron, around
  // the corner and straight through the open base of the pump house.
  block(-44,-6,-16,4,-189,-180,white,'floor',{step:true})

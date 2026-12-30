@@ -62,14 +62,14 @@ export function flippedCell(i,j){
 }
 const W=x1-x0+1,H=z1-z0+1
 const rim=new Float32Array(H),height=new Float32Array(W*H)
-// The west rock face sits inside the thickness of the Array's outer
+// The west rock face follows the back of the station's outer
 // wall, then turns away beyond each corner to meet the old ridge.
 const bluff=new Float32Array(H)
 for(let j=z0;j<=z1;j++){
  const d=max(0,j,-69-j)
  const turn=ease(3,22,d)
  const chip=.12*sin(1.83*j)+.11*cos(.57*j)
- const shoulder=9.1*ease(42,45,-j)-3*ease(69,74,-j)
+ const shoulder=9.1*ease(21,3,j)
  const crag=(7.45+chip*2+.9*sin(.23*j))*ease(87,120,-j)*ease(175,154,-j)
  const nose=ease(162,172,-j)*(4.04+.16*sin(j*1.22))
  bluff[j-z0]=x0+(1-turn)*(17.32-shoulder+chip*(1+3*turn))+max(nose,crag)
@@ -131,6 +131,14 @@ for(let z=z0;z<=z1;z++){
   }
   const k=(z-z0)*W+i-x0
   height[k]=gradedWalk(x,z,height[k])
+  // The stone approaches grade up to the two open doors. Bring the
+  // grass to the floor lip at the torn-out seaward bay as well.
+  if(z>=-89&&z<10){
+    const end=ease(8,3,abs(x+1.5))*ease(9,1,min(abs(z),abs(z+79.52)))
+    const side=ease(6,1,abs(x-5))*ease(12,6,abs(z+27))
+    height[k]+=(1.394-height[k])*max(end,side)
+    if(z<=0&&z>=-80&&x<=(z<-41?12:6)&&x>=-17)height[k]=min(1.394,height[k])
+  }
   if(x< -4&&z>14&&z<73){
     // Carry the stairhead's elevation out across the western shoulder.
     // Ease into the old meadow north of the tree and the beach below it.

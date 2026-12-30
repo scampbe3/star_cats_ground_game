@@ -2,7 +2,7 @@ import * as T from 'three'
 import {incline} from './incline.js'
 const {PI,sin,cos,min,max,abs}=Math,tau=2*PI
 const bone=0xefe2c9,base=0xb0a691,dark=0x283039,ink=0x111f26,red=0xc6462d,rust=0xa34526,blue=0x436984,teal=0x81a498,brass=0xdd9737
-const zc=-198.5
+const zc=-198.5,spacing=5.28,drainX=-19.17,cut=1.7,bedY=3.7
 function housing(solid,k,ivy){
  const block=(l,r,b,t,n,s,c=bone,m='shell',extra)=>{
    solid?.(l,r,b,t,n,s,extra)
@@ -40,15 +40,7 @@ function housing(solid,k,ivy){
  block(-22,-19.25,9,9.42,-207,-189,base,'floor',{step:true})
  solid?.(-19.4,-19.26,9.42,10.63,-206.62,-189.14)
  if(solid)wheelSolids(solid)
- for(const z of [-193.22,-203.78]){
-   solid?.(-21.99,-17.85,4.15,8.65,z-1.28,z+1.28)
-   solid?.(-20.87,-17.47,2.42,3.72,z-1.7,z+1.7,{step:true})
-   for(const d of [-1,1]){
-     const x=-19.17+1.51*d
-     solid?.(x-.19,x+.19,3.72,4,z-1.7,z+1.7,{step:true})
-     solid?.(-20.49,-17.85,3.72,4,z+1.51*d-.19,z+1.51*d+.19,{step:true})
-   }
- }
+ for(const z of [zc+spacing,zc-spacing])solid?.(-21.99,-17.85,4.15,8.65,z-1.28,z+1.28)
  solid?.(-21.85,-17.64,5.42,8.75,-199.94,-197.06)
  solid?.(-11.27,-10.29,4,5.22,-196.65,-195.7,{noClimb:false})
  solid?.(-10.19,-8,4,4.83,-196.49,-195.78,{noClimb:false})
@@ -256,36 +248,77 @@ function wheel(k){
    }
  }
 }
-// The courtyard floor stops at each socket. Join its square opening to
-// the pipe flange, then continue the bore well below the recessed grate.
-function socket(k,z){
- const {face,beam,mul}=k,x=-19.17
+// Cut only the visible concrete. Each grate shares its slab's continuous
+// walking surface, including the one on the bottom of the cistern.
+export function tapApron(solid,k,concrete){
+ for(const [l,r,n,s,y,z] of [
+   [-44,44,-258,zc-3,4,zc-spacing],[-44,-22,zc-3,zc+3,4],
+   [-22,-11,zc-3,zc+3,bedY,zc],[-11,44,zc-3,zc+3,4],[-44,44,zc+3,-189,4,zc+spacing]
+ ]){
+   solid?.(l,r,-16,y,n,s,{step:true})
+   if(!k)continue
+   if(z==null){
+     k.slab(l,r,-16,y,n,s,concrete,'floor')
+     continue
+   }
+   const a=z-cut,b=z+cut
+   for(const [x,X,u,v] of [[l,r,n,a],[l,r,b,s],[l,drainX-cut,a,b],[drainX+cut,r,a,b]]){
+     k.slab(x,X,-16,y,u,v,concrete,'floor')
+   }
+   socket(k,z,y,concrete)
+ }
+}
+function socket(k,z,y,concrete){
+ const {face,beam,mul}=k,x=drainX,sealed=z===zc
+ // Depth is measured down from the paving. Radius zero denotes the
+ // square cutout where the surrounding concrete ends.
+ const p=(a,r,d)=>{
+   const t=r||cut/max(abs(cos(a)),abs(sin(a)))
+   return [x+t*cos(a),y-d,z+t*sin(a)]
+ }
+ const disc=(d,c)=>face(Array.from({length:32},(_,i)=>p(-i*tau/32,1.13,d)),c,'iron')
  for(let i=0;i<32;i++){
    const a=i*tau/32,b=(i+1)*tau/32
-   const p=(a,r,h)=>{const d=r||1.7/max(abs(cos(a)),abs(sin(a)));return [x+d*cos(a),h,z+d*sin(a)]}
-   const ring=(R,H,r,h,c,m='iron')=>face([p(a,r,h),p(b,r,h),p(b,R,H),p(a,R,H)],c,m)
-   ring(0,4,1.55,4,0xe5d6be,'floor')
-   ring(1.55,4,1.46,3.96,base,'wall')
-   ring(1.46,3.96,1.46,3.85,0x665541)
-   ring(1.46,3.85,1.39,3.85,ink)
-   ring(1.39,3.85,1.39,4.06,0x714635)
-   ring(1.39,4.06,1.19,4.06,mul(rust,.86+.14*cos(i*84)))
-   ring(1.19,4.06,1.13,4.01,0xb9724c)
-   ring(1.13,4.01,1.13,3.6,0x433834,'wall')
-   ring(1.13,3.6,1.13,2.4,ink)
-   if(!(i%2))beam(p(a,1.29,4.055),p(a,1.29,4.125),.054,dark,'iron',6)
+   const ring=(R,D,r,d,c,m='iron')=>face([p(a,r,d),p(b,r,d),p(b,R,D),p(a,R,D)],c,m)
+   ring(0,0,1.5,0,concrete,'floor')
+   ring(1.5,0,1.43,.034,base,'wall')
+   ring(1.43,.034,1.39,.034,ink)
+   ring(1.39,.034,1.36,.012,0x714635)
+   ring(1.36,.012,1.19,.012,mul(rust,.86+.14*cos(i*84)))
+   ring(1.19,.012,1.16,0,0xc47d51)
+   ring(1.16,0,1.13,.03,0x82492e)
+   ring(1.13,.03,1.13,sealed?.13:.4,0x433834,'wall')
+   if(!sealed)ring(1.13,.4,1.13,1.6,ink)
+   if(!(i%2))beam(p(a,1.275,.014),p(a,1.275,0),.054,dark,'iron',6,true)
  }
- face(Array.from({length:32},(_,i)=>[x+1.14*cos(i*tau/32),2.4,z-1.14*sin(i*tau/32)]),0x02070a,'iron')
+ if(sealed){
+   // A solid blanking plate behind the slats keeps the last water in.
+   disc(.13,0x9b4026)
+   for(const a of [PI/4,-PI/4]){
+     const stripe=(u,v)=>[x+u*cos(a)-v*sin(a),y-.12,z+u*sin(a)+v*cos(a)]
+     face([stripe(-1.1,.12),stripe(1.1,.12),stripe(1.1,-.12),stripe(-1.1,-.12)],0xffc265,'iron')
+   }
+ }else{
+   disc(1.6,0x02070a)
+   for(const a of [-.52,.52])beam([x+a,y-.135,z-1.01],[x+a,y-.135,z+1.01],.055,dark,'iron',6)
+ }
+ // Flat bar tops meet the floor. Trim both sides of each bar to the bore.
+ const bar=(u,h)=>{
+   const d=Math.sqrt(1.14**2-u*u)
+   return [[x-d,y-h,z+u],[x+d,y-h,z+u]]
+ }
  for(let j=-4;j<=4;j++){
-   const u=j*.239,d=Math.sqrt(1.13**2-u*u)
-   beam([x-d,3.67,z+u],[x+d,3.67,z+u],.049,0x463630,'iron',5)
+   const u=j*.239,l=u-.052,r=u+.052
+   const [a,b]=bar(l,0),[c,d]=bar(r,0),[e,f]=bar(l,.09),[g,h]=bar(r,.09)
+   face([c,d,b,a],0x524641,'iron')
+   face([a,b,f,e],dark,'iron');face([g,h,d,c],dark,'iron')
+   face([a,e,g,c],dark,'iron');face([d,h,f,b],dark,'iron')
  }
- for(const a of [-.52,.52])beam([x+a,3.57,z-1.01],[x+a,3.57,z+1.01],.067,dark,'iron',6)
 }
 function outlets(k){
  const {beam,face,mul}=k
  for(const j of [-1,0,1]){
-   const z=zc+j*5.28
+   const z=zc+j*spacing
    // Pipe bends have a different silhouette and torn lower rim at each mouth.
    const end=j===-1?1.1:1.54
    const p=(a,r,t,lip=0)=>[-21.4+(2.23+r*cos(t))*sin(a)+lip*cos(a),5.17+(2.23+r*cos(t))*cos(a)-lip*sin(a),z+r*sin(t)]
@@ -323,10 +356,9 @@ function outlets(k){
    for(let i=0;i<32;i++)f.push(p(end-.5,1.124,i*tau/32))
    face(f,ink)
    if(j){
-     socket(k,z)
      for(let i=0;i<13;i++){
        const a=2.48*sin(i*7.6),radius=1.73+.26*abs(cos(18*i))
-       const x=-19.17+cos(a)*radius,d=z+sin(a)*radius,r=.13+.24*abs(sin(i))
+       const x=drainX+cos(a)*radius,d=z+sin(a)*radius,r=.13+.24*abs(sin(i))
        const top=[x+.12,4+r*.65,d]
        for(let a=0;a<6;a++){
          const s=t=>[x+r*cos(t*PI/3),3.94,d-r*sin(t*PI/3)]
@@ -396,19 +428,20 @@ function cistern(k,scene){
  // and the ripples use a single surface, with no extra scene render.
  const clock={value:0}
  const water=new T.Mesh(new T.PlaneGeometry(11,6),new T.ShaderMaterial({
-   uniforms:{clock},vertexShader:`
+   transparent:true,depthWrite:false,
+   uniforms:{clock,drain:{value:new T.Vector3(drainX,bedY,zc)}},vertexShader:`
    varying vec3 P;
    void main(){P=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
    fragmentShader:`
    varying vec3 P;
    uniform float clock;
+   uniform vec3 drain;
    void main(){
      vec2 p=P.xz+vec2(18.84,198.5);
      float r=length(p);
      float w=sin(r*23.-clock*6.)*exp(-r*.65);
      float chop=sin(42.*p.x+clock*1.5+sin(4.*p.y+clock))*sin(13.*p.y+sin(p.x*27.5)+clock*.52);
      vec3 D=normalize(P-cameraPosition);
-     vec2 proj=p+vec2(-3.16,0.);
      float ref=p.y+min(.0,-3.16-p.x)*D.z/min(-.02,D.x)+chop*.165+w*.19;
      float h=-D.y*(3.16+p.x)/max(.06,-D.x)+.3*chop;
      vec3 col=mix(vec3(.031,.139,.145),vec3(.19,.43,.41),.53+.39*chop+.19*w);
@@ -417,9 +450,14 @@ function cistern(k,scene){
      if(h>19.||abs(ref)>10.)mirror=vec3(.83,.91,.82);
      float shade=.61+.39*smoothstep(0.,.6,min(3.-abs(p.y),min(7.84-p.x,p.x+3.16)));
      col=mix(col,mirror,.58*(1.-abs(D.y)))*shade;
-     col+=vec3(.44,.42,.32)*(smoothstep(.71,.99,chop)+smoothstep(.38,.73,w));
+     float glint=smoothstep(.71,.99,chop)+smoothstep(.38,.73,w);
+     col+=vec3(.44,.42,.32)*glint;
      col+=vec3(.73,.81,.72)*(1.-smoothstep(.05,.33,r+chop*.18));
-     gl_FragColor=vec4(col,1.);
+     // Project to the pool bed so the grate stays visible even when
+     // looking across the water at a shallow angle from the apron.
+     vec2 bed=P.xz+D.xz*((P.y-drain.y)/max(.035,-D.y));
+     float clarity=1.-smoothstep(1.45,2.55,length(bed-drain.xz));
+     gl_FragColor=vec4(col,1.-clarity*(.74-.55*min(glint,1.)));
    }`
  }))
  water.rotation.x=-PI/2;water.position.set(-16.5,3.88,zc);water.name='Last Tap · cistern'

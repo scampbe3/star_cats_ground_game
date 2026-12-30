@@ -52,7 +52,7 @@ export function bluffDetails(k,ivy){
  }
  for(const [x,d,h] of maples){
    const z=pathAt(x)+d
-   maple(k,x,ground(x,z),z,h,x+33)
+   maple({...k,rootGround:ground},x,ground(x,z),z,h,x+33)
  }
  for(const [x,d] of relays){
    const z=pathAt(x)+d

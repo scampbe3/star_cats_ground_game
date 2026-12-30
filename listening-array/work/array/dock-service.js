@@ -1,5 +1,6 @@
 // Cast foundation bays along the western apron. Both recesses are open
 // to the dock. All of the shutter damage is above standing height.
+import {dockBunker} from './dock-bunker.js'
 import {incline} from './incline.js'
 import {liftNorth,liftSouth} from './dock-lift.js'
 const deck=-12.8,cream=0xcac1b7,stone=0xa9a5a5,ash=0x878692,steel=0x515463,
@@ -31,12 +32,12 @@ export function serviceBays(solid,k,ivy){
  wall(-189.91,-189.62,-8.95,-6.25,-274,-262,iron,'iron')
  // Lantern Court. The lift supplies its own backing and guide rails.
  const facade=[[-236,liftNorth],[liftSouth,-192]]
- for(const [n,t] of facade)wall(-190,-186.4,-15.6,2.7,n,t,0xbcb6b2)
+ for(const [n,t] of [[-236,liftNorth],[liftSouth,-200.6],[-195.96,-192]])wall(-190,-186.4,-15.6,2.7,n,t,0xbcb6b2)
+ dockBunker(solid,k)
  // Shallow service garage with the roof cast directly into the sea wall.
  wall(-196.23,-190,deck,-7,-208,-207.46,cream)
  wall(-195.78,-190,deck,-7,-193.48,-192.87,cream)
  solid?.(-196.5,-190,-7.05,2.15,-208.2,-192.66,incline('x',-196.5,-190,-6.41,2.15))
- wall(-191.48,-190,deck,-10.08,-196.03,-193.66,0x6a8181,'iron')
  wall(-191.34,-190,deck,-11.58,-206.53,-201.65,steel,'iron')
  if(!k)return
  const metal=(x,X,y,Y,z,Z,c)=>slab(x,X,y,Y,z,Z,c,'iron')
@@ -101,7 +102,7 @@ export function serviceBays(solid,k,ivy){
    metal(-196.19,-190.15,-7.34,-7.04,z-.24,z+.24,steel)
    slab(-195.8,-190,-10.65,-10.31,z-.34,z+.34,orange,'wall')
  }
- // Worn lockers, a compact repair bench, a coiled hose and the standard
+ // A compact repair bench, a coiled hose and the standard
  // warm utility fitting. The floor stays open to the slips.
  metal(-191.4,-190,-11.59,-11.43,-206.68,-201.48,0xa76a46)
  for(let j=0;j<3;j++){
@@ -119,20 +120,14 @@ export function serviceBays(solid,k,ivy){
    beam([-190.23,-9.62,z],[-190.23,-10.36-(j%3)*.24,z],.063,j%3?ash:orange)
    metal(-190.29,-190.14,-9.76,-9.56,z-.15,z+.15,ash)
  }
- for(let j=0;j<2;j++){
-   const z=-195.46+j*1.16
-   metal(-191.52,-191.48,-12.68,-10.17,z-.53,z+.53,0x769193)
-   for(let i=0;i<3;i++)metal(-191.56,-191.52,-10.47-i*.13,-10.4-i*.13,z-.34,z+.34,iron)
-   metal(-191.6,-191.52,-11.66,-11.3,z+.25,z+.34,coal)
- }
  metal(-190.53,-190,-8.95,-8.51,-205.54,-202.4,coal)
- slab(-190.57,-190.53,-8.85,-8.62,-205.31,-202.63,0xffd482,'lamp')
+ slab(-190.57,-190.53,-8.85,-8.62,-205.31,-202.63,0xffd482,'lit')
  for(let j=0;j<2;j++){
    const wire=[]
-   for(let i=0;i<=20;i++)wire.push([-190.23-j*.115,-10.13+Math.cos(i*Math.PI/10)*.96,-199.22+Math.sin(i*Math.PI/10)*.69])
+   for(let i=0;i<=20;i++)wire.push([-190.23-j*.115,-10.13+Math.cos(i*Math.PI/10)*.96,-200.76+Math.sin(i*Math.PI/10)*.613])
    line(wire,.071,coal)
  }
- metal(-190.48,-190,-9.29,-9.1,-199.38,-199.05,orange)
+ metal(-190.48,-190,-9.29,-9.1,-200.89,-200.63,orange)
  // A few clumps of salt grass below broken downpipes and beside
  // the workshop. A handful have taken hold on the roof expansion joints.
  let state=89286

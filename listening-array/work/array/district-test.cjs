@@ -85,7 +85,12 @@ function trips(){
    [20,-242,8],[20,-228,4],
    // Cross the former stair cheek, enter the shelter, then retrace the walk.
    [26,-228,4],[27.9,-231,4],[27.9,-235.67,4],[27.9,-231,4],[26,-228,4],
-   [20,-228,4],[10,-221,4],[-9,-218,4]
+   // Pass beneath the blue awning and between the tea counter and its
+   // rack, then take the open arcade past the nursery and photo berth.
+   [20,-228,4],[10,-228,4],[10,-236.45,4],[10,-228,4],
+   [15.4,-218,4],[15.4,-208.4,4],[15.4,-212,4],[20.46,-212,4],
+   [20.46,-208,4],[20.46,-202.12,4],[29.35,-202.12,4],
+   [29.35,-219.8,4],[26.58,-221.19,4],[15.4,-221.19,4],[10,-221,4],[-9,-218,4]
  ]
  const home=[5.35,-104]
  const west=[[-2,-100],[-14,-100,2.4],[-19,-100,2.43],[-31,-100,4],[-43,-100,4],
@@ -168,6 +173,16 @@ function trips(){
    for(const z of [-213,-205,-197])pass(-33.25,z,4,-33.25,z+8)
    pass(-34,-198.5,4,-31,-198.5,true)
    const p0=qa.state.player.root.position
+   // Probe below the hanging pipe mouths at the rim, bars and centre.
+   // The submerged drain belongs to the pool bed, not the waterline.
+   const down=p0.clone().set(0,-1,0)
+   for(const z of [-203.78,-198.5,-193.22]){
+     const floor=z===-198.5?3.7:4
+     for(const dx of [-1.6,-1.28,-.65,0,.65,1.28,1.6]){
+       const hit=qa.range(p0.clone().set(-19.17+dx,floor+.1,z),down,.5)
+       if(Math.abs(hit-.1)>.001)throw Error('Uneven Last Tap grate at '+[dx,z,hit])
+     }
+   }
    // The pine remains in place, but the low wall is gone. The rail
    // should only begin past the side steps, where the water starts.
    for(const z of [-133.45,-133.569,-133.571,-133.8]){

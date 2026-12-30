@@ -42,15 +42,18 @@ const coast=[
  ["Cloudbank - Bank","The new inlet","Look over the west rail of the low bridge. The water reaches all the way back to the cliff below the apartments."],
  ["Cloudbank - Sea Cut","Beneath the crossing","The corner rail ends at the pump house quay. The channel runs underneath the bridge and out to sea."],
  ["Cableway Court - Arcade","Under the arcade","Follow the string lights past the old shutters to find the occupied bays."],
- ["Cableway Court - Kitchen","The tea counter","The awning shelters two seats and a shelf of supplies."],
- ["Cableway Court - Berth","A bed for one","Someone has strung a row of photos between the lanterns."],
+ ["Cableway Court - Kitchen","The tea counter","Bamboo steamers sit beside the bowls. Order slips still hang from the crossbar."],
+ ["Cableway Court - Berth","A bed for one","Follow the row of landscape prints to the camera on the bedside chest."],
+ ["Cableway Court - Nursery","The nursery","Trellises and irrigation pipes turn a pair of old chillers into vegetable beds."],
+ ["Cableway Court - Radio Camp","Under the blue canvas","Water drums and strapped cases flank the field camp near the stairs."],
+ ["Cableway Court - Receiver","The radio bench","Someone has marked a route on the chart above the receiver."],
  ["Rain Gate - Return","The intake","Look for the red maple by the pipe road. A short flight of steps climbs from here to the shop."],
  ["Rain Gate - Cell Swap","Cell Swap 06","Follow the stairs around the maple. Spent cells sit outside a buckled shutter. A charged pack glows at the back of the shop."],
  ["Rain Gate - Maple Walk","The corner walk","Facing the storefront, turn right. The walk wraps around the wall and descends to the maple beside the pipe road."],
  ["Rain Gate - Pipes","Rain Gate pipework","Look beneath the maintenance platform to see the pipe elbow between its two supports."],
- ["Witness Chamber - Eye","The fractured eye","Turn back from Cloudbank to see the damage above the sliding doors."],
- ["Witness Chamber - Ivy","The antechamber","Ivy has found a way inside. Fragments from the ceiling lie beside the inlaid eye."],
- ["The Listening Array - Fins","The fourth fin","Look up from the coast path to follow the brass lines along the roof blades."],
+ ["Clock Hall - Clock","The stopped clock","Turn back from Cloudbank to find the shattered clock over the entrance."],
+ ["Clock Hall - Tree","The yellow tree","A pair of seats survives along the planter by the breach."],
+ ["Clock Hall - Breach","The fallen arch","The roof has come down where the window wall meets the meadow."],
  ['West Cut','West Cut','Turn west just before the paths split at Cloudbank. The paved spur runs through the gap in the ridge.'],
  ['West Cut - Promenade','The promenade','The golden tree marks the courtyard just outside the tunnel. Follow the ochre line past the pines for Rain Gate.'],
  ['West Cut - Courtyard','The fallen floor','Step down into the rubble. The broken slab leads to the room behind the shattered window.'],
@@ -65,8 +68,11 @@ const coast=[
  ["Cloudbank - Passage","Beneath the apartments","The steel ribs frame the path to the lower crossing."],
  ["Cloudbank - Parapet","On the parapet","Jump onto the left ledge of the first stair. Walk up to the landing and turn left to reach the second flight."],
  ['Cloudbank','Cloudbank','The first stair climbs to the apartment with the blue balcony. Shots pass through the broken panes.'],
- ['Witness Chamber - Gallery','Witness Chamber','The west gallery now has more space behind the readers.'],
- ['Harmonic Hall','Harmonic Hall','The roof blades cast their shadows across the gold strings.'],
+ ['Clock Hall - Gallery','Tram gallery','The booth overlooks a level bridge to the platform.'],
+ ['Clock Hall','Clock Hall','The stair rises along the cliff wall while the main path continues below.'],
+ ['Clock Hall - Tram','Offshore platform','Both ends of the line are broken. The car is open.'],
+ ['Clock Hall - Track','Above the waves','The viaduct follows the shoreline on forked concrete piers.'],
+ ['Clock Hall - Arena','The stadium approach','Look for the open doors below the broken windows.'],
  ['Coastal Paving','The southern path','Follow the weathered service panels to the crest above Tide Lens.'],
  tour[4],tour[8],tour[10]
 ]
@@ -230,6 +236,12 @@ gallery(island,'Research Island')
 // One short tour follows the bridge, turns back to the shop, then
 // descends from the Cloudbank rail to the sea below the span.
 const view=file=>[...island,...coast].find(row=>row[0]===file)
+const stairShelter=["Cableway Court - Patched Canvas","Patched canvas","Two faded olive sheets form a patched shelter under the stairs."]
+gallery([
+ ...['Kitchen','Berth','Nursery','Radio Camp','Receiver'].map(stop=>view('Cableway Court - '+stop)),
+ stairShelter
+],'Cableway Court')
+
 gallery([
  view('Research Island - Parapet'),
  ['Research Island - Footing','On the grass shelf','Rose landed on this patch of grass below the broken rail. She can walk along the sloping rock toward the next shelf.'],
@@ -319,7 +331,7 @@ gallery([
  ['Cableway Court - Lower Stairs','Under the stairs','Walk past the photo stall toward the steps. The open space below the return flight leads back to a makeshift shelter.'],
  ['Cableway Court - Shelter','One lamp left','Of the three sockets on the spliced wire, one is empty, one is dark and one still lights the patched tarp.'],
  ['Cloudbank - Worn Paving','From the bridge','Worn concrete slabs lead through the underpass. Grass and dirt encroach on the old joints.'],
- ['Harmonic Hall - Grass Verge','Along the bluff','The path follows the curve of the headland. Along its seaward edge, the paving meets the grass on a gentler slope.']
+ ['Clock Hall - Grass Verge','Along the bluff','The path follows the curve of the headland. Along its seaward edge, the paving meets the grass on a gentler slope.']
 ],'Shops and Paths')
 
 gallery([
@@ -337,7 +349,7 @@ gallery([
  ["Fern Trail - Above the Bay","Above the bay","On Fern Trail, a long root disappears into the downhill side of the bank. Look past the ferns for the receiver on Research Island."],
  ["Mountain Grotto - Rim","From the balcony","Daylight reaches the crown and falls across the spring. Ivy hangs from the high ledges on both sides."],
  ["Mountain Grotto - From Above","Over the grotto","Only the back half of the roof remains. It shades the trees at the far side of the pool."],
- ["Cableway Court - Patched Canvas","Patched canvas","A faded olive tarp and a length of mulberry cloth share the clothesline under the stairs."],
+ stairShelter,
  ["Cableway Court - End Wall","Past the awning","The concrete wall runs all the way from the shelter to the shutter beside the boiler."],
  ["Cableway Court - Boiler","At the boiler","From the floor of Cableway Court, follow the red pipe down to the corner where the concrete meets the shutter."],
  ["Cableway Court - Bench","A place to rest","The pack and bedroll sit on a bench between two pillars near the bridge to Cloudbank."],

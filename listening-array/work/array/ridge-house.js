@@ -512,7 +512,7 @@ export function ridgeHouse(solid,k,scene){
  const grass=foliage.finish(scene,'Ridge · garden')
  grass.castShadow=false
  for(const [x,z,h] of trees)
-   cloudPine({face:(p,c)=>k.face(p,c,'iron'),group(){},rootGround:ground},X+x,ground(X+x,Z+z),Z+z,h,Math.floor(x*201))
+   cloudPine({face:(p,c,m)=>k.face(p,c,m==='wall'?'iron':m),group(){},rootGround:ground},X+x,ground(X+x,Z+z),Z+z,h,Math.floor(x*201))
  // Wind telltales on the aerial and the trace on the old bench scope.
  function ribbon(count,color,range,point){
    const geometry=new T.BufferGeometry(),indices=[]

@@ -43,7 +43,18 @@ function visit(){
    const entry=p.clone()
    if(hz===60){
      const shadows=renderer.shadowMap.enabled
+     const relief=scene.getObjectByName('Crosscut · projected relief').material
+     check(relief.transparent&&relief.depthTest&&!relief.depthWrite,'relief blending')
+     const start=g.time
+     const signal=relief.uniforms.signal
      qa.drawWorld()
+     const initial=signal.value
+     g.time+=.08
+     qa.drawWorld()
+     check(signal.value!==initial&&abs(signal.value-1)<.06,'stationary hologram flicker')
+     g.time=start
+     qa.drawWorld()
+     check(signal.value===initial,'hologram drift at fixed time')
      check(renderer.shadowMap.enabled===shadows&&!renderer.getRenderTarget(),'render state leak')
    }
    // Cross the new strip behind the old end wall (z=31), then press
@@ -70,17 +81,55 @@ function visit(){
        check(sideHit(4.1,z)>18,'clearance under side armour '+[s,z])
      }
      check(sideHit(9,15)>18,'armour extends past the buttress '+s)
+     check(abs(sideHit(6.13,13.68)-17.57)<.02,'speaker housing '+s)
+     check(abs(sideHit(8,2.65)-17.2)<.02,'shutter jamb '+s)
+     for(const z of [-17.02,-13.699,-10.378,-7.057,-3.736]){
+       const aisle=qa.range(vec(s*16,2.8,z),vec(s,0,0),3)
+       check(abs(aisle-2.12)<.02,'blocked seat aisle '+[s,z])
+       check(abs(sideHit(8,z)-17.8)<.02,'shutter blade '+[s,z])
+       check(abs(sideHit(13.9,z)-18.12)<.02,'leftover bracket '+[s,z])
+     }
      check(abs(sideHit(15.48,26)-17.883)<.01,'side pipe height '+s)
      check(abs(qa.range(vec(s*12,15.48,30),towardWall)-5.388)<.01,'back pipe height '+s)
    }
-   walk(-7,23,2.66)
-   walk(-7,9,0,true)
+   // Approach the console from the landing, then take each stair around
+   // the clipped shoulders. The rail stops the player, not shots above it.
+   walk(0,21.5,2.66,true)
+   walk(0,16.8,2.66)
+   g.yaw=0;qa.keys.KeyW=true;tick(.65);qa.keys.KeyW=false;tick(.25)
+   check(p.z>16.35&&p.z<16.55&&g.grounded&&abs(p.y-2.66)<.01,'command console collision')
+   check(qa.range(vec(0,4.1,16.6),vec(0,0,-1))>36,'blocked commander view')
+   check(abs(qa.range(vec(0,3.2,13),towardWall)-2.11)<.02,'shot through command panel')
+   check(abs(qa.range(vec(2,3.2,13),towardWall,5,true)-2.08)<.02,'camera through parapet')
+   for(const s of [-1,1]){
+     check(abs(qa.ground(s*2,15.43)-3.42)<.01,'parapet height')
+     check(qa.ground(s*4,15.43)<1.5&&abs(qa.ground(s*3.5,17.1)-2.66)<.01,'clipped deck')
+     walk(s*3.28,17.58,2.66)
+     walk(s*3.28,21,2.66,true)
+     walk(s*7,22,2.66)
+     walk(s*7,9,0,true)
+     if(s<0){
+       walk(s*7,22,2.66,true)
+       walk(0,21.5,2.66)
+       walk(0,17.58,2.66)
+     }
+   }
    for(const s of [-1,1]){
      walk(s*9,7,0)
+     // Run the clipped edges in both directions, including the last
+     // step where each side meets the console landing.
+     for(const x of [13.32,17.32]){
+       walk(s*x,1.65,0)
+       walk(s*x,-4.29,1.52,true)
+       walk(s*x,1.65,0)
+     }
      walk(s*15.5,1.65,0)
      walk(s*15.5,-4.08,1.52)
      walk(s*16.32,-4.08,1.52)
      walk(s*16.32,-16.88,1.52)
+     walk(s*17.34,-17.35,1.52)
+     walk(s*17.34,-3.33,1.52,true)
+     walk(s*17.34,-17.35,1.52)
      walk(s*16.32,-4.08,1.52)
      walk(s*15.5,-4.08,1.52)
      walk(s*15.5,1.65,0,true)

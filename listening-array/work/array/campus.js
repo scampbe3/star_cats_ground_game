@@ -176,7 +176,7 @@ export function campus(solid,k,ivy,scene){
    const y=height(x,z)
    solid?.(x-.27,x+.27,y-.36,y+h*.64,z-.27,z+.27,{tree:true})
    if(!k)continue
-   if(red)maple(k,x,y,z,h,x*17)
+   if(red)maple({...k,rootGround:height},x,y,z,h,x*17)
    else cloudPine({...k,group(){}},x,y,z,h,x*13-z)
  }
  // Split advertising fins from the former campus colonnade. One beam

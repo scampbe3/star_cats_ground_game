@@ -13,6 +13,7 @@ import {interior} from './space.js'
 export function ground(x,z){
  if(interior)return interior.floor(x,z)
  // A drop between the piers must pass through the water plane.
+ if(z>=-118&&z<=28&&x>lip(z)+.75)return -18.6
  if(x<=-189&&z<=-163&&z>=-333)return -18.6
  if(z<=-500){
    const y=Math.max(bluffHeight(x,z),highlandGround(x,z))
@@ -62,6 +63,8 @@ export function coastEdge(z,y){
  if(z<=-258)return z<=-479?472:255
  if(z<=-188)return 44
  if(z<=-155&&y>11.6)return 26
+ // The offshore viaduct has its own walkable deck above open water.
+ if(z>=-118&&z<=28)return 50
  return lip(z)
 }
 export function slope(x,z,out){

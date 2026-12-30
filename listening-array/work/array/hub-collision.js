@@ -1,7 +1,7 @@
 import {Vector3,MathUtils} from 'three'
 
 const {abs,min,max,hypot,sqrt}=Math,{clamp}=MathUtils
-const pit=-29
+const pit=-29,bodyHeight=1.93
 const edge=([x,z],[u,v])=>{
  const length=hypot(u-x,v-z)
  return {x,z,dx:(u-x)/length,dz:(v-z)/length,length}
@@ -46,9 +46,10 @@ export function hubCollision({perim,core,tier,front,ramp,doorways,ceilingY}){
      wall(a,b,pit,ceilingY,i===5?.5:i>=3?.28:0)
      continue
    }
-   const {t,w,h,y}=door
+   const {t,w,h,y,slope}=door
    const pos=(u,d=0)=>[a[0]+side.dx*(t+u)+side.dz*d,a[1]+side.dz*(t+u)-side.dx*d]
-   const k=w/2-(h>3?.78:.70)
+   // Clear the sloping jambs and their 14 cm ribs at standing height.
+   const k=w/2-slope*bodyHeight-.14
    wall(a,pos(-k),pit,ceilingY,.31);wall(pos(k),b,pit,ceilingY,.31)
    wall(pos(-k),pos(k),y+h,ceilingY,.31)
    const l=pos(-k,-.33),r=pos(k,-.33),s=pos(k,5.68),q=pos(-k,5.68)
@@ -92,7 +93,7 @@ export function hubCollision({perim,core,tier,front,ramp,doorways,ceilingY}){
  }
  function collide(p,r,y,falling,planted,oldX,oldZ){
    for(const f of faces){
-     if(p.y+1.93<f.bottom)continue
+     if(p.y+bodyHeight<f.bottom)continue
      const u=clamp((p.x-f.x)*f.dx+(p.z-f.z)*f.dz,0,f.length)
      const x=f.x+u*f.dx,z=f.z+u*f.dz
      const dx=p.x-x,dz=p.z-z

@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // A switchback in the plane of the diagonal wall. Local x runs along the
 // wall to the right of the door, local z points back into the chamber.
-export function switchback({slab,line,rake,ivy,arch,mat,toolkit,C,D,rightT,high}){
+export function switchback({slab,line,rake,ivy,arch,mat,toolkit,C,D,rightT,high,pit}){
  const length=Math.hypot(D[0]-C[0],D[1]-C[1])
  const u=(D[0]-C[0])/length,v=(D[1]-C[1])/length
  const right=[u,0,v],out=[-v,0,u]
@@ -28,7 +28,9 @@ export function switchback({slab,line,rake,ivy,arch,mat,toolkit,C,D,rightT,high}
    }
    const heel=y0===0?start+.24/slope:start
    // Continuous sloping skin, recessed sides, folded angular front armor.
-   poly([[heel,-.31],[turn,-.31],[turn,y(turn)-.22],[heel,y(heel)-.22]],z0+.068,z1-.068,'side',.011)
+   // The switchback stands in the shaft. Close its sides all the way to
+   // the bottom, including the tip beneath the first sloping floor plate.
+   poly([[start,pit],[turn,pit],[turn,y(turn)-.22],[start,y(start)-.22]],z0+.068,z1-.068,'side',.011)
    strip(start,turn,z0,z1,0,.235,'floor')
    strip(heel,turn,z0+.041,z1-.041,.235,.126,'seal')
    const a=y0===0?start+3.34:start+.06,b=turn-.065
@@ -69,7 +71,7 @@ export function switchback({slab,line,rake,ivy,arch,mat,toolkit,C,D,rightT,high}
  function floor(points,height){
    const p=points.map(world)
    surfaces.push({pts:p,height:()=>height})
-   slab(p,-.13,height-.211,'side',.006)
+   slab(p,pit,height-.211,'side',.006)
    slab(p,height-.23,height,'floor',.005)
  }
  function trim(points,height){

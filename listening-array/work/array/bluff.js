@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {inShelter} from './field-stations.js'
 import {basinStones} from './basin.js'
 import {headland,campus,spillwaySpurs,archiveShore,archiveReturn,nurseryRock,nurseryCrown,shore,bluffHeight as ground,pathAt,landingRocks} from './bluff-plan.js'
 import {headwall} from './headwaters.js'
@@ -62,7 +63,10 @@ function land(scene,rand,weather,grid,stone){
    if(x<=l||z<=n)continue
    const a=ground(x-1,z-1),b=ground(x-1,z),back=ground(x,z-1)
    if(max(y,a,b,back)<=-16.3)continue
-   if(!isle&&x<45&&z>=-308&&max(a,b,back,y)-min(a,b,back,y)>.97){
+   // The stair return and causeway headland both expose steep bedrock
+   // between stacks, especially in the recess below the kitchen.
+   const limestone=x<45&&z>=-308||x>=151&&x<=170&&z>=-324
+   if(!isle&&limestone&&max(a,b,back,y)-min(a,b,back,y)>.97){
      const A=[x-1,a,z-1],B=[x-1,b,z],C=[x,back,z-1]
      if(!exposedBed(stone,A,B,C))ix.push(i-w-1,i-1,i-w)
      if(!exposedBed(stone,B,[x,y,z],C))ix.push(i-1,i,i-w)
@@ -373,14 +377,14 @@ export function bluff(scene,batch,weather,trace){
      const ht=k*rand(.39,.97),yaw=rand(-2,2),tex=fern&&rand()<.52?rand()<.5?6:8:floor(rand(0,5.9))
      // Only the low growth rooted in the caps survives on the exposed
      // limestone. Keep the tall seed heads in the shelter of the path.
-     if(x>13&&x<40&&d< -3.73+.49*sin(x*1.43))continue
+     if(inShelter(x,z)||x>13&&x<40&&d< -3.73+.49*sin(x*1.43))continue
      grass.tuft(x,h,z,k*1.11,ht,yaw,tex,1.1,ground)
    }
    for(let i=0;i<34;i++){
      const x=start+rand()*24,z=pathAt(x)+(rand()<.46?-1:1)*rand(2.12,5)
      if(ground(x,z)> -12.65&&(x<140||x<149&&z>-302)&&
         Math.hypot(ground(x+.65,z)-ground(x-.65,z),ground(x,z+.65)-ground(x,z-.65))<1.32)
-       grass.poppies(x,0,z,rand(.61,1.16),rand,ground)
+       grass.poppies(x,0,z,rand(.61,1.16)*(inShelter(x,z)?.18:1),rand,ground)
    }
    knollMeadow(grass,start)
    belts.push(grass.finish(scene,'Bluff · sea oats and poppies'))

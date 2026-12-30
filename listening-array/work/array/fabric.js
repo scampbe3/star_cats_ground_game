@@ -1,5 +1,6 @@
 import {buildingForeground} from './foreground.js'
 import {fadeProps} from './shoulder.js'
+import {sprayMaterial} from './tree-sprays.js'
 // Static geometry is assembled once. Each material gets one indexed buffer per
 // visibility group. World-space UVs keep scale consistent across neighboring bays.
 import * as T from 'three'
@@ -21,7 +22,7 @@ export function fabric(scene,maps){
  function group(key){const previous=block;block=key;return previous}
  function batch(mat){
    const key=block+'-'+mat
-   if(!groups.has(key))groups.set(key,{key,mat,block,p:[],n:[],c:[],u:[],i:[],fixture:[]})
+   if(!groups.has(key))groups.set(key,{key,mat,block,spray:mat.endsWith('Spray'),p:[],n:[],c:[],u:[],i:[],fixture:[]})
    return groups.get(key)
  }
  function face(points,col,mat='shell',indices=null){
@@ -35,6 +36,18 @@ export function fabric(scene,maps){
      const spans=b.foreground??=[]
      if(spans.at(-1)===k)spans[spans.length-1]+=points.length
      else spans.push(k,k+points.length)
+   }
+   // A whole spray uses the full texture, shaded from twig to tip. Keep
+   // the same group transforms, visibility and camera fade as the trunk.
+   if(b.spray){
+     const color=tint(col)
+     for(let j=0;j<4;j++){
+       const shade=j<2?.48:1.2
+       b.p.push(...points[j]);b.c.push(color.r*shade,color.g*shade,color.b*shade)
+     }
+     b.u.push(0,0,1,0,1,1,0,1)
+     b.i.push(k,k+1,k+2,k,k+2,k+3)
+     return
    }
    const [i0,i1,i2]=indices?.[0]||[0,1,2]
    const a=V(...points[i0]),n=V(...points[i1]).sub(a).cross(V(...points[i2]).sub(a)).normalize()
@@ -130,7 +143,7 @@ export function fabric(scene,maps){
        geo.setAttribute('propFade',new T.BufferAttribute(flags,1))
      }
      geo.setIndex(b.i);geo.computeBoundingSphere()
-     const mesh=new T.Mesh(geo,materials[b.mat]);mesh.name=b.key
+     const mesh=new T.Mesh(geo,b.spray?sprayMaterial(b.mat):materials[b.mat]);mesh.name=b.key
      mesh.castShadow=b.mat!=='lit'&&b.mat!=='iron'&&b.block!=='details'
      mesh.receiveShadow=b.mat!=='lit'
      mesh.matrixAutoUpdate=false

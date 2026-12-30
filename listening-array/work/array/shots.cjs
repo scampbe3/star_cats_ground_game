@@ -282,16 +282,19 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
      ["Cableway Court - Lower Stairs",[25.7,5.67,-215.79],[31.9,7.21,-230],54],
      ["Cableway Court - Shelter",[26.51,5.63,-227.4],[27.9,5.75,-238],52],
      ["Cloudbank - Worn Paving",[2.86,7.02,-176.17],[2.3,2.66,-161],48],
-     ["Harmonic Hall - Grass Verge",[15.1,1.46,-54.38],[16.31,-2.03,-44.1],47],
+     ["Clock Hall - Grass Verge",[15.1,1.46,-54.38],[16.31,-2.03,-44.1],47],
      ["Rain Gate - Maple Walk",[-54,12,-249],[-45.5,6,-230],65],
      ["Cableway Court - Arcade",[6,5.7,-227.4],[23,6.45,-211],62],
-     ["Cableway Court - Kitchen",[12.5,5.75,-214.4],[21.8,5.9,-208],59],
-     ["Cableway Court - Berth",[24,5.85,-216.9],[33.7,5.8,-220.8],61],
+     ["Cableway Court - Kitchen",[10.85,5.85,-209.64],[19.4,5.97,-208.22],39],
+     ["Cableway Court - Berth",[25.7,5.52,-218.65],[33.51,5.71,-219.87],40],
+     ["Cableway Court - Nursery",[24.8,5.76,-199.75],[33.71,5.83,-201.6],42],
+     ["Cableway Court - Radio Camp",[9.47,5.87,-225.32],[9.39,5.9,-236.1],41],
+     ["Cableway Court - Receiver",[10.41,5.825,-232.49],[8.31,5.403,-238.761],47],
      ["Rain Gate - Return",[-67.55,6.45,-218.88],[-45,8,-225.66],63],
      ["Rain Gate - Pipes",[-89.8,6.16,-221.4],[-98,11.2,-231.2],47],
-     ["Witness Chamber - Eye",[-3.16,4.55,-99.2],[-1.51,7.4,-81],53],
-     ["Witness Chamber - Ivy",[1.7,3.84,-77.23],[-2.85,4.1,-72.41],72,-77],
-     ["The Listening Array - Fins",[12.73,2.4,-20.2],[10,11,-29.6],67],
+     ["Clock Hall - Clock",[-1.98,3.94,-101.5],[-2.05,10.23,-79.52],58],
+     ["Clock Hall - Tree",[-5.72,3.44,-16.47],[1.9,5.42,-26.61],58],
+     ["Clock Hall - Breach",[17,4,-26],[-1,7.71,-28.1],67],
      ['West Cut',[-3.3,4.18,-99.3],[-23,6.64,-100.3],60],
      ['West Cut - Promenade',[-56.34,6.81,-105.13],[-65.93,2.89,-132.62],50],
      ['West Cut - Courtyard',[-50.5,6.21,-120.99],[-68.12,6.63,-120.99],47],
@@ -299,7 +302,7 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
      ['Coastal Paving',[-1.5,2.67,3.56],[3,3.25,24],62],
      ['Lantern Court - Quay',[-162,6,-215],[-182,11,-229],64],
      ['Cableway Court - Ramp',[-7.24,5.67,-229.52],[-10.5,8.28,-245.1],65],
-     ['Witness Chamber - Gallery',[-15.28,6.1,-51],[-10.2,5.88,-58.5],72],
+     ['Clock Hall - Gallery',[-11.32,15.78,-56.22],[31,15.86,-57.01],61],
      ['Cloudbank',[16.7,6.7,-103.8],[.5,11.3,-134],46],
      ['Cloudbank - Tunnel Exit',[2.1,5.45,-149],[2.1,6.74,-189],56],
      ['Cloudbank - Upper Bridge',[5.15,15.78,-154],[17,17,-195],58],
@@ -311,14 +314,10 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
      ['Cloudbank - Coastal Path',[14.8,3,-77],[7,7.3,-119],51],
      ['Cloudbank - Roof Terrace',[4.68,15.8,-138.68],[12,15.7,-132.5],60],
      ['The Listening Array',[16.2,2.58,25.2],[8.4,6.46,-7.5],47],
-     ['Harmonic Hall',[2.79,3.48,-4.06],[-1.75,4,-16.15],61],
-     ['Witness Chamber',[-8.48,5.62,-47.04],[-1.38,6.04,-57],69],
-     ['Witness Chamber - Exterior',[30,5.58,-79.12],[7.99,9.6,-57],49],
-     ['Witness Chamber - Entrance',[-1.73,3.1,-35.8],[-1.5,3.18,-48],55],
-     ['Witness Chamber - North Entrance',[7.38,4.56,-103.28],[-1.65,8.71,-76],49],
-     ['Witness Chamber - Antechamber',[-1.5,3.32,-78.67],[-1.5,4.05,-72.75],81,-78],
-     ['Witness Chamber - Inner Doors',[-1.5,3.34,-59.8],[-1.5,5,-67.99],63],
-     ['Witness Chamber - Through the Doors',[-1.5,3.18,-75.85],[-1.5,3.8,-68],65,-72]
+     ['Clock Hall',[-4.4,3.45,-6.5],[-3.8,7.38,-31],66],
+     ['Clock Hall - Tram',[35.98,15.68,-45.91],[41.62,15.58,-53.6],61],
+     ['Clock Hall - Track',[78,28,-22],[12,9,-44],59],
+     ['Clock Hall - Arena',[-1.1,3.61,21.25],[-3.15,9.32,0],54]
    ]){
      await p.evaluate(({name,position,look,fov,trigger})=>{
        if(/^(Outer Fields|Rolling Plains|Long Common|Dry Season)/.test(name)){
@@ -330,7 +329,6 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
          }
        }
        const {cam,renderer,scene,player}=qa.state
-       qa.doors.reset()
        document.getElementById('ladder').hidden=true
        if(Array.isArray(trigger)){
          qa.start(27)
@@ -441,12 +439,11 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
          document.getElementById('ladder').hidden=true
          player.shadow.visible=false
        }else {
-         if(trigger)qa.doors.advance(.6,{x:-1.5,y:1.4,z:trigger})
          player.root.visible=player.shadow.visible=false
        }
        renderer.setPixelRatio(1);cam.position.set(...position);cam.lookAt(...look)
        cam.fov=fov;cam.updateProjectionMatrix();cam.updateMatrixWorld()
-       qa.animate(name==='Long Common - Drop'?.773:1,cam,qa.doors)
+       qa.animate(name==='Long Common - Drop'?.773:1,cam)
        renderer.render(scene,cam)
      },{name,position,look,fov,trigger})
      await p.screenshot({path:path.resolve(__dirname,'../../outputs/'+name+' - In Game.jpg'),quality:95})

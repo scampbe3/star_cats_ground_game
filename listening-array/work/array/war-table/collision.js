@@ -1,5 +1,7 @@
 import {Raycaster,Vector3} from 'three'
 import {watchZ,watchSolids,halfWidth,landingRib} from './watch.js'
+import {speakerZ} from './architecture.js'
+import {commandSolids} from './command.js'
 const {abs,min,max,hypot}=Math
 const signs=[-1,1]
 
@@ -27,9 +29,12 @@ export function warCollision(tableZ=2.45,watch=[]){
  block(-W,W,0,19,-24,-22.84)
  block(-3.45,3.45,0,4.25,-23,-22.6)
  block(-3.6,3.6,4.15,5.25,-23,-22.22)
- block(-W,-17.8,2.96,13.45,-18.46,2.46)
- for(const z of [-18.65,2.65])block(-W,-17.2,2.95,13.75,z-.36,z+.36)
  for(const s of signs){
+   block(s*W,s*17.8,2.96,13.65,-18.46,2.46)
+   for(const z of [-18.65,2.65])block(s*W,s*17.2,2.95,13.75,z-.36,z+.36)
+   block(s*17.8,s*W,5.19,7.07,speakerZ-2.64,speakerZ+2.64,
+     signs.flatMap(k=>signs.map(j=>[0,j,k,2.95+j*6.13+k*speakerZ])))
+   block(s*17.57,s*17.84,5.35,6.91,speakerZ-.42,speakerZ+.42)
    block(s*18.12,s*19,0,19,-23,watchZ)
    block(s*2.1,s*4.7,0,5.25,-23,-22.28,[[-s,-.26,0,-3.32],[s,.26,0,4.68]])
    for(const z of [8.9,landingRib]){
@@ -38,22 +43,21 @@ export function warCollision(tableZ=2.45,watch=[]){
      block(s*9.32,s*W,14.5,19,z-.82,z+.82,[[-s,-1.107,0,-30.35]])
    }
  }
- for(const z of [-6,-3.3,-.6,2.1,4.8]){
-   const c=-9.64+1.23*z
-   block(15.2,W,1.42,7.58,c-.41,c+.41,[[-1,-.37,0,-18]])
-   block(9.3,W,7.2,12,c-.51,c+.51,[[-1,-1,0,-22.5],[-1,-1.85,0,-30.7],[.21,1,0,14]])
- }
 
  // Each flight is a continuous slope through the tread centres. The
  // additional planes follow the clipped corners and widening stair ends.
  const run=.58/.19,wing=1.58/(W-10.36)
  block(-W,W,0,2.66,11.31,watchZ,[[0,run,-1,-11.31],
    ...signs.map(s=>[s*wing,run,-1,10.36*wing-11.31])],'stairs')
+ commandSolids(block)
  for(const s of signs){
    const x=s*15.5
-   block(x-2.705,x+2.705,0,1.52,-2.8,.6,[[0,.4/.19,1,.6],
-     ...signs.flatMap(k=>[[k,1,0,k*x+2.705],[k,.545/.19,1,k*x+2.7225]])],'stairs')
-   block(s*12.705,s*W,0,1.52,-18.09,-2.74,[[-s,0,-1,4.935]],'deck')
+   // The middle advances .4 per step, the clipped ends .5.
+   block(s*12.705,s*W,0,1.52,-4.2,.6,[[0,.4/.19,1,.6],
+     ...signs.map(k=>[k,.5/.19,1,k*x+2.7])],'stairs')
+   // The exposed end of the flight is now a vertical face along the aisle.
+   block(s*12.705,s*12.75,0,1.52,-4.2,-.095,[[0,.5/.19,1,-.095]])
+   block(s*12.705,s*W,0,1.52,-18.09,-4.2,[[-s,0,-1,4.935]],'deck')
    for(let i=0;i<5;i++){
      const z=-5.8-2.64*i
      block(s*13.43,s*14.45,1.52,2.42,z-.62,z+.62,[[s,.73,0,15.7]],'deck')
@@ -142,7 +146,7 @@ export function warCollision(tableZ=2.45,watch=[]){
    }
    if(abs(z)<1.7)return lip('x',-s,s*5.98,1.04)
    if(x>=13.45&&x<=16.35&&p.z< -18.09)return lip('z',1,-18.09,1.52)
-   if(p.z< -17.52||p.z> -3.1)return null
+   if(p.z< -17.52||p.z> -4.1)return null
    // A pull-up lands 62 cm inside the lip. Leave room for the consoles.
    for(let i=0;i<5;i++)if(abs(p.z+5.8+2.64*i)<1.02)return null
    return lip('x',s,s*12.705,1.52)

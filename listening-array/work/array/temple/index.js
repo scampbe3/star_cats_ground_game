@@ -63,7 +63,9 @@ export function createHub(){
  sun.shadow.mapSize.set(2048,2048)
  sun.shadow.bias=-.00004
  sun.shadow.normalBias=.017
- Object.assign(sun.shadow.camera,{near:1,far:122,top:48,bottom:-48,left:-48,right:48})
+ // The entry corner projects to -48.71 along the light's horizontal
+ // axis. Shift the shadow window without reducing texel density.
+ Object.assign(sun.shadow.camera,{near:1,far:122,top:48,bottom:-48,left:-50,right:46})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.radius=2.65
  scene.add(ambient,sun,sun.target,rim)

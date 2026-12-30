@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {fabric} from './fabric.js'
+import {sprayQuad} from './tree-sprays.js'
 import {fernStone} from './coast-rock.js'
 import {trailBeds} from './highland-beds.js'
 import {coastAir,weatherTexture,rockGrain,SEA,shoreOffset} from './coast-air.js'
@@ -113,7 +115,7 @@ function shoreMap(){
  return {trace,texture}
 }
 
-function cliffs(scene,r,trace,weather){
+function cliffs(scene,r,trace,weather,crowns){
  const {tri,face,finish}=batch(scene,'Wind-cut shelf',weather)
  const edge=[],sprigs=[]
  for(let i=x0;i<x1;i++)edge.push(at(i,bankZ(i)))
@@ -368,12 +370,12 @@ function cliffs(scene,r,trace,weather){
  const twigs=()=>((key=Math.imul(key,1664525)+1013904223>>>0)/4294967296)
  for(const [x,y,z] of sprigs){
    const removed=z>passN||z===passN&&x> -29
-   pine(removed?()=>{}:tri,twigs,x,y-.15,z,1.6+twigs()*2.1,true)
+   pine(removed?()=>{}:tri,removed?null:crowns,twigs,x,y-.15,z,1.6+twigs()*2.1,true)
  }
  finish()
 }
 
-function pine(tri,r,x,y,z,h,near=false){
+function pine(tri,crowns,r,x,y,z,h,near=false){
   const stem=[x+h*.08,y+h,z]
   const base=[x,y,z]
   tri([x-.18,y,z],[x+.18,y,z],stem,0x253733)
@@ -383,32 +385,25 @@ function pine(tri,r,x,y,z,h,near=false){
    const xx=stem[0]+cos(a)*i*h*.22,zz=z+sin(a)*i*h*.22
    const bud=[xx,baseY,zz],rad=h*(.49+r()*.36)
    tri(lerp(base,stem,.53),lerp(base,stem,.62),bud,0x293b33)
-   let last
-   for(let q=0;q<=6;q++){
-    const s=q*tau/6,tip=[xx+cos(s)*rad,baseY-h*.15,zz+sin(s)*rad*.72]
-    if(last){
-     tri(last,tip,bud,0x495b3d,.77,.83,1.35)
-     tri(last,tip,[xx,baseY-h*.27,zz],0x233e36)
-    }
-    last=tip
+   // Low, wind-swept crowns. Keep the far stacks to one layer of sprays.
+   if(crowns)for(let q=0;q<12;q++){
+     const t=a+q*tau/12,high=q%2
+     const spray=sprayQuad(bud,t,rad*(.99+.13*cos(3*t)),rad*.58,h*(high?.065:-.27),rad*.13*sin(4*t))
+     crowns(spray,high?0x758b4a:0x395c44,'pineSpray')
    }
    if(near)for(let q=0;q<6;q++){
-    const a=q*tau/6+1.5*i,cr=rad*(.24+r()*.27)
-    const bx=xx+cos(a)*rad*.78,bz=zz+sin(a)*rad*.66,by=baseY+h*(r()-.72)*.11
-    const green=r()>.48?0x476138:0x5b6f38
-    let prev
-    for(let k=0;k<=5;k++){
-     const ang=k*tau/5,tip=[bx+cos(ang)*cr,by-cr*.46,bz+sin(ang)*cr]
-     if(prev){
-      tri(prev,tip,[bx,by,bz],green,.67,.95,1.21)
-      tri(prev,tip,[bx,by-cr*.89,bz],0x324b32,.66,.74,.46)
+     const a=q*tau/6+1.5*i,cr=rad*(.24+r()*.27)
+     const bx=xx+cos(a)*rad*.78,bz=zz+sin(a)*rad*.66,by=baseY+h*(r()-.72)*.11
+     const green=r()>.48?0x7b9346:0x9ca747
+     if(crowns)for(let k=0;k<6;k++){
+       const angle=a+k*tau/6
+       const spray=sprayQuad([bx,by,bz],angle,cr*1.16,cr*.88,cr*(k%2?.21:-.7),cr*.17*cos(angle))
+       crowns(spray,k%2?green:0x45633c,'pineSpray')
      }
-     prev=tip
-    }
    }
   }
 }
-function outcrops(scene,r,trace,weather,reefs){
+function outcrops(scene,r,trace,weather,reefs,crowns){
  const {tri,face,finish}=batch(scene,'Sea stacks and promontories',weather)
  function rock(x,z,rx,rz,h,n=10,plateau=false,trees=0){
   const h0=SEA+h
@@ -454,7 +449,7 @@ function outcrops(scene,r,trace,weather,reefs){
   trace(rings[0])
   for(let i=0;i<trees;i++){
    const p=lerp(peak,rings[4][Math.floor(n*r())],.24+.45*r())
-   pine(tri,r,p[0],p[1]-.15,p[2],2+r()*2.9)
+   pine(tri,crowns,r,p[0],p[1]-.15,p[2],2+r()*2.9)
   }
  }
  // Leave an open channel under the sun. Higher, terraced shelves sit
@@ -526,7 +521,7 @@ function pebbles(scene,r,weather){
    ring.push([x+dx*.69,y+h*(.47+r()*.42),z+dz*.64])
   }
   if(west&&z>passN)continue
-  if(x+1.5*rad<cliffX(z)||z<-42&&z>-70&&x<11.5)continue
+  if(x+1.5*rad<cliffX(z)||z<0&&z>-79.52&&x<(z<-42?11.5:5))continue
   // Leave the full width of the bridge clear, including the outermost
   // stone facets. Test after sampling so the rest of the beach is stable.
   if(z-rad<=-171&&abs(x-2.1)<=4+1.45*rad||z-rad<bankZ(x))continue
@@ -548,7 +543,9 @@ export function coast(scene,sky){
  plainsLand(scene,weather,trace,join,sky.lampPower)
  // Keep the established shoreline independent of trail artwork.
  seed=1019678853
- cliffs(scene,random,trace,weather)
+ const crowns=fabric(scene,{})
+ crowns.group('Cliff pines')
+ cliffs(scene,random,trace,weather,crowns.face)
  const shoulder=batch(scene,'Promenade cliffs',weather,true)
  cove.draw(shoulder.tri,trace)
  shoulder.finish()
@@ -560,7 +557,9 @@ export function coast(scene,sky){
  trailBeds.draw(rock.tri,trace)
  const mountain=rock.finish()
  const reefs=[]
- outcrops(scene,random,trace,weather,reefs)
+ crowns.group('Sea stack pines')
+ outcrops(scene,random,trace,weather,reefs,crowns.face)
+ for(const [mesh] of crowns.finish())mesh.castShadow=false
  // Use the coast's foam atlas along the new tide line too.
  for(const [x,X,n,s] of [
    [-231,-198,-289,-286],[-218,-198,-300,-289],[-231,-198,-264,-256],

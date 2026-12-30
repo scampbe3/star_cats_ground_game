@@ -1,3 +1,4 @@
+import {salvageLog,stairFeed} from './salvage-log.js'
 import {foreground} from './foreground.js'
 import * as T from 'three'
 import {incline} from './incline.js'
@@ -110,6 +111,7 @@ export function exchange(solid,k,ivy,scene){
    solid?.(12.24,13.59,2.6,3.24,209.23,212.16,{noClimb:false})
    solid?.(12.46,13.52,2.6,3.44,208,209.05,{noClimb:false})
  })
+ salvageLog(solid,k,scene)
  displays(solid,k,false)
  displays(solid,k,true)
  if(!k)return
@@ -536,6 +538,7 @@ function displays(solid,k,rear){
      sheet(q-.083,Q+.083,t-.074,T+.074,.506,coal)
      sheet(q,Q,t,T,.516,black)
      face([p(q,t,.522),p(q,T,.522),p(Q,T,.522),p(q+.55,t+.34,.522)],i===4&&j===1?0x487685:0x25334a,'iron')
+     if(!rear&&i===2&&j===0)stairFeed(k,p,q,t)
      sheet(q,Q,T-.032,T,.523,0x573c37,'lit')
      sheet(b-.33,b-.31,t,T,.523,coal,'iron')
      if(r()<.6){

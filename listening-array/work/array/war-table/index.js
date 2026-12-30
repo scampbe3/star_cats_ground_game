@@ -6,6 +6,7 @@ import {palette} from '../temple/room.js'
 import {batch} from '../temple/index.js'
 import {canopy} from './canopy.js'
 import {balconies} from './balconies.js'
+import {commandPost} from './command.js'
 import {projection} from './map.js'
 import {architecture,shutters} from './architecture.js'
 import {watchWall} from './watch.js'
@@ -46,13 +47,14 @@ export function createWarTable(overworld){
  const tableZ=2.45
  const ctx={T,arch,scene,mat,kit,ivy,slab,line,shadow,tableZ}
  architecture(ctx)
+ commandPost(ctx)
  const watch=watchWall(ctx)
  balconies(ctx);canopy(ctx);trails(ctx)
  ivy.finish()
  const table=new T.Group()
  table.name='Crosscut · holographic map'
  arch.add(table)
- const normalPass=projection({...ctx,scene:table,overworld})
+ const {normalPass,drift}=projection({...ctx,scene:table,overworld})
  batch(arch)
  const ambient=new T.HemisphereLight(0xe3d6ff,0xc79f9b,1.04)
  const rim=new T.DirectionalLight(0xffd3b9,.84)
@@ -69,7 +71,6 @@ export function createWarTable(overworld){
  point(0xffba80,23,15,-10.6,5.55,4.1)
  point(0xffaa54,9,7.4,2.45,2.33,tableZ-.69)
  point(0xff9746,6,6,-2.9,2,tableZ+.64)
- point(0xffad65,37,14,11.15,9.4,-1.83)
  point(0xffc991,15,8.3,-5,10.2,tableZ+4)
  point(0xff8e33,11,7.3,-1.9,2.75,tableZ+4.7)
  point(0xffb978,39,11,-6.9,5.8,15.68)
@@ -96,5 +97,5 @@ export function createWarTable(overworld){
      info.autoReset=autoReset
    }
  }
- return {scene,render,...warCollision(tableZ,watch)}
+ return {scene,render,drift,...warCollision(tableZ,watch)}
 }

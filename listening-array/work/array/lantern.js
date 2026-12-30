@@ -1,3 +1,5 @@
+import {solarWorkshop} from './solar-workshop.js'
+import {mending} from './mending.js'
 import {foreground} from './foreground.js'
 import * as T from 'three'
 import {maple} from './maple.js'
@@ -99,6 +101,8 @@ function solarRacks(solid,kit,edge,level){
 
 export function lantern(solid,kit,ivy,scene){
  kit?.group('lantern')
+ mending(solid,kit,scene)
+ solarWorkshop(solid,kit,ivy,scene)
  function mass(l,r,b,t,n,s,c=concrete,m='shell',flags){
    solid?.(l,r,b,t,n,s,flags)
    kit?.slab(l,r,b,t,n,s,c,m)
@@ -170,7 +174,7 @@ export function lantern(solid,kit,ivy,scene){
    solarRacks(solid,kit,y+4.4,level)
    rail(-176.92,-207.94,-176.92,-204.65,y)
    if(level>0)rail(-176.92,-207.94,level===1?-165.7:-164.1,-207.94,y)
-   foreground(()=>{
+   if(level!==1)foreground(()=>{
      mass(-175.7,-173.25,y,y+.78,-198.46,-197.12,0xb07855,'wall',{noClimb:false})
      mass(-166.42,-164.6,y,y+.67,-201.68,-197.29,0x623a34,'wall',{noClimb:false})
    })
@@ -549,18 +553,20 @@ export function lantern(solid,kit,ivy,scene){
      beam([x+.62,y+2.46,z-.106],[x+.62,y+2.91,z-.106],.041,white,'lit')
      for(const d of [-1,1])beam([x+.62,y+2.56,z-.106],[x+.62+d*.19,y+2.77,z-.106],.038,white,'lit')
    }
-   // Each door opens into a one-room refuge with a mat, cot and a worktable.
-   foreground(()=>{
-     slab(-166.34,-164.65,y+.68,y+.87,-201.56,-197.43,paint,'wall')
-     slab(-166.16,-164.83,y+.89,y+1.05,-198.27,-197.54,0xf8d4a6)
-   })
-   slab(-173.7,-168,y+.01,y+.034,-202.8,-198.7,paint,'wall')
-   for(const x of [-172.56,-172.45,-169,-168.86])slab(x,x+.06,y+.034,y+.051,-202.77,-198.73,gold)
-   foreground(()=>{
-     slab(-175.53,-173.4,y+.76,y+.86,-198.51,-197,0xca843e)
-     slab(-175.12,-174.69,y+.86,y+1.49,-198.19,-197.77,white,'lamp')
-     slab(-175.16,-174.65,y+1.48,y+1.56,-198.24,-197.72,coal)
-   })
+   // The furnished middle apartment has its own cot, mat and workbench.
+   if(i!==1){
+     foreground(()=>{
+       slab(-166.34,-164.65,y+.68,y+.87,-201.56,-197.43,paint,'wall')
+       slab(-166.16,-164.83,y+.89,y+1.05,-198.27,-197.54,0xf8d4a6)
+     })
+     slab(-173.7,-168,y+.01,y+.034,-202.8,-198.7,paint,'wall')
+     for(const x of [-172.56,-172.45,-169,-168.86])slab(x,x+.06,y+.034,y+.051,-202.77,-198.73,gold)
+     foreground(()=>{
+       slab(-175.53,-173.4,y+.76,y+.86,-198.51,-197,0xca843e)
+       slab(-175.12,-174.69,y+.86,y+1.49,-198.19,-197.77,white,'lamp')
+       slab(-175.16,-174.65,y+1.48,y+1.56,-198.24,-197.72,coal)
+     })
+   }
    slab(-173.62,-168.54,y+1.23,y+3.06,-196.71,-196.66,0x673a2b)
    slab(-173.47,-168.7,y+1.37,y+2.92,-196.74,-196.71,0xe49848,'window')
    for(let i=0;i<4;i++)slab(-172.67+i,-172.57+i,y+1.36,y+2.93,-196.79,-196.74,0x673a2b)

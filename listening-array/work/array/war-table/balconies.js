@@ -1,6 +1,6 @@
 // The balcony and console profiles use distance from the room axis as X.
 export function balconies({kit,slab,line,shadow}){
-  const deck=1.52, front=-2.8, inner=12.8, outer=18.2
+  const deck=1.52, front=-4.2, inner=12.8, outer=18.2
   const centre=(inner+outer)/2, stationShift=inner+.63-8.61
   for(const side of [-1,1]){
     const plan=pts=>pts.map(([x,z])=>[side*x,z])
@@ -13,38 +13,35 @@ export function balconies({kit,slab,line,shadow}){
       return f
     }
     const edge=[[inner,front],[inner,-17.6],[inner+.4,-18],[outer,-18],[outer,front]]
-    const lip=[[inner-.095,front+.06],[inner-.095,-17.64],[inner+.36,-18.09],[outer,-18.09],[outer,front+.06]]
     level(edge,-.06,.18,'deep',.019)
-    level(edge,.17,deck-.21,'side',.019)
-    level(lip,deck-.21,deck-.161,'seal',.009)
-    level(lip,deck-.161,deck,'floor',.031)
-    line(plan(edge.slice(0,4)),deck+.001,.023,'copper')
+    level(edge,.17,deck-.19,'side',.019)
     fascia([[-17.6,.1],[front,.1],[front,1.32],[-17.6,1.32]],inner-.03,.05,'seal')
     for(let i=0;i<5;i++){
-      const l=-17.53+i*2.94,r=l+2.9
+      const l=-17.53+i*2.64,r=l+2.6
       fascia([[l,.22],[r-.24,.22],[r,1.18],[l+.24,1.18]],inner-.049,.03,'wine')
       fascia([[l-.062,.145],[l+.12,.145],[l+.354,1.31],[l+.172,1.31]],inner-.092,.071,'metal')
     }
     shadow(side*(inner-.06),0,-10.4,2.6,23,0,.75)
 
-    // Flare the run toward the room without stretching the individual risers.
+    // Each clipped tread turns all the way back to the gallery sides.
+    // The last tread and the landing share a single cap and copper line.
     for(let i=0;i<8;i++){
-      const z=front+.4*(8-i), h=deck*(i+1)/8,half=2.61-.19*i
-      const l=centre-half,r=centre+half,c=.56-i*.045
-      const join=i===7?front+.063:front
-      const outline=(inset)=>[[l+inset,join],[l+inset,z-c],[l+c,z-inset],[r-c,z-inset],[r-inset,z-c],[r-inset,join]]
+      const z=.4-.4*i, h=deck*(i+1)/8,half=2.05-.1*i
+      const outline=inset=>{
+        const l=inner-.095+inset,r=outer-inset
+        const a=centre-half,b=centre+half
+        const turn=[[l,z-(a-l)-inset],[a,z-inset],[b,z-inset],[r,z-(r-b)-inset]]
+        if(i===7)return [...turn,[r,-18.09+inset],[l+.455,-18.09+inset],[l,-17.64+inset]]
+        return [[l,front],...turn,[r,front]]
+      }
       level(outline(.041),h-.19,h-.075,'side',.008)
       level(outline(.031),h-.078,h-.052,'deep',.004)
       level(outline(0),h-.054,h,'floor',.012)
-      line(plan(outline(.042)),h+.0004,.024,'copper')
+      const trim=outline(.042)
+      if(i===7)trim.push(trim[0])
+      line(plan(trim),h+.001,.024,'copper')
     }
     shadow(side*centre,0,.38,9,1.54,0,.78)
-    for(const dir of [-1,1]){
-      const x=centre+dir*1.98
-      const f=(pts,m)=>profile(pts.map(([d,y])=>[x+d*dir,y]),front+.014,.05,m)
-      f([[-.69,.12],[.72,.12],[.72,1.33],[-.69,1.33]],'seal')
-      f([[-.58,.24],[.53,.24],[.53,1.18],[-.58,1.18]],'wine').position.z+=.014
-    }
 
     for(let i=0;i<5;i++){
       // Keep a clear landing before the nearest console and an aisle behind the seats.

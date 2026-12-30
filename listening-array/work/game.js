@@ -782,7 +782,7 @@ function movePlayer(dt){
    hurt:g.hurt,air:g.air,aim:max(g.aim,g.raised)})
  updateShadow(player)
  bladeTick(g,foes,eq)
- if(g.dash>0&&g.time>=(g.nextMist||0)){
+ if(g.dash>0&&!g.grounded&&g.time>=(g.nextMist||0)){
    const mist=glow(p.clone().add(V((random()-.5)*.35,.56+random()*.45,(random()-.5)*.3)),0xb3d7df,.42)
    mist.material.opacity=.13*d
    effect(mist,.115,null,true)

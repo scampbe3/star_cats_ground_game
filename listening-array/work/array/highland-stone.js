@@ -6,9 +6,14 @@ const {sin,cos,max,min,abs,sqrt,hypot,PI,floor}=Math
 export function random(seed){
  return (a=0,b=1)=>a+(b-a)*((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 }
+// The approach and the bed inside Crosscut share this texture and scale.
+let mountainField
+export function highlandField(){
+ return mountainField??=weatherTexture(random(441))
+}
 // Share the sea balcony's weathered chalk. Sample both noise scales
 // in world units to keep the streaks consistent across adjoining beds.
-const chalkSample=`
+export const chalkSample=`
   vec3 soil=texture2D(map,uv).rgb;
   vec2 sand=texture2D(map,uv*.29+.05*soil.r).rg;
   vec3 chalk=mix(vec3(.17,.18,.16),vec3(.48,.396,.263),soil.r);
@@ -210,7 +215,7 @@ function trailSurface(scene,field){
 // A single massive cushion of rock behind the trail supports the highest
 // pins. The seaward wall belongs to the walkable surface itself.
 export function geology(scene){
- const rnd=random(27836),field=weatherTexture(random(441)),stone=rockMaterial(field)
+ const rnd=random(27836),field=highlandField(),stone=rockMaterial(field)
  const far=bank(scene,stone),near=bank(scene,stone),bed=strata(far,rnd)
  const floor=trailSurface(scene,field)
  for(const [x,z,w,d,h,lean,taper] of [

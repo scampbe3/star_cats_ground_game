@@ -22,16 +22,14 @@ function testWestWall(){
    qa.keys.KeyW=true
    return g
  }
- // The second exposed corner now belongs to the wider chamber. Its
- // approach is shorter, so keep the start inside the north map limit.
+ // Both portals now share the same west wall.
  for(const [where,side,end,start,joint,sprint] of [
-   ['hall front',1,0,17,-7,-14],
-   ['north entrance',-1,-74.58,-84,-13.1,-18.4]
+   ['hall front',1,0,17,-12.3,-14],
+   ['north entrance',-1,-79.52,-91,-15,-15.5]
  ]){
    for(const [action,x,hz] of [['walk',joint-3,60],['sprint',sprint,30],['boost',joint-4,60],['dash',joint-2,30],['joint',joint,60]]){
      const label=where+' '+action
-     // Start the joint check between the new boulder and the west pier.
-     const z=side<0&&action==='joint'?-79.85:start
+     const z=start
      const g=place(x,z,side===1?0:Math.PI)
      qa.keys.ShiftLeft=action!=='walk'
      let fired=false,boosted=false,dashed=false
@@ -55,7 +53,7 @@ function testWestWall(){
      traces.push([label,...p.toArray().map(x=>+x.toFixed(2))])
    }
  }
- // The cliff must leave the west aisle open inside all five receiver bays.
+ // The cliff must leave the aisle to the east of the station stair clear.
  place(-4.22,-1.6,0,true)
  for(let i=0;i<600&&p.z>-40;i++){
    qa.movePlayer(1/60)

@@ -15,7 +15,7 @@ export function hillside(scene,r,field){
   const tint=new T.Color(0x605725).lerp(new T.Color(0xb39543),s)
   if(x<0&&j>25&&j<55)tint.lerp(new T.Color(0xe5bf72),.83*tread(x,j))
   if(j>66)tint.lerp(new T.Color(0xf5d4a2),T.MathUtils.smoothstep(-y,6.4,11.5))
-  const ao=T.MathUtils.smoothstep(Math.max(-8-x,x-5,j,-42-j),-.2,1.4)
+  const ao=T.MathUtils.smoothstep(Math.max(-16-x,x-(j<-42?11:5),j,-79.52-j),-.2,1.4)
   tint.multiplyScalar((.74+.26*ao)*(.83+.22*r()))
   colors.push(tint.r,tint.g,tint.b)
   // Retain one overlapping row where the limestone cuts into the turf.
@@ -50,7 +50,8 @@ export function hillside(scene,r,field){
      // One continuous slab grid through every fork. Only the eroded
      // shoulders follow the bends, so joints never shear or fan out.
      float x=vGround.x,z=vGround.y;
-     float d=max(abs(vOffsets.x),max(4.-z,z-55.)+1.5);
+     float d=max(abs(vOffsets.x),max(-.5-z,z-55.)+1.5);
+     d=min(d,max(abs(x+1.5),max(z+79.,-87.6-z)+1.5));
      d=min(d,max(abs(vOffsets.y),max(z-10.,-118.-z)+1.5));
      d=min(d,max(abs(vOffsets.z),max(z+100.,-172.-z)+1.5));
      // Let the short dead end in the old west cut dwindle into the turf.

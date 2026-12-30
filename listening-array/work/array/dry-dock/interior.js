@@ -3,15 +3,16 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {toolkit} from '../crosscut/kit.js'
 import {edges} from '../crosscut/finish.js'
 import {dockFinish} from './finishes.js'
-import {glazeDome} from './glazing.js'
+import {cycle} from './cycle.js'
 import {weatherTexture} from '../coast-air.js'
 import {floor} from './floor.js'
 import {hangar} from './cave.js'
 import {pump} from './pump.js'
 import {serviceEquipment} from './service.js'
-import {ship} from './ship.js'
+import {assembly} from './assembly.js'
+import {serviceRam} from './ram.js'
 import {machinery} from './machinery.js'
-import {sideGate,expansion,shipX,shipYaw,ramWall,welders} from './plan.js'
+import {expansion,berths} from './plan.js'
 
 // Collect the small static parts into material batches before uploading to WebGL.
 // Keep glass effects, weld particles and the moving rotor separate.
@@ -105,7 +106,7 @@ export function buildInterior(scene,renderer,playable=false){
  }
  const field=weatherTexture(rand)
  const {armor,matte,bake}=dockFinish(field,origin)
- const k={scene,T,renderer,playable,origin,tick,mat,add,beam,box,cyl,glow,rand,basic,flare,armor,matte,toolkit,point,field}
+ const k={batch,armPaths:[],scene,T,renderer,playable,origin,tick,mat,add,beam,box,cyl,glow,rand,basic,flare,armor,matte,toolkit,point,field}
  function point(x,y,z,col,power,reach){
   let l=new T.PointLight(col,power,reach,1.8);l.position.set(x,y,z);scene.add(l);return l
  }
@@ -122,28 +123,32 @@ export function buildInterior(scene,renderer,playable=false){
   sun(25,17,-28,0xa4c4ff,1.16,false)
   sun(-24,16,42,0xe2e7ff,.59,false)
   sun(3,-8,25,0xffb574,.55,false)
-  for(const [base,,,[x,y,z]] of welders)point(x,y-.32,z+Math.sign(base[2])*.78,0x66beff,6,3)
   for(const z of [-20.4,20.4])for(const x of [-10,0,13])point(x,3.45,z,0xff994c,9,8)
-  for(const x of [-7,7,18])point(x,8.1,7.4+x*.125,0xffa565,8,8)
-  point(ramWall[0]+.65,7.62,ramWall[1]+1,0xff8526,12,5)
-  point(sideGate[0]-2.7,2.95,sideGate[1]+2.7,0xff8a39,17,8)
+  for(const {x,z,seat} of berths)point(x,seat+4.3,z+3.9,0xffb475,13,9)
   point(0,4.2,-24,0xffb074,23,12)
  }
 
   lighting();floor(k);hangar(k);pump(k);serviceEquipment(k)
-  const docked=new T.Group()
-  const newPart=()=>scene.children.length
-  const attach=i=>docked.add(...scene.children.slice(i))
-  const hullIndex=newPart()
-  ship(k)
-  attach(hullIndex)
-  machinery({...k,newPart,attach})
-  docked.position.x=shipX
-  docked.rotation.y=shipYaw
-  scene.add(docked)
-
+ const press=serviceRam(k),ships=assembly(k),arms=machinery(k)
+ const weldLights=k.armPaths.map(()=>point(0,0,0,0x66beff,0,3.2))
+ const ramLights=[0,1].map(()=>point(0,0,0,0xff8526,10,4))
  batch(scene)
  bake(scene)
- glazeDome(k)
- return {...k,update(t){for(const f of tick)f(t)}}
+ function update(t){
+   const state=cycle(t)
+   ships(state);press(state,t);arms(state,t)
+   for(const f of tick)f(t)
+   for(const [i,path] of k.armPaths.entries()){
+     const light=weldLights[i]
+     light.position.copy(path.points[3]).lerp(path.points[2],.24)
+     light.intensity=path.active?5+.9*Math.sin(45*t+i):0
+   }
+   state.presses.forEach(({x,y,z,grip},i)=>{
+     ramLights[i].position.set(x+(i?1:-1),y+1,z)
+     ramLights[i].intensity=4+9*grip
+   })
+   return state
+ }
+ update(0)
+ return {...k,update}
 }

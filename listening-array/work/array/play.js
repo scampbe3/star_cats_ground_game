@@ -33,7 +33,6 @@ import {clear,exploreCharge} from '../hud.js'
 import {AudioFX} from '../audio.js'
 import {buildScene} from './scene.js'
 import {startMinutes,dayMinutes} from './daylight.js'
-import {gateMotion} from './gate-motion.js'
 import {constrainSeats} from './tide-stadium.js'
 import {slideOnBridge} from './district.js'
 import {inclineRange} from './incline.js'
@@ -48,7 +47,7 @@ const {min,max,hypot,sin,cos,abs,PI,atan2,random,sqrt}=Math
 const clamp=(v,lo=0,hi=1)=>max(lo,min(hi,v)),damp=(a,b,s,dt)=>a+(b-a)*(1-Math.exp(-s*dt))
 const canvas=$('game'),audio=new AudioFX()
 const opts=new URLSearchParams(location.search)
-let scene,renderer,cam,animate,sunlight,doors,player,mode='title',g={},keys={},fire=false,aim=false,clock=0
+let scene,renderer,cam,animate,sunlight,player,mode='title',g={},keys={},fire=false,aim=false,clock=0
 let bridge,lift,dockHoist,dock,eq,jets,chargeFx,fx=[],flashLight,bladeTick,bike,kestrel,perfScale=1,muted=false,drop=0
 const foes=[], damageEnemy=()=>{}, damagePlayer=()=>{}, deflectGrenade=()=>null
 
@@ -113,7 +112,7 @@ function arrive(to){
    p.set(199.5,84.075,-674.88)
    yaw=0;pitch=.035
  }else{
-   // Offset the approach from the gate so both side doors frame the tree.
+   // Arrive on the gate axis, looking past the shoulder toward the tree.
    p.set(hub.plan.arrival.x,1.34,hub.plan.arrival.z)
    yaw=Math.atan2(p.x,p.z)+.05;pitch=.11
  }
@@ -221,12 +220,15 @@ function serviceMessage(p){
 }
 function movePlayer(dt){
  const p=player.root.position
+ // Update the press before the player, camera and shot queries for this tick.
+ if(g.inDryDock)dock.advance(dt,p,g)
+ if(interior&&interior===collar)collar.advance(g.time+dt,p,g)
  if(passage.busy){passageFrame(dt);return}
  if(interior){
    if(interior===hub&&p.y< -8.5){enterPassage(true);return}
    if(interior===collar){
-     if(p.y< -18){enterPassage(true);return}
-     if(g.grounded)g.collarEntry=p.y< -5?ringEntry:rimEntry
+     if(collar.fell(p)){enterPassage(true);return}
+     if(g.grounded&&!collar.onPress(p))g.collarEntry=p.y< -5?ringEntry:rimEntry
    }
    const notice=service(p)?.message||(!g.climb&&g.grounded&&interior.ledge(p,{x:-sin(g.yaw),z:-cos(g.yaw)},.68)?'E   Climb up':'')
    ladderHint.hidden=!notice
@@ -242,7 +244,6 @@ function movePlayer(dt){
 }
 function moveOutside(dt,p){
  if(!g.inDryDock){
-   doors.advance(dt,p)
    bridge.advance(dt)
    lift.advance(dt,p,g,bike)
    dockHoist.advance(dt,p,g)
@@ -312,7 +313,6 @@ function start(where=0){
  bridge.reset(where===35||where===36)
  lift.reset()
  dockHoist.reset()
- doors.reset()
  eq.clear();jets(0,0);bladeTick()
  for(let a of fx)discard(a.a)
  fx=[];flashLight.intensity=0
@@ -330,7 +330,7 @@ function start(where=0){
  const approach=([x,z],[a,b],pitch)=>[x,z,atan2(x-a,z-b),pitch]
  const washPoint=s=>onPlains(-s,wash(s))
  const [x,z,yaw,pitch,height]=[
-   [5.66,27.7,.241,.103],[1.13,-6.55,.134,.089],[-1.5,-49.5,.066,.215],[5.35,-104,.32,.207],
+   [5.66,27.7,.241,-.18],[-6.1,-9.4,-.08,-.178,1.4],[-3.8,-57,-PI/2,.04,14],[5.35,-104,.32,.207],
    [-9.4,-204,-.18,.18],[-7.8,-192,.88,.36],[-50,-217,1.205,.401],[-141,-222,1.91,.19],
    [0,54,PI,-.073,ground(0,54)],[84,224,PI/2,-.126,17.18],
    [45.1*sin(.9),224-45.1*cos(.9),.724,.104,-1.8],[10.8,210.35,2.68,.043,2.6],
@@ -349,7 +349,8 @@ function start(where=0){
    [fortBike.x+1.45,fortBike.z-.68,PI-.14,.015],
    [...farmPoint(8,-44),PI+farmYaw-.17,-.047],[...onPlains(-rimStation,rimOffset),PI-.32,-.32],
    [forkX+1.42,forkZ-.7,PI-.14,.075],[...onPlains(-1450,-62),PI-.26,.044],quayEntry,
-   cradleEntry,berthsEntry,dockEntry,warEntry,rimEntry,ringEntry
+   cradleEntry,berthsEntry,dockEntry,warEntry,rimEntry,ringEntry,
+   [-94.68,-214.54,1.86,.012,4],[-171,-200.4,.16,-.065,9.6],[-195.4,-201.35,-1.764,-.032,-12.8]
  ][where]
  // Create the isolated room only on its first menu start. Use its own
  // ground and equipment from the very first shadow and camera probes.
@@ -361,13 +362,14 @@ function start(where=0){
    activate(warTable)
  }else if(collarStart){
    if(!collar){
-     collar=createLowerCollar(()=>player.root.position.y)
+     collar=createLowerCollar(()=>player.root.position.y,audio)
      collar.equipment=equipmentFor(collar.scene)
    }
    g.collarEntry=where===45?ringEntry:rimEntry
+   collar.advance(0)
    activate(collar)
  }
- g.floor=height??(where>=27?ground(x,z):where>=4?4:where===1||where===2?1.4:ground(x,z))
+ g.floor=height??(where>=27?ground(x,z):where>=4?4:ground(x,z))
  g.yaw=yaw;g.pitch=pitch
  player.root.position.set(x,g.floor,z);player.root.rotation.set(0,yaw+PI,0)
  player.root.visible=player.shadow.visible=true
@@ -382,7 +384,6 @@ function title(){
  canvas.style.opacity=''
  kestrel.reset()
  bike.reset()
- doors.reset()
  screen('title')
  eq.clear();jets(0,0);bladeTick()
  for(let a of fx)discard(a.a)
@@ -398,11 +399,14 @@ function events(){
  $('wartable').onclick=()=>start(43)
  $('collar').onclick=()=>start(44)
  $('collarring').onclick=()=>start(45)
+ $('ticketBooth').onclick=()=>start(46)
+ $('solarWorkshop').onclick=()=>start(47)
+ $('dockBunker').onclick=()=>start(48)
  $('garage').onclick=()=>start(32)
  for(const [i,id] of ['freight','bandits','homesteads','crater','gullies','mine'].entries())$(id).onclick=()=>start(i+33)
  $('coast').onclick=()=>start()
  $('inside').onclick=()=>start(1)
- $('witness').onclick=()=>start(2)
+ $('tram').onclick=()=>start(2)
  $('cloudbank').onclick=()=>start(3)
  for(const [i,id] of ['cable','tap','rain','lantern','lens','arena','cut','exchange','climb','home','bluff','cove','sunhouse','island','nursery','fork','bath','falls','vault','dam','trail','boulders','grotto','plains','fields','common','pasture','badlands'].entries())$(id).onclick=()=>start(i+4)
  $('hour').oninput=()=>{
@@ -526,8 +530,7 @@ function drawWorld(){
  }
  const playing=mode==='play'
  const fade=playing&&!g.inDryDock?bridge.overlook(cam,player.root.position,g):0
- if(g.inDryDock)dock.update(clock,cam)
- else animate(clock,cam,doors,g.spareCell,playing?player.root.position:null,timeOfDay())
+ if(!g.inDryDock)animate(clock,cam,null,g.spareCell,playing?player.root.position:null,timeOfDay())
  lastView=fade?{heroOpacity:(1-fade)*g.heroOpacity}:g
  renderView(renderer,scene,cam,player,lastView)
 }
@@ -541,7 +544,7 @@ function frame(ms){
    if(mode==='title'){
      const shift=clamp((1.66-cam.aspect)*.55)
      cam.position.set(15.55+.44*sin(clock*.16),3.75+.1*cos(clock*.26),28.23+shift*21+.34*cos(clock*.13))
-     cam.lookAt(7.5-shift*2,6.57+shift,-8)
+     cam.lookAt(7.5-shift*2,9.1+shift,-8)
    }else{
      movePlayer(dt);effects(dt)
      if(!g.riding&&!passage.busy)exploreCharge(g)
@@ -574,8 +577,7 @@ async function init(){
  bridge=bridgeControl(scene,obstacles,walls,audio)
  lift=mineLift(coast.runs,collisionShapes,obstacles,walls,audio)
  dockHoist=dockLiftControl(coast.runs,collisionShapes,obstacles,walls,audio)
- doors=gateMotion(coast.runs,collisionShapes,obstacles,walls,audio)
- dock=dryDock(scene,renderer)
+ dock=dryDock(scene,renderer,obstacles,walls)
  await actor
  activeScene=scene;scene.add(actors)
  flashLight=new T.PointLight(0x57cfff,0,3);actors.add(flashLight)
@@ -594,7 +596,7 @@ async function init(){
  renderer.render(scene,cam)
  await checkRefresh()
  title()
- if(TEST)window.qa={get eq(){return eq},passage,drawWorld,bridge,captainSwitch,lift,dockHoist,nearby,onPlains,onTown,avenue,survey,turn,wash,westFork,eastFork,campLane,craterLane,bike,kestrel,get state(){return {g,player,cam,renderer,scene:activeScene,mode,perfScale,interior}},get keys(){return keys},start,movePlayer,frame,ground,waterAt,animate,camera,screen,collide,doors,range}
+ if(TEST)window.qa={dock,get eq(){return eq},passage,drawWorld,bridge,captainSwitch,lift,dockHoist,nearby,onPlains,onTown,avenue,survey,turn,wash,westFork,eastFork,campLane,craterLane,bike,kestrel,get state(){return {g,player,cam,renderer,scene:activeScene,mode,perfScale,interior}},get keys(){return keys},start,movePlayer,frame,ground,waterAt,animate,camera,screen,collide,range}
  window.ok=true
  $('loading').hidden=true
  requestAnimationFrame(frame)

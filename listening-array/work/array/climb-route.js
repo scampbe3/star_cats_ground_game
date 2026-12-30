@@ -30,7 +30,8 @@ function dockRecovery(g,p){
      if(inPit(p.x-dockX+x*.8,p.z-dockZ+z*.8))return false
    g.dockSafe=[p.x,p.z,g.yaw,g.pitch]
  }
- if(p.y>=dockY-5)return false
+ // Disembark a passenger before the launch clamps take the hull overhead.
+ if(p.y>=dockY-5&&p.y<dockY+13)return false
  const [x,z,yaw,pitch]=g.dockSafe||dockEntry
  p.set(x,dockY,z)
  g.climb=null;g.catchTime=0
@@ -38,6 +39,15 @@ function dockRecovery(g,p){
 }
 export function recover(g,p){
  if(g.inDryDock)return dockRecovery(g,p)
+ // A fall off the severed rail drops into the sea. Recover on the
+ // gallery only if Rose actually left the upper level.
+ if(p.z>=-118&&p.z<=28&&p.x>0){
+   if(g.grounded&&p.y>-9)g.fromTram=p.y>=13.0
+   if(p.y< -13.7){
+     if(g.fromTram){p.set(5,14,-57);return reset(g,p,14,-PI/2,.04)}
+     p.set(-1.5,1.4,-9);return reset(g,p,1.4,0,-.08)
+   }
+ }
  // Let Rose reach the bottom sea steps before recovering to dry paving.
  if(p.x<=-185&&p.z>=-333&&p.z<=-163){
    if(p.y> -15.05)return false

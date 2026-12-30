@@ -27,6 +27,28 @@ export function track(x){
  const t=max(0,min(1,(-x-x0)/(x1-x0)))
  return z0+(z1-z0)*t*t*(3-2*t)+(x1-x0)*t*(1-t)*((1-t)*(z1-b)/(x1-a)-t*(d-z0)/(c-x0))
 }
+// A narrow footpath leaves the second swale and follows the folds of
+// the north pasture, ending at the low tread of the seed house stairs.
+export const seedPorch={x:-179,z:-37.65}
+export function seedPathX(z){
+ return seedPorch.x-4.33-5.48*smooth(-28,-16,z)+2.75*smooth(-16,-8,z)
+   -10.58*smooth(-8,8,z)+11.5*smooth(8,34,z)-12.3*smooth(34,55,z)+5.15*smooth(55,63,z)
+}
+export function seedTrail(x,z){
+ if(x< -201||x> -179||z< -30||z>65)return 0
+ const dx=seedPathX(z+.5)-seedPathX(z-.5)
+ const d=abs(x-seedPathX(z))/Math.sqrt(1+dx*dx)
+ return smooth(1.66,.42,d+.1*sin(z*1.28+x)+.068*cos(x*2.7-z*.77))*smooth(65,63,z)*smooth(-30,-28,z)
+}
+
+// A shallow cut at the retaining wall leaves a level strip for the
+// harvest. Apply it in world space, after the westward survey bends.
+function seedSlope(x,z,y){
+ const u=x-seedPorch.x,v=z-seedPorch.z
+ const cut=smooth(-8,-5,u)*smooth(7,3.4,u)*smooth(.1,2.7,v)*smooth(11.3,9.4,v)
+ const bench=7.45-.109*(v-4)+.044*cos(u*1.08)
+ return y+cut*(min(bench,y)-y)
+}
 // Match the two original routes at the ends of the new town approach.
 export function avenue(Z){
  const dx=-240+track(-112-Z)
@@ -125,6 +147,7 @@ export function makePlains(edgeHeight,landing){
        if(z<=93||x< -1068)old=height(x,z,x< -56?0:edgeHeight(max(16,j)))
      }
      field[n]=w?old+(pastureHeight(i,j,rim(i,j),landing)-old)*w:old
+     if(i>=-187&&i<=-172&&j>=-38&&j<=-26)field[n]=seedSlope(i,j,field[n])
    }
  }
  shoreRidge(field,width,farX,north)

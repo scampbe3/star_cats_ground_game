@@ -101,7 +101,11 @@ function island(x,z){
  // Sink the grass beneath the northern bearing. Include the surrounding
  // grid vertices so no flat triangle can share the bridge's top plane.
  const bed=abs(x-145)<=4&&z>=-376&&z<=-373?-.07:y
- const base=mix(bed,-18.4,max(ease(bank,bank+7.3,d),ease(11,4,abs(x-145))*ease(-373,-368,z)))
+ // The gap between the two gardens is inland. Keep its rolling soil
+ // through the bend and let riverBed alone carve the bank and channel.
+ const riverShelf=x>=163&&x<=177&&z>=-395&&z<=-373
+ const coast=riverShelf?0:ease(bank,bank+7.3,d)
+ const base=mix(bed,-18.4,max(coast,ease(11,4,abs(x-145))*ease(-373,-368,z)))
  // An apron of grass and scree rises into the new spine behind the fork.
  const taper=ease(-442,-467,z)*ease(-519,-495,z)
  const knoll=ease(157,170,x)*ease(191,175,x)*ease(20,22.5,hypot(x-148,z+480))

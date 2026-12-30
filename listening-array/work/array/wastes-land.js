@@ -1,5 +1,6 @@
 import {smooth} from './plains-cliff.js'
 import {offsetX,offsetZ} from './plains-bend.js'
+import {lookoutBed} from './lookout-plan.js'
 import {mineFloor,mineClear} from './mine-plan.js'
 
 const {sin,cos,abs,min,max,hypot,atan2}=Math
@@ -483,6 +484,7 @@ function canyons(s,t,g){
  y=mix(road,y,slot(east,7,25+.4*g))
  if(s>1740&&s<1808)y=bridgeCut(s,t,y,g)
  if(s>1108&&s<1321&&t< -49&&t> -164)y=coastalMesa(s,t,y,g)
+ if(s>1270&&s<1327&&t> -123&&t< -60)y=lookoutBed(t+offsetX,s+offsetZ,y)
  if(s>1426&&s<1664){
    // A wash cuts across the old high approach. Leave the rock over
    // the mine intact, but break away the spur in front of the stair.

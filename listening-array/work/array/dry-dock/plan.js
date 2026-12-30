@@ -1,61 +1,65 @@
 // Local +Z faces the inspection deck. The test chamber is isolated above
 // the exterior, so every collider uses the same translation as the art.
 export const dockX=414,dockY=210,dockZ=-750
-// Both banks use the same well profiles and leave an uninterrupted service
-// deck under the four feet. The two center approaches stay on the gate axis.
-const nearPits=[
- [[-1.64,5.97],[-5.6,5.62],[-8.48,5.3],[-13,5.82],[-17.94,6.76],[-19.8,9.1],[-19.65,12.32],[-16.9,16.84],[-11.37,20.65],[-2.78,24.4]],
- [[1.64,5.97],[5.47,5.77],[10.3,5.48],[20.8,6.1],[24.5,7.28],[26.4,10.04],[26.3,12.58],[22.43,16.5],[13.9,21.15],[2.76,24.9]]
+// Each ship has its own well. Only the lift heights and hulls vary by stage.
+export const shipScale=.55,keelY=5.43,saddleY=keelY-.086
+function berth(stage,x,z,seat){
+ return {stage,x,z,seat,y:seat-saddleY*shipScale,low:z>0}
+}
+export const berths=[
+ berth('frame',-13.65,14,-1.53),berth('armor',14.55,14,-1.58),
+ berth('ready',-13.65,-14,saddleY),berth('systems',14.55,-14,2.72)
 ]
-export const pits=[...nearPits,...nearPits.map(poly=>poly.map(([x,z])=>[x,-z]))]
-export const pitEnd=Math.max(...nearPits.flat().map(p=>p[1]))
+function well({x,z}){
+ const s=Math.sign(x),start=1.68,end=Math.abs(x)+12.18
+ // Keep the straight runs split at the lighting and pipework stations.
+ const left=Math.abs(x)-3.9,right=Math.abs(x)+3.9
+ return [[start,7.73],[3.91,5.5],[left,5.5],[left+1.72,5.5],
+   [right-1.72,5.5],[right,5.5],[end-3.18,5.5],[end,9.23],
+   [end,17.4],[end-4.37,22.65],[right,22.65],[right-1.72,22.65],
+   [left+1.72,22.65],[left,22.65],[4.15,22.65],[start,20.18]]
+   .map(([a,b])=>[s*a,Math.sign(z)*b])
+}
+export const pits=berths.map(well)
+export const pitEnd=Math.max(...pits.flat().map(p=>p[1]))
 export const pitBed=pitEnd+1.5
-export const pitHalfWidth=Math.max(...nearPits.flat().map(([x])=>Math.abs(x)))+1.5
+export const pitDepth=23
+export const pitHalfWidth=Math.max(...pits.flat().map(([x])=>Math.abs(x)))+1.5
 // Only the room perimeter grows. The machinery and working heights stay
 // at their original scale, including the centerline of the far door.
 export const expansion=1.4*1.3
 export const wallX=x=>x*expansion,wallZ=z=>5+(z-5)*expansion
 const onWall=([x,z,...rest])=>[wallX(x),wallZ(z),...rest]
-export const rearGate=[-.34,wallZ(-16.1),0,.87],sideGate=onWall([21.94,-8.25,-.68,1.24])
 export const pumpBase=onWall([-14.1,-13.78,.46])
-export const ribFeet=[[-18.5,-11.02],[-3.94,-17.41],[6.8,-17.15],[17.15,-13.76]].map(onWall)
-export const outline=[[-20.5,4.7],[-21.7,-6.2],[-18.7,-12.8],[-13.6,-16.65],[-5,-18.45],[4,-18.55],[13.9,-16.85],[20.2,-13.5],[26.1,-8.08],[28,4.3],[26.2,10.3],[20.7,15],[14.2,19.7],[11.2,22.8],[10.6,37.5],[-12,37.5],[-12,22.1],[-14.9,17.4],[-17.9,13.2],[-19.7,9.6]].map(onWall)
-export const armoredWalls=[3,4,5,6,10,11,12,13,15,16,17,18]
+// The pit ends are offset from the room origin. Reflect the wall about
+// their midpoint so both aisles have the same width through the bends.
+const acrossAisle=x=>berths[0].x+berths[1].x-x
+const rightRun=[[20.2,-13.5],[26.1,-8.08],[28,4.3],[26.2,10.3],[20.7,15],[14.2,19.7]].map(onWall)
+const [rear,stern,center,front,bend,entry]=rightRun.map(([x,z])=>[acrossAisle(x),z])
+export const outline=[
+ center,stern,rear,...[[-13.6,-16.65],[-5,-18.45],[4,-18.55],[13.9,-16.85]].map(onWall),
+ ...rightRun,...[[11.2,22.8],[10.6,37.5],[-12,37.5],[-12,22.1]].map(onWall),
+ entry,bend,front
+]
+export const ribFeet=[[rear[0]+.58,rear[1]+1.25],...[[-3.94,-17.41],[6.8,-17.15],[17.15,-13.76]].map(onWall)]
+export const armoredWalls=[2,3,4,5,6,10,11,12,13,15,16,17,18]
+// Gate origins are on the actual wall plane. The same local cross section
+// cuts the deck plinth, the upper armor and the walkable perimeter.
+function wallGate(i,fraction,scale){
+ const [x,z]=outline[i],[u,v]=outline[i+1]
+ return [x+(u-x)*fraction,z+(v-z)*fraction,-Math.atan2(v-z,u-x),scale]
+}
+export const rearGate=wallGate(4,.535,.87)
+export const gateBays={4:rearGate}
+export const gateHalf=3.36,gateHeight=4.48,gateSetback=1.04
 export const rearLimit=wallZ(-21),spawnWall=wallZ(27.8)
-export const deckLeft=wallX(-23),deckRight=wallX(29),deckEnd=wallZ(38)
-// Inner faces of the two service piers. The left pier carries the ram.
-export const piers=[
- [wallX(-22),wallX(-17.3),14,wallZ(1.3),wallZ(8.9)],
- [wallX(25.2),deckRight,15,wallZ(.95),wallZ(5.4)]
-]
+export const deckRight=wallX(29),deckLeft=acrossAisle(deckRight),deckEnd=wallZ(38)
 export const vaultX=wallX(3.5),vaultZ=wallZ(8.45)
-export const shoes=[[-12.52,15.74,4.5,1.07,.09]]
- .map(([x,z,w,h,yaw])=>[wallX(x),wallZ(z),w*expansion,h,yaw])
-// Transform the wall fitting into ship coordinates so the shaft and its
-// collision share the same line from the fixed socket to the service pier.
-export const shipX=4.27,shipYaw=-.125,ramWall=onWall([-15.5,3.72])
-export const roofHeight=19.84,domeRadius=24.48,domeDrop=3.8
-export const domeCurve=domeDrop/(domeRadius*domeRadius)
-export const glassLift=r=>domeCurve*r*r-domeDrop
+// Lay the short threshold guard along the new chamfer, clear of the aisle.
+export const shoes=[[-28.55,27.35,wallX(4.5),1.07,-Math.atan2(entry[1]-bend[1],entry[0]-bend[0])]]
+export const roofHeight=19.84
 export const socket=[(279-830)/39.3,2.23]
-const dx=ramWall[0]-shipX,dz=ramWall[1],cs=Math.cos(shipYaw),sn=Math.sin(shipYaw)
-export const flange=[dx*cs-dz*sn,dx*sn+dz*cs]
-export const ramLength=Math.hypot(flange[0]-socket[0],flange[1]-socket[1])
-export const ramAxis=flange.map((v,i)=>(v-socket[i])/ramLength)
-// Local +Z on the press runs from the wall toward the occupied nozzle.
-export const ramHeight=7.59,ramYaw=Math.atan2(-ramAxis[0],-ramAxis[1])
-// Back, front, half-width and half-height at each step of the press.
-export const ramStages=[
- [-4.16,-1.44,3.81,3.35],[-1.44,1.62,3.43,3.07],
- [1.62,4.58,2.96,2.59],[4.58,6.62,2.21,2.15],[6.62,8.52,1.46,1.46]
-]
-export const ramRod=.53,ramSleeve=.724,sleeveStart=4.68
-// Two transverse pairs, equally spaced about the keel. Lay out the feet
-// in ship space so both rows follow the hull's yaw without any stagger.
-export const keelY=5.43
-export const saddleY=keelY-.086 // bottom of the two layers of belly armor
-export const keelFeet=[-8.9,4.24].flatMap(x=>[[x,1.28],[x,-1.28]])
-export const supports=keelFeet.map(([x,z])=>[shipX+cs*x+sn*z,cs*z-sn*x])
+export const ramHeight=7.59,ramAxis=[-1,0]
 export const stand={x:-20.2,z:-28,halfDepth:1.21}
 // Service equipment is laid out in deck space. Local +Z is the working
 // face. The footprint includes the skid or cradle at floor level.
@@ -68,32 +72,41 @@ function station(kind,x,z,yaw){
  return {kind,x,z,yaw,w,d,h}
 }
 export const stations=[
- // The hydraulic plant and far bulkhead.
- station('drive',-33.1,-16.6,1.29),station('case',-32.4,-12.65,1.51),
+ // Stores along the far bulkhead.
  station('cells',-14.75,-32.7,.21),station('stack',-10.44,-32.84,.21),
  station('case',-11.2,-30.77,-.06),
  station('stack',7.34,-33.72,-.13),station('case',9.98,-33.06,-.13),
  station('fins',19.75,-32.12,-.16),
- // Leave the mouth of the side gate open on both sides.
- station('cells',44.6,-10.92,-1.41),station('case',43.36,-6.74,-1.17),
- station('winch',44.12,1.29,-1.57),
+ // Keep the winch centered below the rail and the coolant skid clear of the left return.
+ station('cells',44.6,-12.6,-1.41),station('case',43.36,-8.42,-1.17),
+ station('winch',44.12,0,-Math.PI/2),
  station('drive',41.12,13.86,-2.39),station('stack',31.53,21.98,-2.54),
- // Stores flanking the entry, then the return aisle under the ram.
+ // Stores flanking the entry.
  station('fins',16.46,40.32,-1.58),station('case',13.35,37.62,-1.96),
  station('case',13.4,40.29,-1.54),
  station('cells',-18.7,40.37,1.57),
  station('stack',-19.48,31.08,2.09),station('case',-20.95,28.87,2.09),
- station('fins',-29.24,17.35,2.13),station('drive',-27.52,11.65,1.88),
- station('winch',-34.37,-7.44,1.68),station('stack',-31.44,-9.24,1.17)
+ // Stagger the spares across the port apron, leaving a through lane at X = -39.
+ station('fins',-40.7,11.6,1.98),station('drive',-33.85,4.68,1.94),
+ station('winch',-43.1,-1.65,1.31),station('stack',-32.32,-4.78,1.06),
+ station('drive',-42.8,-13.1,1.08),station('case',-34.6,-13.67,2.1)
 ]
-// Mirror the bases in their wells. The tips follow the yawed hull, with
-// separate work points so the two torches never meet under the keel.
-const setback=3.25
+// Base, elbow, wrist, contact, bearing radius and link orientation.
+// Stagger the work on opposite flanks to leave the midships jumps clear.
 export const welders=[
- [[-5.1,-3.3,7.1+setback],[-9.45,2.63,4.4+setback],[-8.43,3.66,1.36],[-7.85,5.23,.24],.39,-1],
- [[7.48,-3.3,10.8+setback],[10.67,2.46,7.72+setback],[15.22,5.19,4.7],[16.78,7.2,3.08],.47,1],
- [[-5.1,-3.3,-7.1-setback],[-9.45,2.63,-4.4-setback],[-7.55,3.69,-4.4],[-6.7,5.34,-3.05],.39,1],
- [[7.48,-3.3,-10.8-setback],[10.67,2.46,-7.72-setback],[16.05,5.3,-4.3],[17.8,7.04,-2.2],.47,-1]
+ // Near left: engine bed, prow and two exposed trusses.
+ [[-21.02,-4.63,19.51],[-22.19,1.54,18.45],[-21.86,1.68,16.69],[-20.98,.39,15.14],.34,1],
+ [[-6.4,-4.8,19.15],[-5.56,.95,18.06],[-7.4,1.14,16.91],[-7.05,.15,15.22],.32,-1],
+ [[-18.95,-4.91,8.66],[-20.12,1.01,9.48],[-18.39,1.31,10.51],[-17.88,-.48,11.72],.32,1],
+ [[-10.24,-4.35,8.33],[-8.89,1.73,9.14],[-9.86,1.21,10.71],[-10.42,-.54,11.67],.34,-1],
+ // Near right: reactor cowl, lower armor seam and bridge.
+ [[7.97,-4.62,19.69],[6.65,1.41,18.76],[8.64,1.84,17.22],[10.26,.72,15.53],.34,1],
+ [[19.72,-4.38,19.91],[21.21,1.35,19.06],[19.92,1.97,17.35],[18.85,.72,15.55],.32,-1],
+ [[21.5,-4.7,8.79],[23.66,1.34,9.47],[21.83,1.74,11.35],[20.95,1.23,12.62],.32,1],
+ // Far left: final fit. Far right: the wing root and forward blade.
+ [[-10.36,-3.3,-8.32],[-8.06,2.56,-9.12],[-9.19,8.42,-9.83],[-9.35,8.13,-12.39],.39,1],
+ [[9.03,-4.14,-8.32],[8.59,1.64,-9.2],[9.31,5.28,-9.37],[10.23,4.81,-10.74],.35,-1],
+ [[20.8,-3.68,-8.09],[22.36,2.21,-8.93],[21.16,5.03,-9.42],[19.94,4.57,-10.82],.36,1]
 ]
 const {min,max,cos,sin,ceil,hypot}=Math
 
@@ -109,9 +122,8 @@ function span(poly,x){
  return [n,s]
 }
 export function inPit(x,z){
- const [n,s]=span(nearPits[x<0?0:1],x)
- const distance=Math.abs(z)
- return distance>n&&distance<s
+ const [n,s]=span(pits[(x<0?0:1)+(z<0?2:0)],x)
+ return z>n&&z<s
 }
 function slices(poly,pitch,emit){
  const cuts=poly.map(p=>p[0]).sort((a,b)=>a-b)
@@ -124,35 +136,19 @@ function slices(poly,pitch,emit){
  }
 }
 
-// The glass bows below the ceiling. A shallow ray can cross it twice
-// without reaching the flat roof. Use the first intersection or leave
-// the outer ceiling box to handle the ray normally.
-function roofRange(p,d,limit,pad){
- const y=dockY+roofHeight-pad
- if(p.y>y||p.y+max(0,d.y*limit)<y-domeDrop)return
- const x=p.x-dockX-shipX,z=p.z-dockZ
- // Vertical gap along the ray is a*t*t - b*t + c.
- const a=domeCurve*(d.x*d.x+d.z*d.z)
- const b=d.y-2*domeCurve*(x*d.x+z*d.z)
- const c=y-domeDrop-p.y+domeCurve*(x*x+z*z)
- if(c<=0)return 0
- const disc=b*b-4*a*c
- if(b<=0||disc<0)return
- // This form also handles a vertical ray (a = 0).
- const t=2*c/(b+Math.sqrt(disc))
- if(t<limit&&p.y+t*d.y<=y)return t
-}
-
 export function dryDockPlan(solid){
  const block=(l,r,b,h,n,s,flags)=>solid(dockX+l,dockX+r,dockY+b,dockY+h,dockZ+n,dockZ+s,flags)
- // Cut both banks in the same pass. Each slice leaves two outer aprons
- // and one solid strip between the reflected inner rims.
- const slab=(l,r,n,s)=>block(l,r,-8.1,0,n,s)
+ // The near and far wells use the same cross section on either side of Z=0.
+ const slab=(l,r,n,s)=>{
+   if(s<=n)return
+   block(l,r,-pitDepth-.3,0,n,s)
+   block(l,r,roofHeight,roofHeight+pitDepth,n,s)
+ }
  slab(deckLeft,deckRight,rearLimit,-pitEnd)
  slab(deckLeft,deckRight,pitEnd,spawnWall)
  let left=deckLeft
- for(const pit of nearPits){
-   const xs=pit.map(p=>p[0])
+ for(const i of [0,1]){
+   const pit=pits[i],xs=pit.map(p=>p[0])
    slab(left,min(...xs),-pitEnd,pitEnd)
    slices(pit,.17,(l,r,n,s)=>{
      slab(l,r,-pitEnd,-s)
@@ -162,26 +158,36 @@ export function dryDockPlan(solid){
    left=max(...xs)
  }
  slab(left,deckRight,-pitEnd,pitEnd)
- block(-pitHalfWidth,pitHalfWidth,-8.05,-7.75,-pitBed,pitBed)
+ block(-pitHalfWidth,pitHalfWidth,-pitDepth-.3,-pitDepth,-pitBed,pitBed)
 
  // The plinth steps out along the perimeter. Close off the starting apron.
  const toe=outline.map(([x,z],i)=>{
-   const u=x-vaultX,v=z-vaultZ
+   const cx=i<=2||i>=17?acrossAisle(vaultX):vaultX
+   const u=x-cx,v=z-vaultZ
    // Wall cladding keeps its original thickness as the perimeter grows.
    if(armoredWalls.includes(i)||armoredWalls.includes(i-1)){
      const inset=1.08/hypot(u,v)
      return [x-u*inset,z-v*inset]
    }
-   return [vaultX+u*.962,vaultZ+v*(z<0?.968:.953)]
+   return [cx+u*.962,vaultZ+v*(z<0?.968:.953)]
  })
- slices(toe,.52,(l,r,n,s)=>{
+ // Recess the collision line between the two jambs. Splay the short
+ // returns so the angled bay still has one interval per X slice.
+ const perimeter=toe.flatMap((point,i)=>{
+   const gate=gateBays[i]
+   if(!gate)return [point]
+   const [x,z,yaw,scale]=gate
+   const at=(u,d)=>[x+scale*u*cos(yaw)+d*sin(yaw),z-scale*u*sin(yaw)+d*cos(yaw)]
+   const outer=gateHalf+.31,leaf=-gateSetback*scale
+   return [point,at(-outer,.86),at(-1.94,leaf),at(1.94,leaf),at(outer,.86)]
+ })
+ slices(perimeter,.32,(l,r,n,s)=>{
    block(l,r,0,20,rearLimit,n)
    block(l,r,0,20,min(s,spawnWall),deckEnd)
  })
  block(deckLeft,min(...toe.map(p=>p[0])),0,20,rearLimit,deckEnd)
  block(max(...toe.map(p=>p[0])),deckRight,0,20,rearLimit,deckEnd)
- block(deckLeft,deckRight,roofHeight,roofHeight+1,rearLimit,deckEnd,{rayRange:roofRange})
- for(const [l,r,h,n,s] of piers)block(l,r,0,h,n,s)
+ block(-pitHalfWidth,pitHalfWidth,roofHeight+pitDepth,roofHeight+pitDepth+.3,-pitBed,pitBed)
  for(const [x,z] of ribFeet){
    block(x-1.34,x+1.34,0,10,z-.79,z+1.02)
  }
@@ -190,11 +196,6 @@ export function dryDockPlan(solid){
    const c=cos(yaw),t=sin(yaw)
    const rim=[[l,n],[r,n],[r,s],[l,s]].map(([a,b])=>[x+a*c+b*t,z+b*c-a*t])
    slices(rim,.3,(a,b,u,v)=>block(a,b,base,h,u,v))
- }
- for(const [x,z,yaw,s] of [rearGate,sideGate]){
-   const half=3.33*s,depth=(4*expansion+.1)*s
-   if(yaw===0)block(x-half,x+half,0,4.46*s,z-depth,z+.49*s)
-   else angled(x,z,yaw,-half,half,-depth,.49*s,4.46*s)
  }
  angled(...pumpBase,-3.1,3.1,-4.6*expansion,1.35,3.9)
  for(const [x,z,w,h,yaw] of shoes)angled(x,z,yaw,x<0?-w:0,x<0?0:w,-.84,.17,h)
@@ -212,72 +213,144 @@ export function dryDockPlan(solid){
      angled(x,z,yaw,-2.1,-1.8,-.9,-.6,h)
    }else angled(x,z,yaw,-a,a,-b,b,h)
  }
- // Braced repair stand and telescoping support pairs.
+ // Armored repair lift.
  block(stand.x-1.82,stand.x+1.82,0,1.86,stand.z-stand.halfDepth,stand.z+stand.halfDepth,{noClimb:false})
- for(const [x,z] of supports){
-   for(const [b,h,r] of [[0,.52,.73],[.52,1.05,.53],[1.05,saddleY-.3,.41],[saddleY-.3,saddleY+.31,.68]]){
-     block(x-r,x+r,b,h,z-r,z+r)
-   }
- }
+ // Fixed rails. The travelling carriages are indexed by motion.js.
+ for(const sign of [-1,1])block(sign*46-4.4,sign*46+4.4,7.92,11.27,-15.86,18.3)
+}
 
- // Below the lip, rounds can strike a ram but a fall must continue to
- // recovery. The upper arm and its bearings are ordinary solid parts.
- const belowDeck={cameraPass:true,incline:()=>-Infinity}
- function rod([x,y,z],[a,b,c],r){
-   const count=ceil(hypot(a-x,b-y,c-z)/min(.41,1.7*r))
-   for(let i=0;i<count;i++){
-     const t=(i+.5)/count,u=x+(a-x)*t,v=y+(b-y)*t,w=z+(c-z)*t
-     block(u-r,u+r,v-r,v+r,w-r,w+r,v-r<=0?belowDeck:undefined)
-   }
+// Convert the original ship-unit profiles to rigid local boxes, with
+// short sections so the rotating hull closely follows the turntable.
+export function hullSections(stage){
+ const result=[]
+ function hull(l,r,b,h,n,d,flags){
+   const count=ceil((r-l)*shipScale/1.4),w=(r-l)*shipScale/count
+   for(let i=0;i<count;i++)result.push({
+     x:l*shipScale+(i+.5)*w,z:(n+d)*shipScale*.5,w,d:(d-n)*shipScale,
+     base:(b-saddleY)*shipScale,h:(h-saddleY)*shipScale,noClimb:flags?.noClimb??true
+   })
  }
- for(const [base,elbow,wrist,tip,r] of welders){
-   const [x,y,z]=base
-   block(x-1,x+1,-7.75,y+.21,z-1,z+1,belowDeck)
-   rod(base,elbow,.78*r)
-   rod(elbow,wrist,.7*r)
-   rod(wrist,tip,.5*r)
-   for(const [p,m] of [[elbow,1.15],[wrist,.79]]){
-     const [u,v,w]=p,d=m*r
-     block(u-d,u+d,v-d,v+d,w-d,w+d)
+ if(stage==='frame'||stage==='armor'){
+   // Collision slices come from the same plan contours as the playable
+   // plates. The open sides between different heights remain shootable.
+   for(const {path,floorAt,top,tread} of buildPlates(stage)){
+     slices(path,.48,(l,r,n,d)=>hull(l,r,floorAt((l+r)/2),top+tread,n,d,{noClimb:false}))
    }
+   if(stage==='armor'){
+     hull(-15.15,-9.88,5.2,10.43,-3.98,3.98,{noClimb:false})
+     hull(-17.3,-15.15,9.57,10.17,-1.65,1.65)
+     hull(-19.9,-17.3,9.67,9.95,-.78,.78)
+     hull(-19.4,-15,4.85,5.6,-1.08,1.08)
+   }
+   return result
  }
+ highHull(hull,stage)
+ return result
+}
 
- // Follow the yaw of the mounted vessel. Separate the broad keel from
- // the rising bow and wing so jumping below the tips remains possible.
- const hull=(l,r,b,h,n,d)=>{
-   const count=ceil((r-l)/1.55)
-   for(let i=0;i<count;i++){
-     const a=l+(r-l)*i/count,e=l+(r-l)*(i+1)/count
-     block(shipX+a*cs+d*sn,shipX+e*cs+n*sn,b,h,n*cs-a*sn,d*cs-e*sn)
-   }
+function highHull(hull,stage){
+ const ready=stage==='ready'
+ function pair(l,r,b,h,n,d){
+   hull(l,r,b,h,n,d)
+   hull(l,r,b,h,-d,-n)
  }
  hull(-15,-12,4.77,10.68,-2.15,2.15)
- hull(-12,9.7,saddleY,11,-2.1,2.1)
+ // The tapered hull broadens at the shoulder and pinches in at the keel
+ // and roof. Leave space for shots under the shoulder and beside the fin.
+ hull(-12,-8,saddleY,10.55,-2.26,2.26)
+ hull(-8,-2,saddleY,10.86,-1.94,1.94)
+ hull(-2,1,saddleY,11.34,-1.94,1.94)
+ hull(1,9.7,saddleY,11.66,-1.94,1.94)
+ pair(-14.86,-11,5.31,10.14,2.15,3.45)
+ pair(-13.68,-11,6.12,8.91,3.45,4.43)
+ pair(-11,-8,5.39,9.55,2.26,3.89)
+ pair(-8,-2,7.16,10.5,1.94,ready?2.9:2.46)
+ pair(-2,3.9,7.49,ready?11.23:10.61,1.94,ready?2.9:2.48)
+ if(ready)pair(-8,4,8.42,10.07,2.9,3.35)
+ else pair(1.58,3.9,9.4,10.21,2.48,2.86)
+ pair(3.9,12.8,7.52,11.35,1.94,2.57)
+ pair(3.9,12.8,8.2,10.56,2.57,3.16)
+ pair(-6.88,-2.26,8.25,9.02,2.45,4.12)
  // The two stern fins narrow beyond the engine faces.
  hull(-19.42,-17.2,4.96,5.43,-.9,.9)
  hull(-17.2,-15,4.71,5.53,-2.15,2.15)
  hull(-19.92,-17.2,9.57,10.13,-.92,.92)
  hull(-17.2,-15,9.37,10.55,-2.57,2.57)
- hull(9.7,13,5.82,11.75,-1.94,2.72)
- hull(13,15.55,7.82,12.13,-2.72,2.72)
- hull(15.55,17.45,9.18,12,-2.67,2.67)
+ hull(9.7,11.5,5.8,11.84,-1.94,1.94)
+ hull(11.5,13,6.57,11.89,-1.94,1.94)
+ hull(13,15.55,7.82,11.92,-1.94,1.94)
+ hull(15.55,17.45,9.18,11.77,-1.94,1.94)
+ pair(12.8,15.55,8.47,10.88,1.94,2.9)
+ pair(15.55,17.45,9.58,10.82,1.94,2.54)
  // The single prow narrows between the end of the windows and the tip.
  for(let i=0;i<5;i++){
-   const t=(i+.5)/5,r=2.68-2.62*t
+   const t=(i+.5)/5,r=2.33-2.28*t
    hull(17.45+i*.662,17.45+(i+1)*.662,9.73+1.54*t,11.82-.5*t,-r,r)
  }
- for(const [l,r,b,h,n,d] of [[-14.7,-11,4.86,8.12,2.13,4.01],[-11,-5,4.51,8.12,2.06,4.68],[-5,1,4.82,8.56,2.06,4.75],[1,6,5.07,8.23,2.06,4.51],[6,10,5.33,8.23,2.06,4.45],[10,12,6.03,8.19,2.36,4.42],[12,14,6.91,8.19,3.12,4.42],[14,15.5,7.69,8.19,3.81,4.42]]){
-   hull(l,r,b,h,n,d)
-   hull(l,r,b,h,-d,-n)
- }
- hull(-1.3,9.3,11,12.67,-.66,.66)
- for(const [back,front,w,h] of ramStages){
-   angled(...ramWall,shipYaw+ramYaw,-w,w,back,front,ramHeight+h,ramHeight-h)
+ // Sections measured after the 45-degree roll and 40 cm hinge offset.
+ // The exposed spars and the fitted blade have different spans and decks.
+ if(ready){
+   pair(-14.91,-13.43,6,6.97,5.5,6.65)
+   pair(-13.43,-11.74,5.71,7.74,4.68,6.93)
+   pair(-11.74,-9.09,5.37,8.27,4.12,7.24)
+   pair(-9.09,-7.1,5.41,8.68,3.52,6.97)
+   pair(-7.1,1,5.35,8.84,4.66,6.53)
+   pair(-7.1,1,7.04,9.03,3.22,4.66)
+   pair(-10.27,1,6.18,7.14,6.53,7.49)
+   pair(1,10.4,7.21,8.15,3.49,4.35)
+   pair(1,10.4,5.87,9,4.35,5.96)
+   pair(1,10.4,6.21,7.74,5.96,7.11)
+   pair(10.4,12.15,6.65,8.79,3.88,6.31)
+   pair(12.15,13.8,7.62,8.99,4.21,5.85)
+   pair(13.8,14.91,8.26,9.04,4.65,5.5)
+   pair(14.91,15.65,8.76,9.08,4.9,5.25)
+   hull(-1.52,3.1,11.12,12.93,-.39,.39)
+   hull(3.1,6.4,11.54,12.63,-.43,.43)
+   hull(6.4,9.8,11.54,12.19,-.44,.44)
+ }else{
+   pair(-11.62,-10.19,6.49,8.11,5.12,6.97)
+   pair(-10.19,-8.22,6.38,8.93,4.18,6.79)
+   pair(-8.22,-3.3,7.43,9.61,3.7,5.73)
+   pair(-7.25,6.58,7.39,8.44,2.54,4.41)
+   // Keep the open web between the two spars clear.
+   pair(-3.3,7,7.77,8.58,4.96,5.35)
+   pair(-8.22,7,6.15,8.79,5.35,6.09)
+   pair(-10.19,7,6.57,7.25,6.14,7.27)
+   pair(7.86,9.54,7.47,8.44,3.55,4.3)
+   pair(7,10.47,6.14,9,4.3,6.38)
+   pair(7,10.47,6.61,8,6.38,6.99)
+   pair(8.03,13.87,7.29,8,3.74,4.47)
+   pair(10.47,12.22,6.71,8.81,4.47,6.18)
+   pair(12.22,13.87,7.53,8.94,4.47,5.69)
  }
  for(const z of [-socket[1],socket[1]])hull(socket[0]-.5,-10.34,5.57,9.6,z-1.9,z+1.9)
- for(let t=0;t<ramLength-ramStages.at(-1)[1];t+=.5){
-   const x=socket[0]+ramAxis[0]*t,z=socket[1]+ramAxis[1]*t
-   const r=t>=sleeveStart?ramSleeve:ramRod
-   hull(x-r,x+r,ramHeight-r,ramHeight+r,z-r,z+r)
+}
+
+// Profiles in ship coordinates, taken across the beam. The opening through
+// the waist of each incomplete ship can be crossed in either direction.
+export function buildPlates(stage){
+ const armored=stage==='armor',plates=[]
+ function part(id,finish,base,top,rows,riseFrom=null,tread=0){
+   const path=[...rows.map(([u,w])=>[u,-w]),...rows.slice().reverse()]
+   // A rising underside leaves daylight below the single swept nose.
+   // Keep that space clear for bullets, even on the lowest lift.
+   const tip=rows.at(-1)[0]
+   const floorAt=riseFrom===null?()=>base:
+     x=>base+max(0,min(1,(x-riseFrom)/(tip-riseFrom)))*(top-base-.14)
+   plates.push({id,finish,path,base,top,floorAt,tread})
  }
+ const deck=armored?7.94:7.54
+ const stem=armored?12.69:14.82
+ part('keel','hull',saddleY,deck-.4,[[-16,1.18],[-11,2.08],[9.6,2.08],[stem,1.38]],9.6)
+ part('spine','plate',deck-.44,deck,[[-15.75,1.25],[-10,2.1],[8.92,2.1],[stem,1.55]],null,.04)
+ part('spars','mantle',deck-.56,deck-.018,[[-4.86,2.02],[-2.54,5.58],[2.33,5.58],[5.45,2.04]],null,.093)
+ if(armored){
+   part('chines','hull',5.87,deck-.045,[[-13,3.28],[-9.65,4.76],[-4.5,4.61],[6.8,4.22],[10,3.08],[12.69,2.12]],10)
+   part('reactor','mantle',deck,10.74,[[-11.73,2.46],[-8.58,2.34],[-4.63,2.06],[-3.43,1.19]])
+   part('bridge','hull',deck,10.48,[[3.22,1.47],[5.44,2.55],[12.69,2.49],[16.65,1.42],[20.73,.065]],stem,.065)
+ }else{
+   part('engine bed','iron',deck,8.77,[[-16.24,2.42],[-12.58,3.25],[-10.12,2.43],[-8.87,1.74]])
+   part('prow','mantle',deck,8.53,[[9,1.63],[10.25,2.25],[14.82,2.1],[20.46,.075]],stem,.055)
+ }
+ return plates
 }

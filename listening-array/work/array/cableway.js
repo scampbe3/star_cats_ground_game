@@ -1,6 +1,7 @@
 import {foreground} from './foreground.js'
 import {maple} from './maple.js'
 import {arcade} from './arcade.js'
+import {turned} from './court-props.js'
 import {stairCamp} from './stair-camp.js'
 import {incline} from './incline.js'
 import {cornerShop} from './corner-shop.js'
@@ -559,7 +560,8 @@ function banner({slab,beam,line,group,mul},cable,r,both){
  }
 }
 
-function camp({slab,beam,line,face,group,mul},r,both,cable){
+function camp(k,r,both,cable){
+ const {slab,beam,line,face,group,mul,profile}=k,spin=turned(k)
  group('cableCamp')
  // Roof formed from three unequal panels spliced over five lines.
  // Its low edge rises at the tied corners and dips between the seams.
@@ -570,11 +572,19 @@ function camp({slab,beam,line,face,group,mul},r,both,cable){
    const p=(x,y,d=0)=>roof((i+x)/20,(j+y)/7,d)
    const patch=(i>=6&&i<9&&j>=3&&j<6)||(i===9&&j===4)||(i>=15&&i<=17&&j>0&&j<=3)
    const c=mul(patch?0xe3bc80:i<5?0x317ba7:i<11?0x3e90bd:i<15?0x246491:0x458eb0,.76+.34*r())
-   both([p(0,0),p(1,0),p(1,1),p(0,1)],c,'shell')
+   both([p(0,0),p(1,0),p(1,1),p(0,1)],c)
    if(i%5===0||i===19)beam(p(i===19?1:0,0),p(i===19?1:0,1),.024,shade)
    if(j===6){
      beam(p(0,1),p(1,1),.044,0x1f4258)
-     if(i%3===0)beam(p(0,1),p(0,1,-.33),.024,ochre)
+     const hem=(t,h)=>{
+       const [x,y,z]=p(t,1)
+       return [x+.036*sin(i+t),y-h,z+.06*cos((i+t)*3)]
+     }
+     const a=hem(0,.14+.037*sin(i*3)),b=hem(1,.14+.037*sin((i+1)*3))
+     if(i===6||i===16){
+       both([p(0,1),p(1,1),hem(.77,.4),a],0x316d87)
+     }else both([p(0,1),p(1,1),b,a],i%5?0x265e81:0xb58956)
+     if(i%3===0)line([p(0,1),a,hem(.11,.29)],.024,ochre)
    }
  }
  for(const u of [0,1]){
@@ -583,9 +593,20 @@ function camp({slab,beam,line,face,group,mul},r,both,cable){
      slab(x-.101,x+.101,8.33,8.61,z-.11,z+.11,ochre,'iron')
      beam([x,8.52,z],roof(u,z>-236?1:0),.05,bone)
      beam([x,8.08,z],[x+(u?1:-1),4,z+.42],.033,oxide)
+     slab(x-.145,x+.145,4,4.11,z-.145,z+.145,steel,'iron')
+     for(const h of [4.1,6.46,7.83,8.03])beam([x,h,z],[x,h+.115,z],.133,h===6.46?shade:h<5?ink:ochre,'iron',6,true)
    }
    beam(roof(u,0),roof(u,1),.057,steel)
  }
+ // A reading light on the rear tie line, beside the head of the cot.
+ const anchor=[5.19,7.057,-238.63]
+ cable([4,7.73,-239.4],anchor,.207,.026,ink)
+ cable(anchor,[15.2,7.73,-239.4],.557,.026,ink)
+ beam(anchor,[5.19,6.51,-238.63],.025,ink)
+ spin(5.19,6.17,-238.63,.119,.23,[[.77,0],[1,.3],[1,1]],0xffde94,10,'lamp')
+ spin(5.19,6.395,-238.63,.257,.226,[[1,0],[1,.14],[.34,.7],[.34,1]],[bone,0x34656a,steel,steel],12)
+ beam([5.19,6.16,-238.63],[5.19,6.193,-238.63],.122,ink,'iron',10,true)
+ for(const s of [-1,1])beam([5.19+.111*s,6.17,-238.63],[5.19+.139*s,6.406,-238.63],.012,steel)
  // Cross-court washing line, hand-cut shirts and patched blankets.
  const wash=u=>[1.48+16.92*u,11.94-.38*u-2.32*sin(u*PI),-240.71+20.95*u-4.71*sin(u*PI)]
  for(let j=0;j<22;j++)beam(wash(j/22),wash((j+1)/22),.028,black)
@@ -597,45 +618,175 @@ function camp({slab,beam,line,face,group,mul},r,both,cable){
    }
    for(let j=0;j<6;j++){
      const a=j/6,b=(j+1)/6,d=(i===2||i===6)&&(j===0||j===5)?.42:1
-     both([cloth(a,0),cloth(b,0),cloth(b,d),cloth(a,d)],mul(c,1+.15*sin(a*11)),'shell')
+     both([cloth(a,0),cloth(b,0),cloth(b,d),cloth(a,d)],mul(c,1+.15*sin(a*11)))
      if(j===0||j===5)beam(cloth(a,-.05),cloth(a,.096),.037,oxide)
      if(i===3||i===8)both([cloth(a,.84),cloth(b,.84),cloth(b,.9),cloth(a,.9)].map(([x,y,z])=>[x-.009,y,z+.01]),oxide)
    }
  }
  const box=(x,z,y,w,h,d,c,m='wall')=>slab(x-w*.5,x+w*.5,y,y+h,z-d*.5,z+d*.5,c,m)
+ // Timber cases with plank reveals, corner shoes and iron strap buckles.
+ const canvas=0x337586,leather=0x693f2e,brass=0xdda355
  function chest(x,z,y,w,h,d){
-   box(x,z,y,w,h,d,0x96724d)
-   box(x,z,y+h-.12,w+.035,.13,d+.04,bone)
-   for(const s of [-1,1])box(x+s*.34*w,z,y,.082,h+.035,d+.055,steel,'iron')
-   box(x,z+d*.5+.025,y+h*.58,.33,.12,.06,ink,'iron')
-   box(x,z+d*.5+.057,y+h*.62,.241,.052,.021,ochre,'iron')
+   const f=z+d*.5,n=ceil(h/.29),step=(h-.15)/n
+   box(x,z,y,w-.023,h-.06,d-.024,leather)
+   for(let j=0;j<n;j++)box(x,z,y+.012+j*step,w,step-.016,d,mul(0xb07c50,.8+.36*r()))
+   box(x,z,y+h-.14,w+.03,.117,d+.032,0xd1ac7a)
+   for(const s of [-1,1]){
+     const a=x+s*.35*w
+     box(a,z,y+.006,.079,h-.006,d+.074,steel,'iron')
+     box(x+s*(w*.5-.067),z,y+.003,.158,.103,d+.028,0x5d4a3b,'iron')
+     box(a,f+.042,y+h-.227,.119,.12,.027,brass,'iron')
+     box(a,f+.057,y+h-.201,.066,.065,.02,ink,'iron')
+     for(const v of [.086,h-.065])beam([a,y+v,f+.033],[a,y+v,f+.051],.023,bone,'iron',5,true)
+   }
+   box(x,f+.016,y+h*.5-.067,.33,.152,.04,ink,'iron')
+   line([[x-.12,y+h*.5+.03,f+.03],[x-.12,y+h*.5-.036,f+.095],[x+.12,y+h*.5-.036,f+.095],[x+.12,y+h*.5+.03,f+.03]],.035,ochre)
+   for(let j=0;j<7;j++){
+     const a=x+(r()-.5)*w*.79,b=y+.078+r()*(h-.23)
+     face([[a,b,f+.005],[a+.119,b+.014,f+.005],[a+.047,b+.019,f+.005]],j%2?shade:leather,'iron')
+   }
  }
  chest(2.1,-237,4,1.28,1.39,1.52)
  chest(3.4,-235.3,4,1.65,.65,1.34)
  chest(13,-235.8,4,1.6,.86,1.6)
  chest(12.7,-236,4.86,.74,.52,.65)
- // A folded cot, patched blanket and enamel field bench next to the
- // standpipe walk. No people are placed in the abandoned square.
- for(const [x,z,w,d,y] of [[6,-237.8,2.73,1.23,4.54],[10,-238.8,3.3,1.13,4.93]]){
-   box(x,z,y-.15,w,.15,d,0xbc915d)
-   for(const a of [-1,1])for(const b of [-1,1])box(x+a*(w*.5-.13),z+b*(d*.5-.12),4,.08,y-4,.08,ink,'iron')
-   if(x===6){
-     box(x,z,y,w-.04,.21,d,0xdfc9a1)
-     box(x-.99,z,y+.2,.55,.18,.91,pale)
-     box(x+.64,z,y+.205,1.18,.067,d+.06,0x2c5d6e)
-     box(x+.64,z+d*.5,y-.25,1.18,.46,.055,0x2c5d6e)
-   }else{
-     for(let i=0;i<9;i++){
-       const h=.16+r()*.42
-       box(x-1.25+.31*i,z-.18,y,.22,h,.26,i%2?oxide:cream,'iron')
-       box(x-1.25+.31*i,z-.18,y+h,.16,.06,.2,ink,'iron')
+ // A rolled ground cloth buckled onto the lower case.
+ beam([2.8,4.827,-235.29],[4,4.827,-235.29],.205,canvas,'iron',12,true)
+ for(const x of [3.03,3.68]){
+   beam([x,4.827,-235.29],[x+.078,4.827,-235.29],.217,leather,'iron',12,true)
+   box(x+.04,-235.077,4.79,.095,.077,.032,brass,'iron')
+ }
+ // A worn striped groundsheet under the scissor frame.
+ const rug=(a,b)=>[6+a+.11*b,4.014,-237.65+b-.04*a]
+ for(const [a,b,c] of [[-1.63,-1.54,leather],[-1.54,-1.43,ochre],[-1.43,-1.39,bone],[-1.39,1.39,0x764438],[1.39,1.43,bone],[1.43,1.54,ochre],[1.54,1.63,leather]]){
+   face([rug(a,1),rug(b,1),rug(b,-1),rug(a,-1)],c,'wall')
+ }
+ for(const s of [-1,1]){
+   for(let j=0;j<17;j++){
+     const z=j*.116-.96,x=s*1.63,t=x+s*(.05+r()*.115)
+     face([rug(x,z),rug(x,z+s*.064),rug(t,z+s*.036),rug(t,z)],bone,'iron')
+   }
+   const z=-237.8+s*.556
+   beam([4.61,4.46,z],[7.39,4.46,z],.074,steel,'iron',8,true)
+   for(const a of [5.16,6.84]){
+     for(const d of [-1,1]){
+       const x=a+d*.34
+       beam([x,4.04,z],[a-d*.34,4.48,z],.058,0x697977)
+       box(x,z,4.01,.143,.061,.121,ink,'iron')
      }
+     beam([a,4.26,z-.063],[a,4.26,z+.063],.054,ochre,'iron',7,true)
    }
  }
- for(const [x,z] of [[13.47,-233.66],[14.2,-234],[14.71,-233.42]]){
-   beam([x,4,z],[x,4.87,z],.32,0x71a5aa,'iron',8)
-   beam([x,4.8,z],[x,4.96,z],.26,0xbed2bc,'iron',8)
-   beam([x,4.94,z],[x,5.08,z],.13,ink,'iron',8)
-   for(const y of [4.21,4.67])beam([x,y,z],[x,y+.044,z],.328,0xd6e2cc,'iron',8)
+ // Slightly skewed padded rings soften the edges of the ticking and pillow.
+ function pad(x,y,z,w,h,d,c,skew){
+   const loop=(k,v)=>[[-.85,1],[.85,1],[1,.82],[1,-.82],[.86,-1],[-.86,-1],[-1,-.82],[-1,.82]]
+      .map(([a,b])=>[x+k*(a*w+skew*b),y+v*h,z+k*b*d])
+   let last=loop(.89,0)
+   face([...last].reverse(),shade,'iron')
+   for(const [scale,v,col] of [[1,.23,mul(c,.7)],[1.015,.49,c],[1.013,.56,mul(c,.75)],[.957,.87,mul(c,.92)],[.77,1,c]]){
+     const ring=loop(scale,v)
+     for(let i=0;i<8;i++){
+       const j=(i+1)%8
+       face([last[i],last[j],ring[j],ring[i]],col,'iron')
+     }
+     last=ring
+   }
+   face(last,c,'iron')
  }
+ pad(6,4.47,-237.8,1.325,.282,.586,0xe4cfa4,0)
+ pad(5.16,4.7,-237.84,.333,.222,.45,pale,-.078)
+ // The blanket creases continue over the lip of the mattress. A rust
+ // repair and two woven stripes follow its folds without overlay faces.
+ const folds=[[-.55,4.776],[-.31,4.81],[.19,4.795],[.49,4.79],[.62,4.723],[.662,4.51],[.682,4.335],[.69,4.285],[.695,4.246],[.7,4.21]]
+ const quilt=(i,j)=>{
+   const [z,y]=folds[j],u=i/13
+   return [5.855+1.418*u+.077*cos(j*.56+u*2),y+(j<5?.025:.054)*sin(i*2+j*.53)-max(0,j-4)*.026*u,
+     -237.8+z+(j<4?.028:.052)*cos(i*2.1+j*.43)]
+ }
+ for(let i=0;i<13;i++)for(let j=0;j<9;j++){
+   const c=j===6||i===1?bone:i===2||j===8?ochre:i>=8&&i<11&&j>=4&&j<6?0xb66543:canvas
+   both([quilt(i,j),quilt(i+1,j),quilt(i+1,j+1),quilt(i,j+1)],mul(c,.86+.16*sin(i*2+j*.54)))
+ }
+ for(const i of [0,13])line(folds.map((_,j)=>quilt(i,j)),.029,0x254d5d)
+ // A survey sheet pinned above the receiver. Printed bands follow
+ // the headland's outline, with a hand-marked route across the channel.
+ const chart=(u,v,d=0)=>[8.86+2.28*u+.046*v,5.84+1.34*v-.072*u,
+   -239.961+.018*sin(PI*4*u)+.08*(1-v)**5+d]
+ const coast=[.12,.27,.32,.29,.42,.56,.42,.46,.33,.38,.26,.22,.12]
+ for(let i=0;i<12;i++){
+   const band=(j,l)=>{
+     const t=j/12,h=coast[j]
+     return chart(t,[0,.074,.41*h+.055,h+.061,h+.086,.84,.925,1][l])
+   }
+   const colors=[bone,0xa0713f,0xc99e60,cream,0x568585,0x77a19d,bone]
+   for(let l=0;l<7;l++)face([band(i,l),band(i+1,l),band(i+1,l+1),band(i,l+1)],
+     mul(colors[l],i%3===0?.93:1),'iron')
+ }
+ const route=[[.095,.46],[.235,.49],[.407,.721],[.566,.694],[.76,.52],[.873,.54]]
+ line(route.map(([u,v])=>chart(u,v,.033)),.016,oxide)
+ for(const [u,v] of [...route,[.03,.95],[.96,.95],[.06,.048],[.93,.048]]){
+   beam(chart(u,v,.005),chart(u,v,.062),.034,v<.1||v>.9?steel:red,'iron',7,true)
+ }
+ // A coiled spare aerial and the hook it hangs from.
+ beam([7.91,6.86,-240.03],[7.91,6.86,-239.68],.045,steel,'iron',6,true)
+ for(let i=0;i<4;i++){
+   const a=7.91+.03*sin(i*3),d=-239.918+.063*i
+   line(Array.from({length:17},(_,j)=>[a+.298*cos(j*PI/8),6.36+(.474+.032*i)*sin(j*PI/8),d]),.032,i===2?oxide:ink)
+ }
+ line([[8.18,6.59,-239.73],[8.26,6.09,-239.78],[8.17,5.43,-239.75],[8.21,5.05,-239.71]],.034,ink)
+ box(8.21,-239.71,4.94,.104,.16,.091,ochre,'iron')
+ // Planked trestle with an old battery case and a loose lead.
+ const bench=4.94
+ for(let i=0;i<4;i++)box(10,-239.219+i*.28,4.811,3.3,.129,.271,[0xb18457,0xc19469,0x94684a,0xc09562][i])
+ for(const s of [-1,1]){
+   const x=10+s*1.43
+   box(x,-238.8,4.71,.152,.101,1.107,steel,'iron')
+   for(const z of [-239.21,-238.39]){
+     beam([x+s*.09,4,z],[x,4.8,z],.078,0x506462)
+     beam([x,4.37,z],[x-s*.46,4.84,z],.049,oxide)
+   }
+   box(x,-238.8,4.79,.112,.162,1.149,steel,'iron')
+ }
+ box(9.58,-238.78,4,1.26,.418,.799,0x49625b,'iron')
+ box(9.58,-238.78,4.418,1.31,.065,.837,ink,'iron')
+ for(const x of [9.14,10.02])box(x,-238.78,4.01,.074,.495,.858,0xbf8848,'iron')
+ line([[9.58,4.48,-238.6],[9.885,4.557,-238.66],[10.655,4.357,-238.56],[10.9,4.525,-238.73],[10.86,4.84,-238.85]],.03,black)
+ // Portable receiver. Recessed speaker grille, tuning window and aerial.
+ profile([[8.94,4.94],[10.045,4.94],[10.105,5.009],[10.105,5.543],[10.036,5.617],[8.949,5.617],[8.883,5.553],[8.883,5.009]],-239.145,-238.636,0xd59646,'iron')
+ box(9.49,-238.628,5.017,1.075,.53,.031,ink,'iron')
+ for(let i=0;i<7;i++)box(9.267,-238.606,5.051+.067*i,.532,.028,.025,0x829698,'iron')
+ box(9.78,-238.609,5.335,.37,.141,.033,0xffd694,'iron')
+ box(9.847,-238.59,5.342,.026,.126,.016,red,'iron')
+ for(const x of [9.69,9.897]){
+   beam([x,5.182,-238.631],[x,5.182,-238.552],.084,bone,'iron',10,true)
+   beam([x,5.182,-238.555],[x,5.182,-238.529],.063,steel,'iron',8,true)
+ }
+ line([[9.18,5.596,-238.916],[9.18,5.786,-238.916],[9.793,5.786,-238.916],[9.793,5.596,-238.916]],.045,ink)
+ beam([9.96,5.6,-239.037],[10.32,6.572,-239.06],.023,steel)
+ beam([10.32,6.572,-239.06],[10.37,6.708,-239.063],.032,red,'iron',5,true)
+ // A vacuum flask, chipped enamel mug and a caged storm lantern.
+ spin(8.666,bench,-238.97,.156,.601,[[.85,0],[1,.066],[1,.72],[.71,.82],[.73,1]],[ink,red,shade,bone,pale])
+ spin(10.45,bench,-238.561,.135,.232,[[.79,0],[1,.87],[1,1],[.86,1],[.82,.74]],[pale,0x31516a,steel,bone,0x553525])
+ line([[10.57,5.124,-238.561],[10.69,5.109,-238.561],[10.672,4.995,-238.561],[10.556,4.981,-238.561]],.024,pale)
+ const lx=11.192,lz=-238.949
+ spin(lx,bench,lz,.238,.828,[[.86,0],[1,.09],[.84,.21],[.64,.25],[.785,.42],[.613,.7],[1,.73],[.59,.844],[.49,1]],
+   [ink,red,oxide,cream,0xffcd82,ink,red,oxide,steel],12)
+ for(const s of [-1,1]){
+   line([[lx+s*.17,5.031,lz],[lx+s*.268,5.205,lz],[lx+s*.26,5.473,lz],[lx+s*.117,5.585,lz]],.034,steel)
+   beam([lx+s*.153,5.119,lz+.116],[lx-s*.158,5.529,lz+.164],.018,oxide)
+ }
+ line(Array.from({length:9},(_,i)=>[lx+.24*cos(i*PI/8),5.489+.497*sin(i*PI/8),lz]),.022,ink)
+ // Pressed water drums. The shoulders roll into the necks, and stiff
+ // hoops around the bellies support the hinged wire handles.
+ for(const [x,z,c,h] of [[13.47,-233.66,0x65a1a9,1.075],[14.2,-234,0x508794,1.164],[14.71,-233.42,0x77adb1,1.033]]){
+   const hoop=0xc0d2c1
+   spin(x,4,z,.31,h,[[.87,0],[1,.06],[1,.184],[1.064,.208],[1.064,.254],[1,.27],[1,.58],[1.06,.598],[1.06,.644],[1,.667],[.97,.771],[.75,.851],[.402,.88],[.45,.904],[.45,1]],
+     [steel,c,shade,hoop,c,c,shade,hoop,c,c,c,hoop,steel,ink,steel],12)
+   line([[-.296,.704,.016],[-.309,.848,.037],[-.186,1.082,.054],[.188,1.082,.054],[.309,.848,.037],[.296,.704,.016]].map(([a,b,d])=>[x+a,4+b*h,z+d]),.027,steel)
+   beam([x-.128,4+1.082*h,z+.054],[x+.128,4+1.082*h,z+.054],.046,leather,'iron',6,true)
+ }
+ beam([13.47,4.381,-233.397],[13.47,4.381,-233.284],.098,steel,'iron',10,true)
+ line([[13.47,4.381,-233.3],[13.47,4.381,-233.191],[13.47,4.27,-233.191]],.055,brass,'iron',6)
+ box(13.47,-233.234,4.413,.047,.085,.041,brass,'iron')
+ box(13.47,-233.234,4.492,.186,.042,.069,red,'iron')
 }

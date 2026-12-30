@@ -14,7 +14,7 @@ import {limestone} from './coast-rock.js'
 import {rockGrain} from './coast-air.js'
 import {plains} from './heights.js'
 import {guardRock,insideGuardCut} from './guard-cut.js'
-import {crestMargin,farX,lipX,north,south,inland,smooth,tread,plainRoad} from './plains-plan.js'
+import {crestMargin,farX,lipX,north,south,inland,smooth,tread,plainRoad,seedTrail} from './plains-plan.js'
 const {sin,cos,max,min}=Math
 
 // Contour the actual triangulation for the sea foam, including the
@@ -133,6 +133,7 @@ export function plainsLand(scene,weather,trace,join,lampPower){
     }
     tint.multiplyScalar(1+.045*brush+.066*cos(x*.4+z*.08)+.049*sin(x*45.73+z*87.21))
     tint.lerp(path,.83*tread(x,z)*(1-.76*yard(x,z)))
+    tint.lerp(path,.98*seedTrail(X,Z))
     tint.lerp(temp.copy(slate).lerp(chalk,.55+.31*sin(x*.42+z*.51)+.08*brush),smooth(7.6,5,m))
     // Keep the exposed strip of bedrock under the grass the same grey
     // as the outer facets. Ease it back to chalk around the far cape.
@@ -451,6 +452,13 @@ export function plainsLand(scene,weather,trace,join,lampPower){
        }
        ${dustLedges}
        ${fortWeather}
+       // Shade under the stone canopy, even with sun shadows disabled.
+       if(abs(worldPoint.z-1001.)<10. && abs(worldPoint.x-212.)<10.){
+         vec2 p=worldPoint.xz-vec2(212.,1001.);
+         vec2 alcove=mat2(.8725,.4886,-.4886,.8725)*p;
+         float depth=max(abs(alcove.x)*.83,abs(alcove.y+1.));
+         diffuseColor.rgb*=mix(.36,1.,smoothstep(2.,5.4,depth+.28*gust));
+       }
        // Daylight falls away inside the shaft, across the same
        // sandstone beds as the ravine. Keep the lip sunlit.
        if(turf.y<6.5 && distance(worldPoint.xz,vec2(${sinkhole.x.toFixed(1)},${sinkhole.z.toFixed(1)}))<${sinkhole.radius}){

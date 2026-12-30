@@ -2,7 +2,7 @@
 // share the arcade's visibility group and the concrete court datum.
 const {sin,cos,PI,abs}=Math
 const soot=0x21252a,rust=0x904532,iron=0x455256,wood=0x966443,
-      taupe=0xbab08d,olive=0x8d9158,mulberry=0x8a485c,warm=0xffe6a1
+      taupe=0xbab08d,olive=0x8d9158,warm=0xffe6a1
 const heaps=[[24.39,-237.8,.54,4],[24.43,-235.15,.43,3],[31.73,-237.86,.5,4],
  [31.77,-231.88,.41,3],[32.03,-230.02,.29,2],[29.55,-234.32,.27,2]]
 export function stairCamp(solid,k){
@@ -56,7 +56,7 @@ export function stairCamp(solid,k){
      const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1)
      const tear=(i>7&&j%5===1)||(i===4&&j===6)||(i===1&&j===13)
      const tone=(j===4||j===12)&&i<8?taupe:j>8?0x655c50:
-       i>8?0x444535:s<0||j<2?olive:mulberry
+       i>8?0x444535:olive
      if(!tear)tint([a,b,c],tone)
      if(!tear||i<10)tint([c,d,a],tone)
      if(tear&&i<9)cloth([a,c,[b[0],b[1]-.47,b[2]-.03]],tone)
@@ -72,7 +72,7 @@ export function stairCamp(solid,k){
    }
    for(let i=0;i<13;i++)for(let j=0;j<6;j++){
      const u=i/13,v=j/6,U=(i+1)/13,V=(j+1)/6
-     const col=i===0||i===7?taupe:s<0?olive:mulberry
+     const col=i===0||i===7?taupe:olive
      const corner=flap(U,V)
      if(i===4&&j===2||i===9&&j===4||i===8&&j===5||i===2&&j===5&&s===-1){
        corner[0]+=.074*s;corner[1]-=.14;corner[2]+=.14

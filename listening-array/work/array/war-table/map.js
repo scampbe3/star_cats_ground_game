@@ -1,9 +1,15 @@
 import {surveyRelief} from './relief.js'
 
+// Clockwise from the edge facing the command landing, including the closing vertex.
+export const tableOutline=(scale=1)=>[
+ [-3.68,4.04],[3.68,4.04],[5.98,1.82],[5.98,-1.82],[3.68,-4.04],
+ [-3.68,-4.04],[-5.98,-1.82],[-5.98,1.82],[-3.68,4.04]
+].map(([x,z])=>[x*scale,z*scale])
+export const inlayGap=6*.3048+.018 // include the plinth bevel
+
 // Offset each plinth face by six feet, including the diagonal faces.
 // The extra width of the mesh gives the narrow inlay antialiased edges at grazing angles.
 function floorInlay(T,footprint,stepTrim){
- const gap=6*.3048+.018 // plinth bevel
  const vertices=[],offsets=[],triangles=[]
  const pts=footprint.map(p=>new T.Vector2(...p))
  const normal=pts.map((p,i)=>{
@@ -14,7 +20,7 @@ function floorInlay(T,footprint,stepTrim){
    const a=normal[(i+pts.length-1)%pts.length],b=normal[i]
    const miter=a.clone().add(b).divideScalar(1+a.dot(b))
    for(const d of [-.18,.18]){
-     const q=p.clone().addScaledVector(miter,gap+d)
+     const q=p.clone().addScaledVector(miter,inlayGap+d)
      vertices.push(q.x,.004,q.y)
      offsets.push(d)
    }
@@ -50,7 +56,7 @@ export function projection(ctx){
  const {T,scene,kit,slab,line,shadow}=ctx
  const base=kit.root.children.length
  const yz=1.04
- const oct=(s=1)=>[[-3.68,4.04],[3.68,4.04],[5.98,1.82],[5.98,-1.82],[3.68,-4.04],[-3.68,-4.04],[-5.98,-1.82],[-5.98,1.82],[-3.68,4.04]].map(a=>a.map(t=>t*s))
+ const oct=tableOutline
  scene.add(floorInlay(T,oct(1.04).slice(0,-1),ctx.mat.bronze))
  for(let [s,y,h,m] of [[1.04,0,.12,'deep'],[1.024,.11,.18,'metal'],[1.006,.15,.83,'seal'],[.994,.83,1,'edge'],[.987,.997,1.02,'copper'],[.978,1.01,yz,'black']])slab(oct(s).slice(1),y,h,m,.018)
  line(oct(.976),yz+.001,.027,'bronze')
@@ -103,14 +109,16 @@ export function projection(ctx){
   }`}))
  pre.add(pass)
  const res=new T.Vector2(),unproject=new T.Matrix4()
- const mat=new T.ShaderMaterial({side:T.BackSide,uniforms:{
-    shape:{value:rt.texture},surface:{value:rt.depthTexture},res:{value:res},unproject:{value:unproject}
+ const mat=new T.ShaderMaterial({side:T.BackSide,transparent:true,depthWrite:false,uniforms:{
+    shape:{value:rt.texture},surface:{value:rt.depthTexture},res:{value:res},unproject:{value:unproject},
+    signal:{value:1}
   },vertexShader:`
     void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `,fragmentShader:`
   uniform sampler2D shape,surface;
   uniform mat4 unproject;
   uniform vec2 res;
+  uniform float signal;
   float border(vec3 N,float depth,vec2 off){
     vec2 st=(gl_FragCoord.xy+off)/res;
     float z=texture2D(surface,st).x;
@@ -141,7 +149,7 @@ export function projection(ctx){
    float k=max(iso*.57,edge*mix(.68,1.,smoothstep(.19,1.34,f)));
    vec3 light=body*vec3(.78,.57,.58)+vec3(2.12,.549,.076)*k*k;
    light+=vec3(.58,.111,.004)*(1.-smoothstep(.001,.022,f));
-   gl_FragColor=vec4(light,1.);
+   gl_FragColor=vec4(light*signal,mix(.82,.94,k));
    #include <colorspace_fragment>
   }`})
  g.computeBoundingBox()
@@ -151,6 +159,8 @@ export function projection(ctx){
  box.expandByScalar(.02)
  g.boundingSphere=box.getBoundingSphere(new T.Sphere())
  const obj=new T.Mesh(new T.BoxGeometry(...box.getSize(new T.Vector3())),mat)
+ obj.name='Crosscut · projected relief'
+ obj.renderOrder=2 // Blend over the deck grid and filaments from either side.
  box.getCenter(obj.position)
  scene.add(obj)
  const deck=kit.mesh(new T.PlaneGeometry(11.94,7.98),new T.ShaderMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,vertexShader:`
@@ -193,7 +203,12 @@ export function projection(ctx){
  scene.position.z=pass.position.z=ctx.tableZ
  const toLocal=new T.Matrix4().makeTranslation(0,0,-ctx.tableZ)
  const view=new T.Matrix4(),buffer=new T.Vector2(),frustum=new T.Frustum(),vp=new T.Matrix4()
- return (renderer,cam)=>{
+ // Keep the signal moving even when the camera can reuse the relief pass.
+ function drift(t){
+  const {sin}=Math
+  mat.uniforms.signal.value=1+.028*sin(17*t)+.016*sin(37*t+.7*sin(5*t))+.01*sin(59*t)
+ }
+ function normalPass(renderer,cam){
   const output=renderer.getRenderTarget()
   if(output)buffer.set(output.width,output.height)
   else renderer.getDrawingBufferSize(buffer)
@@ -210,4 +225,5 @@ export function projection(ctx){
   unproject.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse)
   unproject.premultiply(toLocal)
  }
+ return {normalPass,drift}
 }

@@ -73,6 +73,11 @@ function route(){
      }
    }
    start(164,-401);go(164,-389);go(164,-401)
+   // Follow the east bank past the maple, then cross the old hollow
+   // from the stream to the upper lawn without jumping or climbing.
+   start(170,-391);go(170,-379);go(170,-391)
+   start(167,-385);go(174,-385);go(167,-385)
+   check(qa.ground(170,-385)>-.2,'east bank collapsed below the grass')
    for(const pad of [false,true]){
      const ray=y=>qa.range(p.clone().set(204,y,-451.8),p.clone().set(1,0,0),8,pad)
      check(abs(ray(3.31)-(5.46-(pad?.17:0)))<.03,'broken shaft contact')

@@ -1,6 +1,5 @@
-import {outline,spawnWall,armoredWalls,piers,ribFeet,rearGate,sideGate,shipX,roofHeight,domeRadius,glassLift} from './plan.js'
-
-const domeSteps=144
+import {outline,spawnWall,armoredWalls,ribFeet,gateBays,gateHalf,gateHeight,roofHeight} from './plan.js'
+import {overheadWells} from './roof.js'
 
 // Face the plates into the hangar. Positive local Z is the relief, rotating
 // down towards the deck on the sloping soffits and overhead panels.
@@ -41,7 +40,9 @@ export function shell(k){
  const {T,scene,armor:m}=k
  const start=scene.children.length
  const rim=perimeter(T)
- const channel=[[9.06,18.04,'seal'],[9.81,18.55,'plate']]
+ // The two near wells would clip the old low-pitched soffit. Return the
+ // upper folds more steeply, leaving room for the chamfered lift rims.
+ const channel=[[6.18,18.04,'seal'],[6.63,18.55,'plate']]
  // [inset, elevation, finish to the next fold]. The two steps at the
  // spring line leave a deep shadow between the walls and ceiling armor.
  const section=[
@@ -53,19 +54,38 @@ export function shell(k){
    [.06,3.55,'hull'],[.06,10.48,'dark'],[.73,10.48,'iron'],[1.26,10.75,'trim'],
    [1.26,10.81,'plate'],[1.26,11.34,'joint'],[.91,11.34,'seal'],
    [.91,11.92,'mantle'],[1.59,11.92,'iron'],[1.88,12.16,'joint'],
-   [6.83,16.84,'iron'],[7.13,16.84,'seal'],[7.13,17.18,'plate'],
-   [7.79,17.18,'hull'],[9,18,'iron'],...channel,
-   [9.9,18.61,'hull'],[11.3,19.55,'bronze'],[11.53,19.55,'dark'],
-   [11.53,19.71,'plate'],[11.86,roofHeight,'seal'],[12.02,roofHeight]
+   [4.85,16.84,'iron'],[5.03,16.84,'seal'],[5.03,17.18,'plate'],
+   [5.43,17.18,'hull'],[6.13,18,'iron'],...channel,
+   [6.7,18.61,'hull'],[7.52,19.55,'bronze'],[7.66,19.55,'dark'],
+   [7.66,19.71,'plate'],[7.86,roofHeight,'seal'],[7.96,roofHeight]
  ]
  const strips={}
+ function quad(m,a,b,c,d){
+   const positions=strips[m]??=[]
+   positions.push(...a,...b,...c,...c,...d,...a)
+ }
  for(let i=0;i<rim.length;i++){
-   const a=rim[i],b=rim[(i+1)%rim.length]
+   const a=rim[i],b=rim[(i+1)%rim.length],gate=gateBays[i]
    for(let j=1;j<section.length;j++){
      const [d,h,metal]=section[j-1],[e,y]=section[j]
      const A=a(d,h),B=b(d,h),C=b(e,y),D=a(e,y)
-     const positions=strips[metal]??=[]
-     positions.push(...A,...B,...C,...C,...D,...A)
+     if(!gate||h>=gateHeight*gate[3]){
+       quad(metal,A,B,C,D)
+       continue
+     }
+     // Terminate every fold on the jamb and return the raised sill
+     // into the opening. The header above it is part of the wall.
+     const [gx,gz,angle,scale]=gate
+     const c=Math.cos(angle),s=Math.sin(angle),half=gateHalf*scale
+     const at=(u,t,v)=>[gx+c*u+s*t,v,gz-s*u+c*t]
+     quad(metal,A,at(-half,d,h),at(-half,e,y),D)
+     quad(metal,at(half,d,h),B,C,at(half,e,y))
+     if(y>gateHeight*scale){
+       const top=gateHeight*scale
+       quad(metal,at(-half,d,top),at(half,d,top),at(half,e,y),at(-half,e,y))
+     }else for(const u of [-half,half]){
+       quad('hull',at(u,d,h),at(u,0,h),at(u,0,y),at(u,e,y))
+     }
    }
    const [x,,z]=a(0,0),[u,,v]=b(0,0)
    const w=Math.hypot(u-x,v-z),yaw=-Math.atan2(v-z,u-x)
@@ -86,16 +106,9 @@ export function shell(k){
    const [x,,z]=point(inset,top)
    return new T.Vector2(x,z)
  }))
- // Cut out the flat lid. A narrow overlap behind the outer lip seals
- // the seam, with the same angular samples as the dome collar.
- const opening=new T.Path()
- opening.absarc(shipX,0,domeRadius-.04,0,2*Math.PI,false)
- cap.holes.push(opening)
- k.add(new T.ShapeGeometry(cap,domeSteps/2).rotateX(Math.PI/2),surround(k.matte),0,top,0)
- for(const [i,spec] of piers.entries())pier(k,spec,i===0?1:-1)
+ overheadWells(k,cap)
  for(const [x,z] of ribFeet)buttress(k,x,z)
  coveLights(k,rim,channel)
- dome(k,top)
  // The dock bakes a directional key from above the room. The shell must
  // receive its shadows without blacking out the ship and the repair deck.
  for(const obj of scene.children.slice(start))obj.traverse(o=>{
@@ -107,9 +120,16 @@ function wall(k,index,x,z,w,yaw){
  const plate=face(k,x,0,z,yaw)
  const flip=index>=9
  const panel=(pts,f,b,mat,bevel)=>plate(pts.map(([u,v])=>[w*(flip?1-u:u),v]),f,b,mat,bevel)
+ const gate=gateBays[index]
+ const center=gate?((gate[0]-x)*Math.cos(yaw)-(gate[1]-z)*Math.sin(yaw))/w:.747
+ const notch=[]
+ if(gate){
+   const span=gateHalf*gate[3]/w,top=gateHeight*gate[3]
+   notch.push([center+span,3.44],[center+span,top],[center-span,top],[center-span,3.44])
+ }
  // Broad interlocking courses with a single falling joint on each face.
  const turn=.42,bend=turn+1.45/w
- panel([[.004,3.44],[.004,7.25],[turn,7.25],[bend,6.34],[.996,6.34],[.996,3.44]],.168,.02,'mantle')
+ panel([[.004,3.44],[.004,7.25],[turn,7.25],[bend,6.34],[.996,6.34],[.996,3.44],...notch],.168,.02,'mantle')
  panel([[.004,7.36],[turn,7.36],[bend,6.45],[.996,6.45],[.996,10.57],[.004,10.57]],.143,.03,'hull')
  panel([[.005,7.19],[turn,7.19],[bend,6.28],[.98,6.28],[.96,6.34],[bend,6.34],[turn,7.25],[.005,7.25]],.189,.152,'iron')
  if(armoredWalls.includes(index)){
@@ -123,8 +143,6 @@ function wall(k,index,x,z,w,yaw){
  }
  // Paired ribs frame the gates. The outer bays follow the same rake
  // around each side of the room.
- const gate=index===4?rearGate:index===7?sideGate:null
- const center=gate?((gate[0]-x)*Math.cos(yaw)-(gate[1]-z)*Math.sin(yaw))/w:.747
  function rib(at,s){
    const width=Math.min(1,w/12)
    const cast=(pts,f,b,mat)=>panel(pts.map(([a,h])=>[at+s*a*width/w,h]),f,b,mat)
@@ -163,12 +181,12 @@ function wall(k,index,x,z,w,yaw){
 // the two edges, so the armor follows the corner cuts all the way up.
 function shoulder(k,a,b,yaw){
  const [x,y,z]=a(1.88,12.16)
- const rake=Math.atan2(4.95,4.68)
- const plate=face(k,x,y,z,yaw,rake)
+ const run=4.85-1.88,rise=16.84-12.16
+ const plate=face(k,x,y,z,yaw,Math.atan2(run,rise))
  const project=([u,,v])=>(u-x)*Math.cos(yaw)-(v-z)*Math.sin(yaw)
- const span=Math.hypot(4.95,4.68)
+ const span=Math.hypot(run,rise)
  const piece=(pts,f,back,metal)=>plate(pts.map(([t,h])=>{
-   const r=1.88+4.95*h,u=project(a(r)),v=project(b(r))
+   const r=1.88+run*h,u=project(a(r)),v=project(b(r))
    return [u+(v-u)*t,h*span]
  }),f,back,metal)
  const n=Math.max(1,Math.round(project(b(1.88))/11))
@@ -180,51 +198,11 @@ function shoulder(k,a,b,yaw){
  }
 }
 
-// End piers replace the solid masses that support the ram and the
-// opposite cable station. Keep the deck faces on their collision limits.
-function pier(k,[l,r,h,n,s],side){
- const {box,armor:m}=k
- const x=side>0?r:l,z=(n+s)/2,w=(s-n)/2
- const yaw=Math.PI/2*side
- box((l+r)/2,h/2-.32,z,r-l-.48,h+.7,s-n-.23,m.joint)
- const P=face(k,x,0,z,yaw)
- P([[-w,-.08],[w,-.08],[w,h-1.4],[w-.96,h],[-w+.96,h],[-w,h-1.4]],-.046,-.88,'hull',.033)
- P([[-w+.39,.45],[w-.39,.45],[w-.39,h-1.98],[w-1.6,h-.65],[-w+1.6,h-.65],[-w+.39,h-1.98]],.02,-.11,'dark')
- for(const sign of [-1,1]){
-   const blade=(pts,f,b,mat)=>P(pts.map(([u,v])=>[sign*u,v]),f,b,mat)
-   blade([[w-.06,0],[w-.06,h-1.43],[w-1.2,h],[w*.46,h],[w*.73,10],[w*.72,3.4]],.18,-.42,'plate')
-   blade([[w-.28,1.72],[w-.28,11.32],[w*.612,13.52],[w*.804,9.8],[w*.8,4.54]],.24,.137,'joint')
-   blade([[w-.48,3.37],[w-.48,10.73],[w*.823,9.68],[w*.844,5.35]],.258,.222,'wine')
-   blade([[w-.38,4.58],[w-.38,11.39],[w-.31,11.47]],.28,.228,'trim')
-   // Return the layered armor down the exposed ends beside the walkways.
-   const Q=face(k,(l+r)/2,0,z+sign*(w-.095),sign===1?0:Math.PI),d=(r-l)/2-.35
-   Q([[-d,0],[d,0],[d,12.34],[.53*d,13.19],[-d,13.19]],.084,-.22,'hull')
-   Q([[-d,11.71],[d,8.83],[d,6.08],[.33*d,6.68],[-d,10.37]],.131,.05,'joint')
-   Q([[-d,1.01],[d,1.01],[d,3.22],[-d,2.7]],.141,.04,'mantle')
- }
- P([[-w*.71,0],[w*.71,0],[w*.71,3.57],[w*.43,4.32],[-w*.43,4.32],[-w*.71,3.57]],.146,-.07,'mantle')
- P([[-w*.63,3.44],[0,2.05],[w*.63,3.44],[0,2.62]],.17,.12,'joint')
- P([[-w*.56,h],[w*.56,h],[w*.36,11.57],[0,10.27],[-w*.36,11.57]],.44,-.27,'plate')
- P([[-2.26,13.08],[2.26,13.08],[0,10.68]],.485,.4,'joint')
- if(side<0){
-   // Exhaust louvers behind the winding drum.
-   for(let i=0;i<7;i++){
-     const y=5.4+i*.62
-     P([[-2.46,y+.43],[2.46,y+.43],[1.97,y],[-1.97,y]],.26,-.05,'mantle')
-     P([[-1.97,y],[1.97,y],[2.06,y+.073],[-2.06,y+.073]],.275,.23,i===6?'bronze':'iron')
-   }
- }
- for(let j=-1;j<=1;j++){
-   const u=j*.39
-   P([[u-.12,3.53],[u+.12,3.53],[u+.17,3.71],[u-.07,3.71]],.18,.131,'light')
- }
- k.glow(x+.26*side,3.62,z,0xff7627,2.32,.4)
-}
 
 // All four knees die into the lower slope, clear of the light channel.
 function buttress(k,x,z){
  const plate=face(k,x,0,z,-Math.PI/2)
- const reach=5.5
+ const reach=4.05
  const steel=[[-.71,-.18],[.81,-.18],[.81,8.82],[2.18,12.17],[reach,16.86],[reach,19.91],[2.3,16.18],[-.71,11.01]]
  plate(steel,1.28,-1.28,'joint',.036)
  for(const s of [-1,1]){
@@ -237,10 +215,11 @@ function buttress(k,x,z){
  front([[-.79,0],[.79,0],[.79,9.36],[0,9.94],[-.79,9.36]],.086,.04,'joint')
  front([[-.5,1.67],[.5,2.52],[.5,8.94],[-.5,9.49]],.11,.075,'wine')
  for(const s of [-1,1])k.box(x+s*.94,4.55,z+.907,.063,9.1,.087,k.armor.trim)
+ const tip=Math.hypot(reach-2.18,16.86-12.17)
  const cap=face(k,x,12.17,z+2.18,0,Math.atan2(reach-2.18,16.86-12.17))
- cap([[-1.24,0],[0,-1.43],[1.24,0],[1.24,5.77],[-1.24,5.77]],.083,-.39,'hull')
- cap([[-.91,.22],[0,-.87],[.91,.22],[.91,5.74],[-.91,5.74]],.129,.055,'seal')
- cap([[-.66,.45],[0,-.36],[.66,.45],[.66,5.71],[-.66,5.71]],.15,.105,'mantle')
+ cap([[-1.24,0],[0,-1.43],[1.24,0],[1.24,tip],[-1.24,tip]],.083,-.39,'hull')
+ cap([[-.91,.22],[0,-.87],[.91,.22],[.91,tip-.03],[-.91,tip-.03]],.129,.055,'seal')
+ cap([[-.66,.45],[0,-.36],[.66,.45],[.66,tip-.06],[-.66,tip-.06]],.15,.105,'mantle')
 }
 
 // Halfway up the upper bevel, each lens sits in the same dark reveal.
@@ -276,50 +255,5 @@ function coveLights(k,rim,[[lower,y0],[upper,y1]]){
    const pools=new T.InstancedMesh(new T.PlaneGeometry(3.75,2.28),spill,halos.length)
    halos.forEach((matrix,i)=>pools.setMatrixAt(i,matrix))
    k.scene.add(pools)
- }
-}
-
-// Cut the radial joints into the actual ceiling face. They terminate
-// exactly at the collar and the irregular outer reveal, even over the
-// entrance where the distance between the two is greatest.
-function surround(matte){
- const metal=matte.hull.clone()
- metal.customProgramCacheKey=()=>'dry-dock-dome-surround'
- metal.onBeforeCompile=s=>{
-   matte.hull.onBeforeCompile(s)
-   s.uniforms.oculus={value:[shipX,domeRadius]}
-   s.fragmentShader='uniform vec2 oculus;\n'+s.fragmentShader.replace('#include <alphamap_fragment>',`
-     #include <alphamap_fragment>
-     vec2 radial=p.xz-vec2(oculus.x,0.);
-     float r=length(radial);
-     float sector=atan(radial.y,radial.x)*24./(2.*PI);
-     float side=fract(sector);
-     float d=min(side,1.-side)*r*(2.*PI/24.);
-     vec2 tangent=vec2(-radial.y,radial.x)/r;
-     float px=max(.001,dot(abs(tangent),fwidth(radial)));
-     vec2 width=vec2(.037,.081);
-     vec2 cover=max(vec2(0.),min(vec2(d+.5*px),width)-max(vec2(d-.5*px),-width))/px;
-     float shadow=mix(.42,1.,smoothstep(.0,.84,r-oculus.y));
-     float panel=.91+.09*mod(floor(sector),2.);
-     diffuseColor.rgb*=shadow*panel*(1.-.81*cover.x);
-     diffuseColor.rgb+=shadow*vec3(.044,.025,.014)*(cover.y-cover.x);
-   `)
- }
- return metal
-}
-
-function dome(k,top){
- const {T}=k
- // Keep the outer rim fixed. The inner gasket overlaps both faces
- // of the glass at the mouth of the downward dome.
- const seat=-glassLift(23.67)
- const profile=[
-   [domeRadius,-.03,'iron'],[domeRadius,.18,'hull'],[24.17,.4,'plate'],
-   [23.89,.4,'joint'],[23.74,seat+.09,'trim'],[23.67,seat+.08,'seal'],[23.67,seat-.06]
- ]
- for(let i=1;i<profile.length;i++){
-   const [r,h,m]=profile[i-1],[s,d]=profile[i]
-   const points=[new T.Vector2(s,-d),new T.Vector2(r,-h)]
-   k.add(new T.LatheGeometry(points,domeSteps),k.matte[m]??k.armor[m],shipX,top,0)
  }
 }

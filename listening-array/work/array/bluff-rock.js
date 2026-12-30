@@ -26,7 +26,7 @@ export function stairReturn(stone,grid){
 // the individual stacks. Never project flagstones over a vertical surface.
 export function exposedBed(stone,a,b,c){
  const [x,y,z]=a
- if(x>44||z< -308||z> -268||max(y,b[1],c[1])-min(y,b[1],c[1])<.98)return false
+ if(max(y,b[1],c[1])-min(y,b[1],c[1])<.98)return false
  const ux=b[0]-x,uy=b[1]-y,uz=b[2]-z,vx=c[0]-x,vy=c[1]-y,vz=c[2]-z
  const nx=uy*vz-uz*vy,nz=ux*vy-uy*vx
  const light=(.53*nx+nz)/Math.hypot(nx,nz)

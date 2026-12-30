@@ -145,7 +145,7 @@ async function main(){
         const {adapter,dt,calls,triangles,scales,buffers,from,to}=await page.evaluate(run,{drop,warmup,duration})
         const total=dt.reduce((sum,t)=>sum+t,0)
         console.log(JSON.stringify({
-          route:['Listening Array','Harmonic Hall','Witness Chamber','Seaward facade','Cloudbank','North entrance','Cableway Court','The Last Tap','Rain Gate','Lantern Court','Tide Lens','Arena Stadium','Skimmer Cut','Drowned Exchange','West promenade','Rain Gate climb','Weather Room','Patchwork Arcade','Bluff Path','Cracked Cove','Solar Kitchen','Research Island','Seed Bank','Resonator Hall','Thermal Baths','Spillway','Flooded Archive','Dam crest','Fern Trail','Boulder climb','Mountain grotto','Stream crossing','Rolling Plains','Outer Fields','Long Common','Far Pasture','Badlands'][drop],adapter,from,to,
+          route:['Listening Array','Clock Hall','Tram gallery','Seaward facade','Cloudbank','North entrance','Cableway Court','The Last Tap','Rain Gate','Lantern Court','Tide Lens','Arena Stadium','Skimmer Cut','Drowned Exchange','West promenade','Rain Gate climb','Weather Room','Patchwork Arcade','Bluff Path','Cracked Cove','Solar Kitchen','Research Island','Seed Bank','Resonator Hall','Thermal Baths','Spillway','Flooded Archive','Dam crest','Fern Trail','Boulder climb','Mountain grotto','Stream crossing','Rolling Plains','Outer Fields','Long Common','Far Pasture','Badlands'][drop],adapter,from,to,
           frames:dt.length,elapsedMs:round(total),frameMs:percentiles(dt),
           fps:{mean:round(1000*dt.length/total),...percentiles(dt.map(t=>1000/t))},
           drawSizeFrames:buffers,scale:stats(scales),triangles:stats(triangles),drawCalls:stats(calls)

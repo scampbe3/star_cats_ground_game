@@ -1,4 +1,4 @@
-import {pits,pitEnd,pitBed,pitHalfWidth,rearLimit,deckLeft,deckRight,deckEnd,shoes} from './plan.js'
+import {pits,pitEnd,pitBed,pitDepth,pitHalfWidth,rearLimit,deckLeft,deckRight,deckEnd,shoes} from './plan.js'
 export function floor({T,scene,add,box,beam,cyl,glow,armor,matte}){
  const {hull:plate,iron:edge,plate:steel,dark:shadow,bronze,trim:brass,white:lamp}=armor
  const shape=new T.Shape()
@@ -16,27 +16,28 @@ export function floor({T,scene,add,box,beam,cyl,glow,armor,matte}){
   const p=pt(t,s,y),o=box(...p,w,h,d,m)
   o.rotation.y=-Math.atan2(b-z,a-x);return o
  }
- bar(-4.06,8.08,.16,shadow);bar(-.26,.51,.22,plate)
+ bar(-pitDepth/2,pitDepth+.01,.16,shadow);bar(-.26,.51,.22,plate)
  bar(-.56,.12,.28,steel);bar(-.022,.08,.27,edge);bar(.02,.009,.067,brass)
  bar(-.079,.034,.288,bronze)
- if(i>=3&&i<=8){
+ if(i>=6&&i<15){
    bar(.009,.008,.105,armor.joint,len/2,-.27)
-   if(i===4||i>=6){
+   if([6,8,10,12,14].includes(i)){
      bar(.012,.024,.19,armor.seal,len/2,-.295,.96)
      for(let j=-1;j<=1;j++)bar(.028,.011,.073,armor.light,len/2+j*.236,-.295,.205)
      glow(...pt(len/2,-.295,.074),0xff8b17,1.16,.38)
    }
  }
- bar(-3.43,.34,.45,plate)
+ // Continue the structural grid past the light from the rim.
+ for(const level of [-3.43,-7.6,-11.77])bar(level,.34,.45,plate)
  const count=Math.max(1,Math.round(len/1.7))
  for(let j=0;j<count;j++){
   const t=len*j/count+.1
-  bar(-3.6,7.1,.3,plate,t,.16,.29)
-  bar(-3.2,6,.09,steel,t,.325,.104)
+  bar(-pitDepth/2,pitDepth-.1,.3,plate,t,.16,.29)
+  bar(-pitDepth/2,pitDepth-.4,.09,steel,t,.325,.104)
   beam(pt(t,.52,-.5),pt(t,.18,-1.55),.18,.23,steel)
  }
- if((i===0||i===1||i===3||i===5||i===9)&&len>1.75){
-  for(const fraction of i===9?[.25,.75]:[.47]){
+ if([0,1,3,5,7,9,11,13,15].includes(i)&&len>2.2){
+  for(const fraction of i===15?[.25,.75]:[.47]){
    const at=(Math.floor(count*fraction)+.5)*len/count+.1
    bar(-.57,.65,.33,shadow,at,.2,1.54)
    bar(-.54,.44,.15,bronze,at,.38,1.21)
@@ -45,8 +46,8 @@ export function floor({T,scene,add,box,beam,cyl,glow,armor,matte}){
    glow(...pt(at,.56,-.53),0xff7807,2.5,.74)
   }
  }
- if(i===9||i===1||i===4){
-  const t=i===9?len*.42:len*.49, w=i===9?len*.42:len*.86
+ if(i===15||i===1||i===7){
+  const t=i===15?len*.42:len*.49, w=i===15?len*.42:len*.86
   bar(-1.66,1.3,.33,plate,t,.17,w+.24)
   const pipe=(start,end,r,m)=>cyl(pt(start,.48,-1.67),pt(end,.48,-1.67),r,m,12)
   pipe(t-w*.5,t+w*.5,.37,steel)
@@ -58,7 +59,7 @@ export function floor({T,scene,add,box,beam,cyl,glow,armor,matte}){
  }
  path.closePath();shape.holes.push(path)
  }
- box(0,-7.9,0,2*pitHalfWidth,.3,2*pitBed,shadow)
+ box(0,-pitDepth-.15,0,2*pitHalfWidth,.3,2*pitBed,shadow)
  const g=new T.ShapeGeometry(shape)
  const deckMat=matte.mantle.clone()
  deckMat.customProgramCacheKey=()=>'dry-dock-matte-deck'

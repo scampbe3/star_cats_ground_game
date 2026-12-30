@@ -9,7 +9,7 @@ function trap(foot,head,low,high){
 // The strip reflections travel a little as the viewer moves around the pit.
 function smokeGlass(){
   return new T.ShaderMaterial({
-    side:T.DoubleSide,
+    side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
     vertexShader:`
       varying vec2 pane;
       varying vec3 eye;
@@ -40,7 +40,7 @@ function smokeGlass(){
           c+=vec3(.28,.077,.018)*exp(-4.3*length(d*vec2(.65,1.1)));
           c+=vec3(1.,.44,.081)*(1.-smoothstep(.315,.345,abs(d.x)))*(1.-smoothstep(.017,.056,abs(d.y)));
         }
-        gl_FragColor=vec4(c,1.);
+        gl_FragColor=vec4(c*1.6,.13+.26*ribbon+.24*pow(1.-abs(v.z),2.));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -48,17 +48,36 @@ function smokeGlass(){
   })
 }
 
-export function windowKit(parent,mat){
-  const {poly}=toolkit(parent,mat)
-  // Recessed dark glazing in a three-layer frame, with a slim bronze lip.
-  poly(trap(5.51,4.31,.855,3.028),-.012,.097,'seal',.032)
-  poly(trap(5.435,4.265,.907,2.995),.068,.186,'metal',.019)
-  poly(trap(5.375,4.22,.945,2.965),.155,.213,'bronze',.01)
-  poly(trap(5.313,4.19,.988,2.925),.198,.234,'deep',.007)
-  poly(trap(5.226,4.134,1.056,2.852),.232,.248,smokeGlass(),0)
-  poly(trap(5.26,5.21,.995,1.048),.196,.298,'edge',.012)
-  poly(trap(5.188,5.172,1.032,1.05),.28,.307,'copper',.003)
-
+export function windowKit(parent,mat,w,x){
+  const {poly,mesh}=toolkit(parent,mat)
+  // Cut the opening right through the chamber skin. Each reveal is a
+  // hollow extrusion, so the booth sees the same working press as the rim.
+  const left=-w-x,right=w-x
+  const rect=(l,r,b,t)=>poly([[l,b],[r,b],[r,t],[l,t]],-.64,0,'wall',0)
+  rect(left,right,-.52,.855)
+  rect(left,right,3.028,9.58)
+  for(const edge of [left,right]){
+    const s=Math.sign(edge)
+    poly([[edge,.855],[5.51*s,.855],[4.31*s,3.028],[edge,3.028]],-.64,0,'wall',0)
+  }
+  let prev=trap(5.51,4.31,.855,3.028)
+  function rim(out,depth,m){
+    const next=trap(...out)
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4
+      poly([prev[i],prev[j],next[j],next[i]],-.64-depth,depth,m,0)
+    }
+    prev=next
+  }
+  rim([5.435,4.265,.907,2.995],.044,'seal')
+  rim([5.375,4.22,.945,2.965],.076,'metal')
+  rim([5.313,4.19,.988,2.925],.108,'bronze')
+  rim([5.226,4.134,1.056,2.852],.081,'side')
+  const glass=mesh(new T.ShapeGeometry(new T.Shape(prev.map(([x,y])=>new T.Vector2(x,y)))),smokeGlass())
+  glass.position.z=-.32
+  glass.userData.glazing=true
+  glass.castShadow=false
+  glass.name='Observation glass'
 }
 
 export function grate(parent,mat){

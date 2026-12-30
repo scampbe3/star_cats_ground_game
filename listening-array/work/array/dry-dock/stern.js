@@ -89,22 +89,12 @@ export function stern({T,armor,cyl,glow},strip,base,axis){
      cyl(rim(.255,1.43,t).toArray(),a.toArray(),.097,i%4===0?white:bronze,6)
      if(i%4===0)glow(...a.toArray(),0xff8020,.72,.52)
    }
-   if(side===1)continue
-   // The unoccupied side shows the tapering throat, vanes and inner hub.
+   // Both empty sockets have a dark mechanical seat. The travelling
+   // press delivers the separate turbine, including the vanes and hub.
    belt(circle(.34,1.225),circle(-.38,.96),seal)
-   belt(circle(-.38,.96),circle(-.44,.86),light)
-   belt(circle(-.44,.86),circle(-.72,.6),bronze)
-   const hub=(a,b,r,m)=>cyl(rim(a,0,0).toArray(),rim(b,0,0).toArray(),r,m,24)
-   hub(-.84,-.69,.76,seal)
-   hub(-.72,-.32,.455,iron)
-   hub(-.34,-.27,.384,joint)
-   hub(-.28,-.24,.245,bronze)
-   hub(-.25,-.2,.17,seal)
-   for(let i=0;i<16;i++){
-     const t=i*tau/16
-     strip(rim(-.52,.42,t),rim(-.32,.43,t+.23),rim(.10,1.17,t+.68),rim(-.46,.99,t+.33),hull)
-     strip(rim(-.32,.43,t+.23),rim(.10,1.17,t+.68),rim(.11,1.17,t+.74),rim(-.35,.43,t+.30),iron)
-   }
-   glow(...rim(-.16,0,0).toArray(),0xff6820,1.56,.44)
+   const bore=rim(-.53,0,0)
+   cyl(bore.toArray(),rim(-.39,0,0).toArray(),.98,seal,24)
+   cyl(bore.toArray(),rim(-.35,0,0).toArray(),.29,bronze,12)
+   cyl(bore.toArray(),rim(-.32,0,0).toArray(),.22,joint,12)
  }
 }

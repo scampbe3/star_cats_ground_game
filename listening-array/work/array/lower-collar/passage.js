@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {toolkit} from '../crosscut/kit.js'
-import {door} from './fittings.js'
+import {grade,run,rise,turn,bendHalf,end,climbStart,climbEnd,climbAt,climbGrade,
+        rampEnd,landingLength} from './outer.js'
 
 // Local X follows the SE rim. Distance s is measured outwards, away from the hammer.
-export const hallFacet=3, bay=-1.36, half=1.48, grade=.103, run=10.25
-const angle=Math.atan(grade),rise=run*grade
-export const turn=run+2.21, end=6.44, H=4.26
+export {grade,run}
+export const hallFacet=3, bay=0, half=bendHalf, H=4.26
+// One pair of inlays follows both walls from the ring to the hatch.
+const lineInner=half-.32,lineOuter=half-.263
 
 // Use the same dimensions for the jambs and the aperture in the shaft mesh.
 export function opening(hi,mid,outside){
@@ -34,15 +36,33 @@ export function passage(face,mat,{outside,lamp,aperture}){
    block(ring,a,b,-.73,.80,0,.47,'metal')
    block(ring,a,b,.50,.688,-.073,-.002,'edge')
    block(ring,a,b,.77,.8,-.067,-.011,'bronze')
+   lamp(face,(a+b)/2,.39,.074,.72)
  }
- lamp(face,1.57,.39,.074,1.02)
- const incline=group(inner,0,0,0)
- incline.rotation.x=angle
- const k=toolkit(incline,mat),s=x=>x/Math.cos(angle)
- const deck=(l,r,b,t,from,to,m)=>block(k,l,r,b,t,s(from),s(to),m)
+ // Shear each span along its grade. Vertical cuts keep the skirting
+ // and bronze lips flush where the inclined deck meets the flat hall.
+ function span(parent,start,y,length,slope=0){
+   const root=group(parent,0,y,-start)
+   root.matrixAutoUpdate=false
+   root.matrix.set(1,0,0,0, 0,1,-slope,y, 0,0,1,-start, 0,0,0,1)
+   return {root,k:toolkit(root,mat),length}
+ }
+ function skirting(strip){
+   strip(half-.095,half,0,.71,'side')
+   strip(half-.114,half,.68,.727,'edge')
+   strip(half-.121,half-.101,.69,.715,'copper')
+   strip(lineInner,lineOuter,.001,.007,'bronze')
+ }
+ function sideLamp(root,sign,d){
+   const q=group(root,half*sign,0,-d,-sign*Math.PI/2)
+   lamp(q,0,.355,.101,.86)
+   return q
+ }
+ const {root:incline,k}=span(inner,0,0,run,grade)
+ const deck=(...args)=>block(k,...args)
  deck(-half-.18,half+.18,-.67,-.132,0,run,'side')
  deck(-half-.245,half+.245,-.147,-.055,0,run,'metal')
- deck(-half-.04,half+.04,-.058,0,0,run,'deck')
+ // Tuck the toe just under the bevel in the octagonal floor.
+ deck(-half-.04,half+.04,-.058,0,-.025,run,'deck')
  // Flush butt joints make the gentle slope legible without any steps.
  for(let n=1;n<12;n++){
    const u=n*run/12
@@ -51,14 +71,12 @@ export function passage(face,mat,{outside,lamp,aperture}){
  }
  for(const side of [-1,1]){
    const wing=(a,b,bot,top,from,to,m)=>deck(...(side===1?[a,b]:[-b,-a]),bot,top,from,to,m)
-   wing(half-.075,half-.04,0,.013,0,run,'copper')
-   wing(half,half+.206,-.61,.836,.028,run,'metal')
-   wing(half-.025,half+.212,.815,.86,.07,run,'edge')
+   skirting((a,b,lo,hi,m)=>wing(a,b,lo,hi,0,run,m))
+   wing(half,half+.206,-.61,.836,.028,mouth+.017,'metal')
+   wing(half-.025,half+.212,.815,.86,.07,mouth,'edge')
    wing(half,half+.23,-.64,-.56,.12,mouth,'seal')
    wing(half-.031,half+.204,.855,.873,.085,mouth,'metal')
    wing(half-.032,half+.01,.872,.881,.085,mouth,'bronze')
-   wing(half-.036,half,.134,.603,.01,run,'side')
-   wing(half-.051,half,.108,.143,.014,run,'copper')
    wing(half+.202,half+.225,-.39,-.35,.24,mouth,'copper')
    wing(half+.202,half+.217,-.32,.54,.58,mouth,'wall')
    // A single taper carries each parapet into the vertical jamb.
@@ -67,23 +85,6 @@ export function passage(face,mat,{outside,lamp,aperture}){
    const a=mouth-1.42,b=mouth-.58
    rib.poly([[a-1.1,.23],[a,grade*a+.8],[b,grade*b+1.55],[mouth-.19,lintel+.3],[mouth+.08,lintel+.26],[mouth+.12,.12]],-.12,.12,'metal',.022)
    rib.poly([[a-.42,a*grade+.44],[b+.14,grade*b+1.49],[mouth-.13,lintel-.31],[mouth-.05,lintel-.38],[mouth-.11,.66]],side*.118,side*.136,'edge',.006)
-   for(let i=0;i<6;i++){
-     const d=.88+1.67*i
-     wing(half-.088,half-.023,.19,.571,d-.412,d+.41,'metal')
-     wing(half-.096,half-.085,.25,.524,d-.336,d+.333,'seal')
-     wing(half-.109,half-.088,.316,.458,d-.269,d+.269,'light')
-     wing(half-.115,half-.106,.357,.405,d-.246,d+.246,'white')
-     let glow=k.flare((half-.126)*side,.388,-s(d),1.66,.93,0xff751a,.63)
-     glow.rotation.y=-side*Math.PI/2
-     glow=k.flare((half-.627)*side,.012,-s(d),3.26,1.94,0xff831f,.48,true)
-     // Limit each footprint to the plane of the passage deck.
-     const xyz=glow.geometry.attributes.position,uv=glow.geometry.attributes.uv
-     for(let n=0;n<xyz.count;n++){
-       const x=T.MathUtils.clamp(glow.position.x+xyz.getX(n),-half,half)-glow.position.x
-       const y=T.MathUtils.clamp(s(d)+xyz.getY(n),0,s(run))-s(d)
-       xyz.setXY(n,x,y);uv.setXY(n,x/3.26+.5,y/1.94+.5)
-     }
-   }
    const x=half*side
    block(kit,Math.min(x,x+.29*side),Math.max(x,x+.29*side),sill+.23,lintel+.11,mouth+.017,run,'wall')
    const cheek=pts=>pts.map(([u,v])=>[u*side,v])
@@ -102,52 +103,103 @@ export function passage(face,mat,{outside,lamp,aperture}){
    kit.poly(pts([[half+.58,lintel+.12],[half+1.19,high-.05],[half+.69,high-.05]]),-mouth+.208,-mouth+.244,'wall',.008)
  }
  block(kit,-half-.08,half+.08,lintel-.057,lintel,mouth-.22,mouth+.26,'edge')
- // A short return turns out of sight inside the hull. Both legs share one landing.
- const back=run+4.42
- block(kit,-end,half+.32,rise-.41,rise,run,back,'floor')
- block(kit,-end,half+.32,lintel,lintel+.5,run,back,'roof')
- block(kit,-end,half+.3,rise,lintel,back,back+.32,'wall')
- block(kit,-end,-half,rise,lintel,run-.28,run,'wall')
- block(kit,half,half+.31,rise,lintel,run,back,'wall')
- block(kit,-end-.43,-end,rise-.25,lintel+.22,run-.18,back+.19,'wall')
- const terminal=group(inner,-end+.012,rise,-turn,Math.PI/2)
- terminal.name='End of passage'
- door(terminal,mat)
- const endKit=toolkit(terminal,mat)
- for(const side of [-1,1]){
-   const fillet=(points,a,b,m)=>endKit.poly(points.map(([x,y])=>[x*side,y]),a,b,m,.012)
-   fillet([[1.84,.83],[2.18,.83],[2.18,H],[.73,H]],.01,.14,'seal')
-   fillet([[1.98,.84],[2.18,.84],[2.18,H],[.94,H]],.118,.205,'metal')
-   fillet([[1.96,1.69],[2.17,2.2],[2.17,3.93],[1.22,3.93]],.205,.228,'wall')
-   fillet([[1.78,2.41],[2.03,2.84],[2.03,3.81],[1.38,3.81]],.219,.237,'wine')
-   fillet([[.78,3.98],[2.21,3.98],[2.21,H],[.52,H]],.1,.32,'blade')
- }
- box(endKit,0,3.87,.128,2.12,.047,.07,'copper')
- box(endKit,0,.012,.54,3.48,.022,.31,'metal')
- box(endKit,0,.019,.719,3.38,.013,.025,'bronze')
- for(const [a,b,depth,sign] of [[-end,half,back,1],[-end,-half,run,-1]]){
-   box(kit,(a+b)/2,rise+.44,-depth+sign*.054,b-a,.87,.11,'metal')
-   box(kit,(a+b)/2,rise+.88,-depth+sign*.073,b-a,.055,.15,'copper')
-   for(let x=-4.93;x<b-.45;x+=2.49){
-     lamp(group(inner,x,rise,-depth+sign*.112,sign===1?0:Math.PI),0,.44,0,.86)
+ function lining(panel){
+   panel(-half,half,-.41,0,'floor')
+   panel(-half,half,H,H+.34,'roof')
+   for(const sign of [-1,1]){
+     const strip=(a,b,lo,hi,m)=>panel(...(sign<0?[-b,-a]:[a,b]),lo,hi,m)
+     strip(half,half+.3,0,H+.05,'wall')
+     skirting(strip)
+     strip(half-.19,half,H-.37,H,'metal')
+     strip(half-.21,half-.182,H-.356,H-.323,'copper')
    }
  }
- block(kit,half-.08,half,rise,rise+.88,run,back,'metal')
- block(kit,half-.126,half,rise+.854,rise+.89,run,back,'copper')
- lamp(group(inner,half-.104,rise,-turn,-Math.PI/2),0,.44,0,.92)
- for(let x of [-5.91,-2.95,.52]){
-   kit.poly([[x-.78,rise+.42],[x-.61,lintel],[x+.57,lintel],[x+.84,rise+.42]],-back-.03,-back+.03,'metal',.013)
-   kit.poly([[x-.58,rise+1.05],[x-.44,lintel-.14],[x+.44,lintel-.14],[x+.52,rise+1.05]],-back+.02,-back+.084,'wall',.012)
+ function shell(parent,start,y,length,slope=0){
+   const section=span(parent,start,y,length,slope)
+   lining((a,b,lo,hi,m)=>block(section.k,a,b,lo,hi,0,length,m))
+   return section
  }
- const lampCentre=group(inner,-2.27,lintel-.003,-turn)
- lampCentre.rotation.x=Math.PI/2
- const lens=toolkit(lampCentre,mat)
- box(lens,0,0,0,2,1.25,.13,'metal')
- box(lens,0,0,.075,1.87,1.14,.025,'seal')
- for(const j of [-1,0,1])box(lens,0,j*.31,.11,1.5,.17,.065,'white')
- lens.flare(0,0,.16,3.67,2.24,0xff9943,.4)
- for(const [x,y,d,level,tint] of [[-2.32,lintel-.42,turn,16,0xffc890],[0,rise+1.46,run-.68,4.4,0xff9953],[-4.83,rise+1.43,turn,3,0xff7734]]){
-   const fill=new T.PointLight(tint,level,6.4,1.68)
-   inner.add(fill);fill.position.set(x,y,-d)
+ function lightWell(k,d,parent){
+   box(k,0,H-.04,-d,1.83,.11,1.25,'metal')
+   box(k,0,H-.11,-d,1.72,.036,1.14,'seal')
+   for(const j of [-1,0,1])box(k,0,H-.15,-d+j*.31,1.38,.049,.16,'white')
+   k.flare(0,H-.187,-d,3.51,2.27,0xff9943,.37,true)
+   if(parent){
+     const light=new T.PointLight(0xffc38c,19,10.2,1.65)
+     light.position.set(0,H-.55,-d)
+     parent.add(light)
+   }
  }
+ function spans({root,k,length},towardBend){
+   // Keep the same lamp spacing as the passage grows. The light at
+   // the elbow already reaches the adjoining ceiling wells.
+   const count=1+2*Math.floor(length/11)
+   const pitch=length/count
+   // Continue the very same pairs back across the bridge, measuring
+   // from the junction so the interval does not change at the seam.
+   if(towardBend){
+     for(let d=run-pitch/2;d>0;d-=pitch){
+       for(const sign of [-1,1])sideLamp(incline,sign,d)
+     }
+   }
+   for(let i=0;i<count;i++){
+     const d=(i+.5)*pitch
+     if(i%2===0)lightWell(k,d,(towardBend?length-d:d)>7?root:null)
+     for(const sign of [-1,1]){
+       const q=sideLamp(root,sign,d)
+       if(!i)continue
+       // Forked steel ribs separate the lamp bays. The heel stays
+       // behind the skirting, leaving both shoulders clear at the turn.
+       const t=toolkit(q,mat)
+       const rib=(pts,a,b,m)=>t.poly(pts.map(([u,y])=>[u+sign*pitch/2,y]),a,b,m,.008)
+       rib([[-.145,.71],[-.97,H-.37],[.97,H-.37],[.145,.71]],.002,.064,'seal')
+       rib([[-.49,H-.38],[0,2.35],[.49,H-.38]],.064,.084,'wine')
+       for(const hand of [-1,1])rib([[0,.72],[hand*.127,.72],[hand*.954,H-.37],
+         [hand*.56,H-.37],[0,2.11]],.086,.137,'metal')
+       const x=sign*half
+       k.poly([[x,H-1.1],[x-sign*.89,H],[x,H]],-i*pitch-.18,-i*pitch+.18,'metal',.015)
+     }
+     if(i)box(k,0,H-.06,-i*pitch,half*2,.137,.37,'metal')
+   }
+ }
+ const near=turn-half
+ spans(shell(inner,run,rise,near-run),true)
+ const bend=group(inner,0,rise,-turn),elbow=toolkit(bend,mat)
+ block(elbow,-half,half,-.41,0,-half,half,'floor')
+ block(elbow,-half,half,H,H+.34,-half,half,'roof')
+ block(elbow,-half,half,0,H,half,half+.3,'wall')
+ block(elbow,half,half+.31,0,H,-half,half,'wall')
+ for(const [x,z,yaw] of [[half,0,-Math.PI/2],[0,-half,0]]){
+   const wall=group(bend,x,0,z,yaw)
+   const trim=toolkit(wall,mat)
+   box(trim,0,.35,.047,half*2,.7,.095,'side')
+   box(trim,0,.708,.059,half*2,.051,.118,'edge')
+   box(trim,0,H-.18,.09,half*2,.36,.18,'metal')
+   lamp(wall,0,.355,.099,.86)
+ }
+ // A recessed louver bank faces the bridge.
+ box(elbow,0,1.91,-half+.031,2.24,1.07,.076,'seal')
+ for(let i=0;i<5;i++){
+   const lip=box(elbow,0,1.51+i*.201,-half+.121,2.144,.065,.157,'metal')
+   lip.rotation.x=.44
+ }
+ const stripe=(a,b,l,h)=>block(elbow,a,b,.001,.007,l,h,'bronze')
+ for(const [a,b] of [[-lineOuter,-lineInner],[lineInner,lineOuter]]){
+   stripe(a,b,-half,a)
+   stripe(-half,b,a,b)
+ }
+ lightWell(elbow,0,bend)
+ const exit=group(inner,0,0,-turn,Math.PI/2)
+ spans(shell(exit,climbStart,rise,climbEnd-climbStart,climbGrade),false)
+ // Turn the last few level metres inside the hall. Both faces of the
+ // hatch are now normal to the walkway, including the sliding leaves.
+ const level=group(exit,0,climbAt(end),0),landing=toolkit(level,mat)
+ const edge=d=>[[d,climbEnd],[d,rampEnd(d)],
+   [(d-landingLength)*Math.SQRT1_2,end+(d+landingLength)*Math.SQRT1_2]]
+ lining((a,b,lo,hi,m)=>{
+   landing.poly([...edge(a),...edge(b).reverse()],lo,hi,m,0).rotation.x=-Math.PI/2
+ })
+ const straight=group(level,0,0,-end,Math.PI/4)
+ for(const sign of [-1,1])sideLamp(straight,sign,landingLength/2)
+ lightWell(toolkit(straight,mat),landingLength/2,straight)
 }

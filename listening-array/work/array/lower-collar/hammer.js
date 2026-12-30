@@ -2,9 +2,36 @@ import * as T from 'three'
 import {toolkit} from '../crosscut/kit.js'
 import {weatherTexture} from '../coast-air.js'
 
-// Shared with the light and dust plume at the end of the chisel.
+// Positions at the top stop. All four moving assemblies share the shaft axis.
 export const pointY=-15.25
-const shoulderY=-3.14
+export const shoulderY=-3.14
+// Flat upper face of the forging, including the four clipped corners.
+export const crown={y:shoulderY+.15,x:2.71,z:1.54,cut:.33}
+const period=6.2, impact=2.5
+
+// The outer sleeve starts first, but all stages reach full travel at impact.
+// Pressure holds the tool in the cut briefly before the inner stage draws back.
+function extension(t,i){
+ if(t<impact){
+   const start=1.1+i*.085
+   const u=Math.max(0,(t-start)/(impact-start))
+   return u*u*(1.68-.68*u)
+ }
+ const elapsed=t-impact
+ const lift=.6+(3-i)*.14
+ const u=T.MathUtils.smoothstep(elapsed,lift,lift+2.44)
+ const recoil=.022*Math.exp(-elapsed*9)*Math.sin(elapsed*19)
+ return (1-u)*(1-recoil)
+}
+
+function strikeSound(audio){
+ if(!audio?.ctx||audio.paused||audio.muted)return
+ const t=audio.ctx.currentTime,b=audio.fx
+ audio.note(b,t,'triangle',132,42,.49,.17)
+ audio.note(b,t+.014,'sine',83,34,.93,.18)
+ audio.hiss(b,t,1440,165,.44,.16)
+ audio.hiss(b,t+.085,425,115,.79,.095)
+}
 
 // Recessed copper wear and the vertical reflection of the high window on the moving sleeves.
 function pressMetal(color, weather, smooth=false, hot=0) {
@@ -14,7 +41,8 @@ function pressMetal(color, weather, smooth=false, hot=0) {
   s.uniforms.pressMap={value:weather}
   s.uniforms.heat={value:hot}
   s.uniforms.tipY={value:pointY}
-  s.vertexShader='varying vec3 pressPos;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npressPos=(modelMatrix*vec4(position,1.)).xyz;')
+  // Rest-space coordinates keep the patina and hot point on the moving metal.
+  s.vertexShader='varying vec3 pressPos;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npressPos=position;')
   s.fragmentShader=(smooth?'#define PRESSTURNED\n':'')+'varying vec3 pressPos; uniform sampler2D pressMap; uniform float heat; uniform float tipY;\n'+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec2 p=vec2(pressPos.x+.63*pressPos.z,pressPos.y-.24*pressPos.z);
@@ -43,11 +71,11 @@ function pressMetal(color, weather, smooth=false, hot=0) {
  }
  return m
 }
-export function hammer(parent,mat){
+export function hammer(parent,mat,bedY){
  const root=new T.Group()
  root.name='Seam Hammer'
  parent.add(root)
- const {mesh,beam}=toolkit(root,mat)
+ let kit=toolkit(root,mat)
  let seed=195301
  const weather=weatherTexture(()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const steel=pressMetal(0x564750,weather,true)
@@ -59,9 +87,7 @@ export function hammer(parent,mat){
  const top=pressMetal(0x79605e,weather)
  const dark=pressMetal(0x211b26,weather)
  function lathe(y1,y2,r1,r2,m){
-  const g=mesh(new T.CylinderGeometry(r1,r2,y1-y2,80),m)
-  g.position.y=(y1+y2)/2
-  return g
+  return kit.mesh(new T.CylinderGeometry(r1,r2,y1-y2,80).translate(0,(y1+y2)/2,0),m)
  }
  // Section coordinates, clockwise as viewed from above, keeping chamfers aligned.
  function ring(y,w,d,b){
@@ -80,7 +106,7 @@ export function hammer(parent,mat){
   }
   g.setAttribute('position',new T.Float32BufferAttribute(v,3))
   g.computeVertexNormals()
-  return mesh(g,[front,cut,side,top].map(m=>typeof m==='string'?mat[m]:m))
+  return kit.mesh(g,[front,cut,side,top].map(m=>typeof m==='string'?mat[m]:m))
  }
  // Splayed ceiling socket, canted covers and service telltales.
  const lip=ring(6.8,3.19,2.67,.56), foot=ring(6.94,3.34,2.82,.61),head=ring(9.95,4.65,4.13,.61)
@@ -110,29 +136,36 @@ export function hammer(parent,mat){
   }
   t.flare(0,.86,.37,1.92,.82,0xff670a,.34)
  }
- // Overlapping sleeves. Each skirt seals against a smaller leg of the ram.
+ // The hidden length of each rigid sleeve stays inside its parent, with
+ // enough overlap to keep the seals engaged even at the bottom of the stroke.
  const stages=[[6.46,3.62,2.05],[3.62,1.23,1.82],[1.23,-.99,1.58],[-.99,shoulderY+.3,1.325]]
- for(const [i,[a,b,r]] of stages.entries()){
-  lathe(a,b+.084,r,r,i%2?sleeve:steel)
+ const travel=(pointY-bedY+.35)/stages.length
+ const pistons=stages.map(([a,b,r],i)=>{
+  const body=new T.Group()
+  body.name='Plunger '+(i+1)
+  kit=toolkit(body,mat)
+  lathe(a+travel+.28,b+.084,r,r,i%2?sleeve:steel)
   lathe(b+.085,b+.041,r,r-.035,bevel)
   lathe(b+.04,b,r-.035,r-.085,sleeve)
   if(i<3)lathe(b,b-.067,r-.105,r-.161,mat.seal)
- }
+  return {body,base:b,radius:r}
+ })
+ const tool=pistons[pistons.length-1].body
  lathe(shoulderY+.62,shoulderY+.5,1.36,1.61,bevel)
  lathe(shoulderY+.5,shoulderY+.23,1.61,1.61,steel)
  lathe(shoulderY+.23,shoulderY+.12,1.61,1.72,dark)
  // Tapered octagonal forged head. Gold catches on silhouette break lines.
- const a=ring(shoulderY+.15,2.71,1.54,.33),b=ring(shoulderY,2.90,1.72,.405)
+ const a=ring(crown.y,crown.x,crown.z,crown.cut),b=ring(shoulderY,2.90,1.72,.405)
  const c=ring(pointY+.08,.245,.236,.081),d=ring(pointY,.19,.19,.06)
  const taper=shoulderY-pointY-.08
  const length=Math.hypot(taper,1.72-.236)
  band(a,b,top,bevel,top,true)
  band(b,c,chisel,top,cheek)
  band(c,d,mat.light,mat.white,mat.white,true)
- for(const i of [0,1,4,5])beam(b[i],c[i],.053,.053,mat.bronze)
+ for(const i of [0,1,4,5])kit.beam(b[i],c[i],.053,.053,mat.bronze)
  for(const i of [0,4]){
   const turn=new T.Group(),panel=new T.Group()
-  root.add(turn);turn.add(panel)
+  tool.add(turn);turn.add(panel)
   turn.rotation.y=i?Math.PI:0
   panel.position.set(0,shoulderY,1.72)
   panel.rotation.x=Math.atan((1.72-.236)/taper)
@@ -157,5 +190,18 @@ export function hammer(parent,mat){
   }
   t.flare(0,-length,.082,2.05,1.71,0xff8925,.69)
  }
- return root
+ let lastHit=-1
+ function advance(time,audio,updateOre){
+  const t=time%period
+  let drop=0
+  for(let i=0;i<pistons.length;i++){
+    drop+=travel*extension(t,i)
+    pistons[i].body.position.y=-drop
+  }
+  const hit=Math.floor((time-impact)/period)
+  if(hit>lastHit)strikeSound(audio)
+  lastHit=hit
+  updateOre(time,pointY-drop,hit<0?-1:time-impact-hit*period)
+ }
+ return {pistons,tool,advance}
 }
