@@ -1,8 +1,34 @@
 import {smooth} from './plains-cliff.js'
+import {ticketBay} from './ticket-booth.js'
 
 const {sin,cos,abs,max,min,hypot}=Math
 const mix=(a,b,t)=>a+(b-a)*t
 const along=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t))
+// Promenade between the relay building and the ticket window. The
+// limestone beds meet the retaining wall and key into both cantilevers.
+export const promenadeFace={x:ticketBay.x,north:-124,south:ticketBay.z-ticketBay.half,base:7.12,top:11.77}
+function seatRock([x,y,z]){
+ const p=promenadeFace
+ const weight=smooth(p.north-3,p.north-.5,z)*smooth(p.south+3.5,p.south+.5,z)*smooth(18,p.top,y)
+ const chip=.15+.083*sin(z*1.6)+.059*cos(z*3.9+y)
+ const lip=p.x+.004+chip*smooth(8.25,p.top,y)
+ return [mix(x,lip,weight),y,z]
+}
+// Several long facets cross both the wall cap and the top of a strut.
+// Split them along the same two elevations before moving their vertices.
+function splitAt(rim,h){
+ const low=[],high=[]
+ for(let j=0;j<rim.length;j++){
+   const a=rim[j],b=rim[(j+1)%rim.length]
+   if(a[1]<=h)low.push(a)
+   if(a[1]>=h)high.push(a)
+   if((a[1]-h)*(b[1]-h)<0){
+     const q=along(a,b,(h-a[1])/(b[1]-a[1]))
+     low.push(q);high.push(q)
+   }
+ }
+ return [low,high]
+}
 // The two lintels, the wall by the stairs and the far tip have fixed
 // profiles. Let the beds disappear into those exact cross-sections.
 function strength(z){
@@ -113,7 +139,20 @@ export function hallRidge(tri){
            bed<-.73?0x646966:bed<.16?0x797667:bed<.86?0x8b8271:0x99917d
          const sun=.91+.25*slope+.145*nz/len+.06*scatter+.05*bed
          const value=q=>sun*(.58+.46*smooth(-7,15,q[1]))
-         tri(u,v,line,tint,value(u),value(v),value(line)*(seam?.83:1.025))
+         if(z>=-129&&z<=-105&&min(u[1],v[1],line[1])<18){
+           // Share the header seam on both sides of the jamb. Leave out
+           // the bottom section only where the booth occupies the rock.
+           const [foot,body]=splitAt([u,v,line],7.75)
+           const pieces=splitAt(body,promenadeFace.top)
+           if(z< -109)pieces.push(foot)
+           for(const piece of pieces){
+             const rim=piece.map(seatRock)
+             for(let j=2;j<rim.length;j++){
+               const [a,b,c]=[rim[0],rim[j-1],rim[j]]
+               tri(a,b,c,tint,value(a),value(b),value(c))
+             }
+           }
+         }else tri(u,v,line,tint,value(u),value(v),value(line)*(seam?.83:1.025))
        }
        facet(a,b);facet(b,c);facet(c,d);facet(d,a)
      }

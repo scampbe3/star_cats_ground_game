@@ -52,7 +52,7 @@ const coast=[
  ["Rain Gate - Maple Walk","The corner walk","Facing the storefront, turn right. The walk wraps around the wall and descends to the maple beside the pipe road."],
  ["Rain Gate - Pipes","Rain Gate pipework","Look beneath the maintenance platform to see the pipe elbow between its two supports."],
  ["Clock Hall - Clock","The stopped clock","Turn back from Cloudbank to find the shattered clock over the entrance."],
- ["Clock Hall - Tree","The yellow tree","A pair of seats survives along the planter by the breach."],
+ ["Clock Hall - Tree","The yellow tree","Yellow leaves drift across the tiles beneath the broken roof."],
  ["Clock Hall - Breach","The fallen arch","The roof has come down where the window wall meets the meadow."],
  ['West Cut','West Cut','Turn west just before the paths split at Cloudbank. The paved spur runs through the gap in the ridge.'],
  ['West Cut - Promenade','The promenade','The golden tree marks the courtyard just outside the tunnel. Follow the ochre line past the pines for Rain Gate.'],
@@ -63,12 +63,12 @@ const coast=[
  ['Rain Gate','Rain Gate','The illuminated passage at the base of the near tower leads to Lantern Court.'],
  ['Cableway Court - Ramp','The plaza ramp','Walk up the incline to reach the gallery above the plaza.'],
  ['The Last Tap','The Last Tap','The water station sits just below the pump wheel.'],
- ['Cloudbank - Upper Bridge','Upper crossing','This curved bridge connects the Cloudbank terraces with Cableway Court.'],
+ ['Cableway Court - Tram Walk','Tram platform','A straight diagonal leads from the upper gallery to the maple at the end of the platform.'],
  ["Cloudbank - Lower Bridge","Lower crossing","From Cableway Court, cross to the grass path at the foot of the apartments."],
  ["Cloudbank - Passage","Beneath the apartments","The steel ribs frame the path to the lower crossing."],
  ["Cloudbank - Parapet","On the parapet","Jump onto the left ledge of the first stair. Walk up to the landing and turn left to reach the second flight."],
  ['Cloudbank','Cloudbank','The first stair climbs to the apartment with the blue balcony. Shots pass through the broken panes.'],
- ['Clock Hall - Gallery','Tram gallery','The booth overlooks a level bridge to the platform.'],
+ ['Clock Hall - Gallery','Tram gallery','Double jump across the broken walkway to reach the platform.'],
  ['Clock Hall','Clock Hall','The stair rises along the cliff wall while the main path continues below.'],
  ['Clock Hall - Tram','Offshore platform','Both ends of the line are broken. The car is open.'],
  ['Clock Hall - Track','Above the waves','The viaduct follows the shoreline on forked concrete piers.'],
@@ -248,7 +248,7 @@ gallery([
  view('Research Island - Arch Rib'),view('Research Island - Outlet'),
  view('Bluff Path - Intake'),view('Rain Gate - Cell Swap'),view('Rain Gate - Maple Walk'),
  view('Cloudbank - Sea Cut'),view('Cloudbank - Bank'),
- ['Cloudbank - Waterline','Looking out to sea','From the foot of the cliff, the water runs past the pump house piers and out beneath both bridges.']
+ ['Cloudbank - Waterline','Looking out to sea','From the foot of the cliff, the water runs past the pump house piers and out beneath the lower crossing.']
 ],'Coastal Changes')
 
 gallery([

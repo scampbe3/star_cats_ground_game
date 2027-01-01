@@ -3,7 +3,7 @@ import * as T from 'three'
 import {patch} from './botany.js'
 
 const {sin,cos,PI,sqrt,hypot}=Math
-const X=-450,Y=7.45,Z=9,level=.66,lip=.83,outer=2.6,inner=2.04
+const X=-450,Y=7.45,Z=9.55,level=.66,lip=.83,outer=2.6,inner=2.04
 const cream=0xffebc8,paint=0xc05a42,teal=0x327471,brass=0xe4a747,
       bronze=0x9e642e,gold=0xffd278,iron=0x343b36
 const P=(x,h,z)=>[X+x,Y+h,Z+z]
@@ -11,7 +11,7 @@ const polar=(r,h,a)=>P(r*cos(a),h,r*sin(a))
 // The tap sits on the near right shoulder. Distance along its spout
 // is measured towards the centre, so the cast elbow and jet line up.
 const tap=(u,h,v=0)=>P(.8*(2.32-u)+.6*v,h,-.6*(2.32-u)+.8*v)
-const crates=[[2.91,.61,.32,.79],[-.51,-2.94,.29,.68]]
+const crates=[[2.91,.61,.32,.79],[-2.27,-2.04,.29,.68]]
 
 export function commonPump(solid,k,ivy,scene){
  if(solid){
@@ -135,7 +135,7 @@ export function commonPump(solid,k,ivy,scene){
  for(const y of [.02,.28,.36])rod(P(2.78,y,-.93),P(2.78,y+.027,-.93),.15,y===.28?teal:bronze)
  for(const s of [-1,1])rod(P(2.78,.35,-.93+s*.12),P(2.78,.495,-.93+s*.06),.016,iron,6)
  rod(P(2.78,.495,-.99),P(2.78,.495,-.87),.023,bronze)
- for(const [x,z,a,c] of [[2.41,1.66,.49,paint],[-.86,-3.09,2.2,teal]]){
+ for(const [x,z,a,c] of [[2.41,1.66,.49,paint],[-2.04,-2.48,2.2,teal]]){
    const tin=u=>P(x+u*cos(a),.057,z+u*sin(a))
    rod(tin(-.09),tin(.09),.057,0xc2b9a1)
    rod(tin(-.06),tin(.045),.059,c)

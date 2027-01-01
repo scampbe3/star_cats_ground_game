@@ -1,10 +1,11 @@
 import {foreground} from './foreground.js'
 import {incline} from './incline.js'
+import {railZ} from './common-plan.js'
 
 const ivory=0xeadac0,sand=0xc1ad91,red=0xb5432b,soot=0x313c3d,teal=0x3a7170,
  brass=0xb98142,ash=0x81766b,cream=0xf1cf86,slate=0x485764
 const {sin,cos,PI,min,max}=Math
-const deck=8.05,west=-466.7,east=-445.3,front=2.18
+const deck=8.05,west=-466.7,east=-445.3,front=railZ-1.46
 // A shallow butterfly roof drains to the tops of the three piers.
 const lip=z=>12.63+max(0,z+4)*.254+max(0,-4-z)*.127
 const piers=[-465.84,-455.63,-445.98]
@@ -21,9 +22,10 @@ export function commonMarket(solid,k,ivy){
    k?.slab(l,r,b,t,n,s,c,m)
  }
  block(west,east,7.19,deck,-10.7,front,ivory,'floor',{step:true})
+ // Keep the boarding edge clear. Both short ends open to the village lanes.
  for(let i=1;i<=3;i++){
    const t=deck-i*.15,run=.369
-   block(-463.32,-450.13,7.23,t,front+(i-1)*run,front+i*run,sand,'floor',{step:true})
+   block(west-i*run,west-(i-1)*run,7.23,t,-4.82,1.17,sand,'floor',{step:true})
    block(east+(i-1)*run,east+i*run,7.23,t,-4.82,1.17,sand,'floor',{step:true})
  }
  for(const x of piers){
@@ -49,12 +51,22 @@ export function commonMarket(solid,k,ivy){
  roof(solid,k,ivy)
  if(!k)return
  const {face,slab,beam}=k
- // Chips interrupt the faded hazard stripes on both exposed plinths.
- for(const [x,end,side] of [[-466.5,-463.4],[-449.91,-445.48],[-9.97,-5.24,true]]){
-   const p=(u,h)=>side?[east+.009,7.46+h,u]:[u,7.46+h,front+.009]
-   for(let a=x;a<end-.86;a+=.79){
+ // The scuffed ochre safety line and red fascia follow the Arena platform.
+ slab(west,east,7.68,7.83,front,front+.012,red,'wall')
+ const pitch=(east-west)/22
+ for(let i=0;i<22;i++){
+   const x=west+i*pitch,z=front-.51+.014*sin(i*1.72)
+   slab(x+.009,x+pitch-.009,deck+.001,deck+.012,z,z+.284,k.mul(0xe8a138,.73+.19*cos(i*6.9)),'wall')
+   for(let j=0;j<4;j++){
+     const a=x+.14+.19*j+.09*sin(i+j*4),b=z+.1+.08*sin(j*2+i*2.4)
+     face([[a,deck+.016,b],[a+.016,deck+.016,b+.081],[a+.084,deck+.016,b]],ash,'wall')
+   }
+ }
+ for(const side of [-1,1]){
+   const p=(u,h)=>[(side<0?west:east)+side*.009,7.46+h,u]
+   for(let a=-9.97;a< -6.1;a+=.79){
      const q=[p(a,0),p(a+.46,0),p(a+.84,.54),p(a+.38,.54)]
-     face(side?q.reverse():q,a===x?red:ash,'wall')
+     face(side>0?q.reverse():q,a===-9.97?red:ash,'wall')
    }
  }
  foreground(()=>{
@@ -77,7 +89,7 @@ export function commonMarket(solid,k,ivy){
  })
  cloth(k)
  scraps(k)
- for(const [x,z,y,s] of [[-466.32,2.5,7.44,.55],[-465.92,2.41,7.44,.26],[-445.73,2.54,7.44,.52],
+ for(const [x,z,y,s] of [[-467.2,-6.4,7.44,.55],[-467.04,-6.88,7.44,.26],[-467.27,-9.46,7.44,.52],
    [-444.97,-6.05,7.43,.56],[-444.94,-6.56,7.45,.27],[-445.11,-9.81,7.44,.63],
    [-466.03,-3.52,deck,.28],[-446.05,-4.32,deck,.29],[-463.6,-9.19,deck,.22]]){
    weeds(k,x,y,z,s)
@@ -550,8 +562,8 @@ function roof(solid,k,ivy){
      beam(p(-1.15,t,.014),p(1.15,t,.014),edge?.057:.016,edge?brass:sand)
    }
  }
- for(const [x,z,w,h,axis,slope,dir] of [[-464.32,2.47,2.11,1.74,'x',0,1],
-  [-450.1,2.46,1.23,1.36,'x',0,1],[-446.18,2.46,1.7,2.87,'x',0,1],
+ for(const [x,z,w,h,axis,slope,dir] of [[-464.32,2.47,2.11,1.24,'x',0,1],
+  [-450.1,2.46,1.23,1.36,'x',0,1],[-446.18,2.46,1.7,1.33,'x',0,1],
   [r,-3.89,1.22,2.23,'z',0,1],[r,-8.98,1.85,1.57,'z',-.127,1],
   [l,-.72,1.44,1.74,'z',.254,-1],[-452.2,-16.86,2.09,2.37,'x',0,-1]]){
    ivy?.push([x,z< -14?12.44:lip(z)-.13,z,w,h,axis,slope,dir,{seed:Math.abs(Math.round(x*213+z*53))}])

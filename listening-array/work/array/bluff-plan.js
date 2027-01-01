@@ -1,7 +1,8 @@
 import {foreground} from './foreground.js'
 import {riverBed} from './river-plan.js'
 import {highlandReturn} from './highland-plan.js'
-import {channelStacks} from './shore.js'
+import {channelStacks,coastSeed,stoneStacker} from './shore.js'
+import {inclineRange} from './incline.js'
 import {landingRocks as buildRocks} from './bluff-rock.js'
 // East of Cableway. The datum of the sea is -14 m. The lower beach
 // continues under the surface until the floor rolls off into deep water.
@@ -116,7 +117,17 @@ function island(x,z){
  // Let the grass run under the limestone at the outside of the gully.
  const toe=x>228&&x<246&&z< -420&&z> -485?
    mix(-18.4,.24+.18*v,ease(245,239,x)*ease(-420,-429,z)*ease(-485,-475,z)*ease(228,231,x)):-18.4
- const land=riverBed(x,z,max(base,fill,toe)+knoll*taper*(5.6+v*.95))
+ // Carry the grass past the maple behind the baths. The old coastline
+ // cut inland here, leaving a deep slot before the limestone shelf.
+ let bathBank=-18.4
+ if(x>224&&x<242&&z> -422&&z< -395){
+   const bend=ease(-410,-416,z),lip=ease(-404,-400,z)
+   const edge=232+4*bend+2*lip
+   const rise=(.96+.08*v+.25*bend)*ease(225,231,x)*ease(-422,-416,z)
+   const turf=mix(max(bed,rise),.22,ease(229+2*bend+lip,234+3*bend+lip,x))
+   bathBank=mix(-18.4,turf,ease(224,227,x)*ease(edge+6,edge,x)*ease(-422,-419,z)*ease(-395,-398,z))
+ }
+ const land=riverBed(x,z,max(base,fill,toe,bathBank)+knoll*taper*(5.6+v*.95))
  if(z< -479&&z> -491&&x>192&&x<224){
    // The two cheeks of the pool taper upstream into the water and
    // downstream into the riverbanks, with a clear cut through the middle.
@@ -200,8 +211,28 @@ export function cliffFoot(solid,l,r,b,t,n,s){
  if(n< -533.6)solid?.(max(l,166),min(r,180),b,t,n,-533.6)
  if(s> -520)solid?.(max(l,166),min(r,180),b,t,-520,s)
 }
+// Replay the same stack offsets and chipped rims in the collision pass.
+// Only the low shelf behind the baths needs walkable caps here.
+export const campusSeed=()=>coastSeed(3743102869)
+export function campusSpurs(solid,stone={tri(){}},trace=()=>{},perimeter=campusSeed()){
+ function cap(l,r,b,t,n,s,flags){
+   const box={min:{x:l,y:b,z:n},max:{x:r,y:t,z:s}}
+   solid(l,r,b,t,n,s,{...flags,
+     rayRange(p,d,len,pad){return pad?null:inclineRange(this,box,p,d,len)}
+   })
+ }
+ for(const [x,z,w,d,h,shelf] of [[87,-396,9,8,26],[71,-394,9,7,33],[63,-440,6,8,21],
+   [92,-475,14,10,37],[106,-480,8,10,29],[114,-494,6,13,39],[133,-516,12,7,25],
+   [161,-516,17,8,42],[242,-463,9,18,37],[245,-438,10,14,31],[232,-405,7,13,19,true],
+   [230,-382,5,8,13],[173,-363,6,4,14],[119,-363,5,4,9]]){
+   const spur=stoneStacker(stone,trace,perimeter,shelf&&solid?cap:null)
+   for(let j=0;j<3;j++)spur(x+perimeter(-.44,.44)*w,z+perimeter(-.35,.35)*d,
+     w*perimeter(.6,.97),d*perimeter(.6,.96),-17,h*perimeter(.66,1.04),perimeter(-1,1),11,j)
+ }
+}
 export function bluffSolids(solid){
  channelStacks(bluffHeight,solid)
+ campusSpurs(solid)
  landingRocks(solid)
  for(const [x,d,h] of [...pines,...maples]){
    const z=pathAt(x)+d,y=bluffHeight(x,z)
@@ -252,7 +283,7 @@ export function bluffSolids(solid){
  toe(48,-309,5.8,5.5,3)
  for(const [x,z,w,d,h] of [[87,-396,8,7,7],[71,-394,8,7,11],[63,-440,6,7,4],[92,-475,12,10,18],
    [106,-480,7,9,10],[114,-494,6,12,17],[133,-516,11,6,6],[161,-516,17,8,23],
-   [242,-463,8,16,17],[245,-438,8,12,12],[232,-405,6,12,3]])toe(x,z,w,d,h)
+   [242,-463,8,16,17],[245,-438,8,12,12]])toe(x,z,w,d,h)
 }
 // Never record a point on a cliff, in deep water, or midway through a jump.
 // On a ruined span, move the recovery point to the middle of the last slab.

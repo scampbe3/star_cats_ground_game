@@ -1,8 +1,11 @@
+import {arenaDoorX,clockDoorX,clockEndZ,stairBay,shaftEnd,pierX} from './clock-hall/levels.js'
 import {bedsGround} from './sheer-beds.js'
+import {boreFloor} from './market-rail-plan.js'
 import {insideGuardCut} from './guard-cut.js'
 import {terraceY} from './wastes-land.js'
 import {turnedCell} from './plains-bend.js'
-import {makeCove,makeChannel} from './plains-cove.js'
+import {makeCove} from './plains-cove.js'
+import {inCut,cutHeight} from './field-camp/plan.js'
 import {makePlains} from './plains-plan.js'
 // The last twelve columns follow the curved cliff lip. The same triangulation is
 // used for the land, Rose's contact point and the bases of the grass clumps.
@@ -12,12 +15,23 @@ function ease(a,b,x){
  return t*t*(3-2*t)
 }
 export function trailX(z){
- return (-1.5+6.8*sin((z-4)*.0605)*ease(4,25,z)+1.5*sin((z-4)*.27)*ease(4,13,z))*(1-ease(42,54,z))
+ if(z<0)return clockDoorX
+ const old=(-1.5+6.8*sin((z-4)*.0605)*ease(4,25,z)+1.5*sin((z-4)*.27)*ease(4,13,z))*(1-ease(42,54,z))
+ if(z>=27)return old
+ // Square up to the threshold before the first bend. The fork still
+ // joins the same paving even where the two trails share a shoulder.
+ const approach=arenaDoorX+(5.66-arenaDoorX)*ease(3,29,z)
+ return old+(approach-old)*ease(27,18,z)
 }
 // Seaward route, including the fork between the stair and the undercroft.
 export function cloudPath(z){
- return 9.2-10.7*ease(1,10,z)+1.2*sin(.13*z)*ease(2,10,-z)*ease(117,95,-z)
+ const fork=z>1?(trailX(min(10,z))-9.2)*ease(1,10,z):0
+ const x=9.2+fork+1.2*sin(.13*z)*ease(2,10,-z)*ease(117,95,-z)
     +7.3*ease(29,49,-z)-6.8*ease(67,87,-z)-13.7*ease(94,118,-z)
+ // Keep the paving and its grassy verge seaward of the broken bay's
+ // raised apron (ending at x=11), then rejoin the bend by the platform.
+ const shoulder=12.76+.64*ease(16,38,-z)
+ return x+(shoulder-x)*ease(4,16,-z)*ease(46,32,-z)
 }
 export function archPath(z){return 2.1+3.4*ease(121,104,-z)}
 export function pathClearance(x,z){
@@ -25,9 +39,10 @@ export function pathClearance(x,z){
    max(abs(z+100),x+3))
 }
 // A circular turn off the coastal trail aims straight up the six risers.
+export const courtTurnX=clockDoorX+6.5
 export function courtPath(x,z){
  if(z>-86.6||z<-96||x>10.4)return 20
- return x<5?abs(Math.hypot(x-5,Math.min(0,z+87.4))-6.5):abs(z+93.9)
+ return x<courtTurnX?abs(Math.hypot(x-courtTurnX,Math.min(0,z+87.4))-6.5):abs(z+93.9)
 }
 // The cast walk has a level cross section even where the meadow falls
 // away to sea. Ease the adjoining grid back to the hills beyond each verge.
@@ -72,7 +87,12 @@ for(let j=z0;j<=z1;j++){
  const shoulder=9.1*ease(21,3,j)
  const crag=(7.45+chip*2+.9*sin(.23*j))*ease(87,120,-j)*ease(175,154,-j)
  const nose=ease(162,172,-j)*(4.04+.16*sin(j*1.22))
- bluff[j-z0]=x0+(1-turn)*(17.32-shoulder+chip*(1+3*turn))+max(nose,crag)
+ const stairCut=ease(stairBay.front+7,stairBay.front+1,j)*ease(shaftEnd-6,shaftEnd,j)
+ const natural=x0-5.9*stairCut+(1-turn)*(17.32-shoulder+chip*(1+3*turn))+max(nose,crag)
+ // Bed the clock corner inside the west wall and run the same shoulder
+ // out to the cheek of the west gate. The walk and cliff share this line.
+ const shoulderX=-15.72-4.32*ease(82,92,-j)+chip*.32
+ bluff[j-z0]=natural+(shoulderX-natural)*ease(77,79,-j)*ease(100,96,-j)
 }
 export function cliffX(z){
  const j=row(z),v=min(1,max(0,z-j))
@@ -119,7 +139,7 @@ for(let z=z0;z<=z1;z++){
    const shelf=4*ease(78,115,-z)-6.3*ease(136,177,-z)
         +open*((.26+.74*route)*roll-.22*max(x-13,0)+.09*max(-x-10,0))
    height[k]+=(shelf-height[k])*ease(74,89,-z)
-   const grade=ease(0,5,max(abs(x+1.5)-5.8,-z-87.4))
+   const grade=ease(0,5,max(abs(x-clockDoorX)-5.8,-z-87.4))
    height[k]=.2+grade*(height[k]-.2)
    const neck=ease(151,168,-z)*(1-ease(5,13,abs(x-2.1)))
    height[k]+=(4-height[k])*neck
@@ -131,13 +151,21 @@ for(let z=z0;z<=z1;z++){
   }
   const k=(z-z0)*W+i-x0
   height[k]=gradedWalk(x,z,height[k])
+  // Carry the gate apron out beyond its side edges. At the concrete
+  // lip the turf is just below the 2.43 m deck, even on the court side.
+  if(x< -10&&abs(z+100)<8){
+    height[k]+=(2.414-height[k])*ease(10,14,-x)*ease(8,5,abs(z+100))
+  }
   // The stone approaches grade up to the two open doors. Bring the
   // grass to the floor lip at the torn-out seaward bay as well.
   if(z>=-89&&z<10){
-    const end=ease(8,3,abs(x+1.5))*ease(9,1,min(abs(z),abs(z+79.52)))
+    const end=ease(8,3,abs(x-(z>-10?arenaDoorX:clockDoorX)))*ease(9,1,min(abs(z),abs(z-clockEndZ)))
     const side=ease(6,1,abs(x-5))*ease(12,6,abs(z+27))
     height[k]+=(1.394-height[k])*max(end,side)
-    if(z<=0&&z>=-80&&x<=(z<-41?12:6)&&x>=-17)height[k]=min(1.394,height[k])
+    if(z<=0&&z>=-80&&x<=(z<-41?12:6)&&x>=stairBay.west-1)height[k]=min(1.394,height[k])
+    // Lower every grid cell under the fractured pier, including its
+    // outer vertices. The exposed rubble supplies the new walk surface.
+    if(abs(x-pierX[1])<3.3&&abs(z-shaftEnd)<3.3)height[k]=min(height[k],-1.1)
   }
   if(x< -4&&z>14&&z<73){
     // Carry the stairhead's elevation out across the western shoulder.
@@ -149,15 +177,16 @@ for(let z=z0;z<=z1;z++){
  }
 }
 export const plains=makePlains(z=>gridY(x0,z),gridY)
-export const cove=makeCove(plains),channel=makeChannel(cove.ground)
+export const cove=makeCove(plains)
 function row(z){return min(z1-1,max(z0,floor(z)))}
 export function coastEdge(z){
  const j=row(z),t=min(1,max(0,z-j))
  return rim[j-z0]*(1-t)+rim[j+1-z0]*t-.75
 }
 export function ground(x,z){
+ if(inCut(x,z))return cutHeight(x,z)
  if(z>=332)return insideGuardCut(x,z)?terraceY:bedsGround(x,z,plains(x,z))
- if(x<x0)return bedsGround(x,z,channel.ground(x,z))
+ if(x<x0)return boreFloor(x,z,bedsGround(x,z,cove.ground(x,z)))
  if(z<z0||z>z1||z< -167&&z<bankZ(x))return -14
  const j=row(z),v=min(1,max(0,z-j))
  const ax=gridX(x1,j)-12,bx=gridX(x1,j+1)-12

@@ -53,11 +53,21 @@ function testWestWall(){
      traces.push([label,...p.toArray().map(x=>+x.toFixed(2))])
    }
  }
+ // Approach the west gate from the grass, across the side of the
+ // concrete apron. The old drop trapped the player against this lip.
+ for(const x of [-19.15,-17,-15.3]){
+   const g=place(x,-93.67,0)
+   for(let i=0;i<120&&p.z>-98;i++)qa.movePlayer(1/60)
+   check(p.z<=-98&&Math.abs(p.y-2.43)<.01,'gate apron blocked from the grass')
+   g.yaw=Math.PI
+   for(let i=0;i<120&&p.z< -94;i++)qa.movePlayer(1/60)
+   check(p.z>=-94&&g.grounded,'gate apron blocked on return')
+ }
  // The cliff must leave the aisle to the east of the station stair clear.
- place(-4.22,-1.6,0,true)
+ place(-9,-1.6,0,true)
  for(let i=0;i<600&&p.z>-40;i++){
    qa.movePlayer(1/60)
-   check(Math.abs(p.y-1.4)<.01&&Math.abs(p.x+4.22)<.01,'west aisle obstructed')
+   check(Math.abs(p.y-1.4)<.01&&Math.abs(p.x+9)<.01,'west aisle obstructed')
  }
  check(p.z<=-40,'west aisle ended early')
  return traces
@@ -74,6 +84,6 @@ function testWestWall(){
    const traces=await page.evaluate(testWestWall)
    assert.deepEqual(errors,[])
    console.log(JSON.stringify(traces))
-   console.log('Both west corners blocked on foot, sprint, double jump and dash. West aisle clear.')
+   console.log('Both west corners blocked on foot, sprint, double jump and dash. Gate apron and west aisle clear.')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack.slice(0,720));process.exitCode=1})

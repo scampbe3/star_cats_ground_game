@@ -1,3 +1,5 @@
+import {ticketBooth,ticketBay} from './ticket-booth.js'
+import {promenadeFace} from './hall-ridge.js'
 import {cloudPine} from './cloud-pine.js'
 import {patchwork} from './patchwork.js'
 import {promenadeRuin,firstPine,courtFront,courtLeft,courtRight} from './promenade-ruin.js'
@@ -30,7 +32,12 @@ export function cliffCut(solid,k,ivy){
  for(const z of [-104.76,-96.24])block(-46,-19.74,-1,6.28,z,z+1,ash,'wall')
  // Keep the return against solid rock even high above the dado.
  for(const [a,b] of [[-104.76,-103.9],[-96.1,-95.24]])solid?.(-46,-21,6.28,29,a,b)
- for(const [z,Z] of [[-180,-104],[-96,-94]])block(-46,-43,-16,7.12,z,Z,ash,'wall')
+ // The service window replaces the last bay of the retaining wall.
+ const {z:mid,half}=ticketBay
+ const rock=promenadeFace
+ for(const [z,Z] of [[-180,mid-half],[mid+half,-104],[-96,-94]])block(rock.x,-43,-16,rock.base,z,Z,ash,'wall')
+ solid?.(rock.x,-43,rock.base,rock.top,rock.north,rock.south)
+ ticketBooth(solid,k,ivy)
  // Retaining cheeks disappear into the two unequal rock shelves.
  for(const s of [-1,1]){
    const z=-100+s*5.94

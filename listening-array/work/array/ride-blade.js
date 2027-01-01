@@ -5,7 +5,8 @@ import {drawKatana} from '../weapon-exchange.js'
 const {sin,cos,PI}=Math
 const {clamp,lerp,smoothstep}=T.MathUtils
 export const release=.37
-export const rideBladeHint='Left click ×2   Cut right → Cut left     ·     F   Sheath'
+export const rideControlsHint='W / S   Throttle / reverse     ·     A / D   Steer     ·     Space   Brake     ·     Left click or X   Draw'
+export const rideBladeHint='Left click ×2   Cut right → Cut left     ·     X   Sheathe'
 // Only the forward part of each pass deals damage. Carrying the blade
 // across the bars and coming back to guard happen outside that interval.
 const cuts={
@@ -15,14 +16,14 @@ const cuts={
 
 // Queue a pair even if both clicks arrive while drawing or between frames.
 export function rideWeapon(g,code){
- if(code!=='KeyF'&&code!=='Mouse0')return false
+ if(code!=='KeyX'&&code!=='Mouse0')return false
  const w=g.rideBlade??={u:0,drawn:false,queue:[]}
- if(code==='KeyF'){
+ if(code==='KeyX'||!w.drawn){
    w.drawn=!w.drawn
    w.hintUntil=g.time+4
    w.queue.length=0
    w.linkUntil=0
- }else if(w.drawn&&w.queue.length<(g.slash?1:2)){
+ }else if(w.queue.length<(g.slash?1:2)){
    const last=w.queue[0]||g.slash?.kind||(g.time<w.linkUntil?'light':null)
    w.queue.push(last==='light'?'medium':'light')
  }

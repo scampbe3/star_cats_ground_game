@@ -1,6 +1,7 @@
 import {stations} from './plan.js'
 
 const sides=[-1,1]
+export const serviceParts={coolant,panels,engine,winch,cassettes,magazine}
 
 // Assemble each fixture in its own frame, with the working face towards
 // local +Z. The room batches the copies with the wall and hull finishes.

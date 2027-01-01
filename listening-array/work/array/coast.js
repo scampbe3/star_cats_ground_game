@@ -6,11 +6,12 @@ import {trailBeds} from './highland-beds.js'
 import {coastAir,weatherTexture,rockGrain,SEA,shoreOffset} from './coast-air.js'
 import {bluff} from './bluff.js'
 import {hallRidge,weatherCrest} from './hall-ridge.js'
+import {hallRim,drawHallBeds} from './hall-coast.js'
 import {drawBeds} from './sheer-beds.js'
 import {plainsLand} from './plains-land.js'
 import {passN,smooth,south} from './plains-plan.js'
 import {hillside} from './coast-trail.js'
-import {x0,x1,z0,z1,gridX,gridY,ground,cove,channel,trailX,coastEdge,cliffX,pathClearance,bankZ} from './heights.js'
+import {x0,x1,z0,z1,gridX,gridY,ground,cove,trailX,coastEdge,cliffX,pathClearance,bankZ} from './heights.js'
 const {sin,cos,PI,abs}=Math,tau=PI*2
 const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
 const at=(i,j)=>[gridX(i,j),gridY(i,j),j]
@@ -124,15 +125,24 @@ function cliffs(scene,r,trace,weather,crowns){
  const skirt=[]
  // Vary the angle of each vertical fracture, but stitch adjacent faces.
  let prev
- for(const top of edge){
+ for(const [i,top] of edge.entries()){
   const [x,y,z]=top
   const front=z===bankZ(x)
-  const dx=front||z===z1?.2:1,dz=front?-1:z===z1?1:0
+  const east=i>=x1-x0&&i<=x1-x0+z1-z0
+  // The two end profiles close against vertical cuts at the exact corners.
+  const dx=east?0:.2,dz=east?0:(front?-1:1)
   const point=(width,h)=>[x+width*dx,h,z+width*dz]
   const cut=point(.15+r()*.34,y-.16-r()*.64)
   const foot=point(.45+r()*1.3,SEA+1+r()*1.9)
   const base=point(2+r()*.88,SEA-1)
-  skirt.push(base)
+  skirt.push(east?hallRim[z-z0][7]:base)
+  // Keep all six random samples per segment so the other cliffs, pines
+  // and sea stacks retain their shapes. The meadow now draws this side.
+  if(east&&z>z0){
+    r()
+    prev=[top,cut,foot,base]
+    continue
+  }
   if(prev){
    const [a,b,c,d]=prev
    face(a,top,cut,b,0xd1a75c,.98,.48)
@@ -286,9 +296,20 @@ function cliffs(scene,r,trace,weather,crowns){
       row[i]=lerp(row[i],target,t*t*(3-2*t))
     }
   }
+  // Preserve the stepped skyline, but key the visible rock into the
+  // clock wall up to its projecting eave and into the gate up to its vent.
+  const clockFit=smooth(77,79,-z)*smooth(87,82,-z)
+  const gateFit=z>=-96?smooth(89,92,-z):0
   if(!open&&(z<=-104||z>=-96)){
     const relief=weatherCrest(z)
     for(let i=3;i<=5;i++)row[i][1]+=relief
+    if(clockFit||gateFit)for(let i=0;i<=4;i++){
+      const p=row[i],fit=clockFit+(i<3?gateFit:0)
+      const seam=x+.064*sin(z*1.27+i*2.3)-(i===4?1.25:0)
+      p[0]+=(seam-p[0])*fit
+      p[2]+=(z-p[2])*clockFit
+      if(i>=3)p[1]=Math.max(p[1],clockFit*(18.25+.45*(i-3)+.36*sin(2*z)))
+    }
     rear(row)
   }
   if(z===z0){
@@ -344,7 +365,7 @@ function cliffs(scene,r,trace,weather,crowns){
      const a=last[i],b=row[i],c=row[i+1],e=last[i+1]
      // A shallow chipped ridge divides each panel into unequal facets.
      const p=lerp(lerp(a,b,.23+dx*.45),lerp(e,c,.27+.46*dy),.25+.21*(1+sin(z*2.6+i)))
-     p[0]+=.08+tilt*(i===0?.16:.57)*dx
+     p[0]+=.08+tilt*(i===0?.16:.57)*dx*(1-clockFit-gateFit)
      tri(a,b,p,rock,lo,lo,lo*.85)
      tri(b,c,p,rock,lo,hi,(lo+hi)*.39)
      tri(c,e,p,rock,hi,hi,hi*1.08)
@@ -521,6 +542,7 @@ function pebbles(scene,r,weather){
    ring.push([x+dx*.69,y+h*(.47+r()*.42),z+dz*.64])
   }
   if(west&&z>passN)continue
+  if(z<0&&z>-48&&pathClearance(x,z)<1.65+1.45*rad)continue
   if(x+1.5*rad<cliffX(z)||z<0&&z>-79.52&&x<(z<-42?11.5:5))continue
   // Leave the full width of the bridge clear, including the outermost
   // stone facets. Test after sampling so the rest of the beach is stable.
@@ -550,8 +572,8 @@ export function coast(scene,sky){
  cove.draw(shoulder.tri,trace)
  shoulder.finish()
  const rim=batch(scene,'Stadium cliffs',weather,true)
- channel.draw(rim.tri,trace)
  drawBeds(rim.tri,trace)
+ drawHallBeds(rim.tri,trace)
  rim.finish()
  const rock=batch(scene,'Fern Trail cliffs',weather,'fern')
  trailBeds.draw(rock.tri,trace)

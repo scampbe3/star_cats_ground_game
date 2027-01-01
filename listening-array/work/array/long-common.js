@@ -1,7 +1,8 @@
 import {foreground} from './foreground.js'
+import {incline} from './incline.js'
 import * as T from 'three'
 import {random} from './highland-stone.js'
-import {homes,streetLights as lights} from './common-plan.js'
+import {homes,railZ,streetLights as lights} from './common-plan.js'
 import {commonHome} from './common-home.js'
 import {commonPump} from './common-pump.js'
 import {commonDew} from './common-dew.js'
@@ -139,10 +140,44 @@ function kitchenGarden(k){
  }
 }
 
+// The paths to the dew court and the market cross the tracks at grade.
+// Leave 5 cm beside each inner rail face for the wheel flanges.
+function crossing(solid,k,x){
+ const l=x-1.56,r=x+1.56,top=7.605
+ function boards(a,b,count){
+   const n=railZ+a,s=railZ+b,pitch=(s-n)/count
+   if(solid)return solid(l,r,floor,top,n,s,{step:true})
+   for(let j=0;j<count;j++){
+     const u=n+j*pitch,v=u+pitch-.009
+     k.slab(l,r,floor-.014,top,u,v,k.mul(0x9f805e,.94+.1*cos(x+17*j)),'timber')
+     for(const p of [l+.18,r-.18]){
+       k.slab(p-.023,p+.023,top,top+.004,v-.13,v-.084,iron,'iron')
+     }
+   }
+ }
+ boards(-.604,.604,5)
+ for(const side of [-1,1]){
+   if(side<0)boards(-1.36,-.835,2)
+   else boards(.835,1.36,2)
+   const a=railZ+side*1.36,b=railZ+side*1.98
+   const n=side<0?b:a,s=side<0?a:b
+   if(solid){
+     solid(l,r,floor-.05,top,n,s,incline('z',a,b,top,floor))
+     continue
+   }
+   const h=side<0?floor:top,t=side<0?top:floor
+   k.face([[l,h,n],[l,t,s],[r,t,s],[r,h,n]],0xbaa98d,'floor')
+   for(const p of [l,r]){
+     const q=[[p,floor-.05,n],[p,floor-.05,s],[p,t,s],[p,h,n]]
+     k.face(p===l?q:q.reverse(),0x95856f,'wall')
+   }
+ }
+}
+
 // Broken bits of the old hardstanding survive at the road edges.
 function fragments(k){
  const r=random(1776)
- for(const [x,z] of [[-451,14],[-427,14.3],[-447,4],[-465,4],[-444,9.5],[-435,15],[-472,6],[-480,13.4],[-417,6],[-465,18.6],[-457,34]]){
+ for(const [x,z] of [[-451,14],[-427,14.3],[-445,7.6],[-465,7.9],[-444,9.5],[-435,15],[-472,6],[-480,13.4],[-417,7.5],[-465,18.6],[-457,34]]){
    for(let j=0;j<20;j++){
      const a=x+r(-2.1,2.1),b=z+r(-.96,.96),s=r(.04,.21)
      const corners=[]
@@ -159,6 +194,7 @@ function fragments(k){
 export function longCommon(solid,k,ivy,scene){
  for(const house of homes)commonHome(solid,k,ivy,...house)
  commonMarket(solid,k,ivy)
+ for(const x of [-411,-437.5])crossing(solid,k,x)
  const dew=commonDew(solid,k,ivy,scene)
  commonClinic(solid,k,ivy,scene)
  commonGarage(solid,k,ivy,scene)

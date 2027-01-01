@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {makeBike} from './hover-model.js'
 import {bikeBay,makeCover} from './hover-service.js'
-import {ridePose,releasePose,rideWeapon,advanceRideWeapon,cancelRideWeapon,rideBladeHint} from './ride-pose.js'
+import {ridePose,releasePose,rideWeapon,advanceRideWeapon,cancelRideWeapon,rideControlsHint,rideBladeHint} from './ride-pose.js'
 import {saddleTransfer,beginRide,finishRide} from './saddle-transfer.js'
 import {bikeAudio} from './hover-audio.js'
 import {drive,landing,hitBoost,recharge,cruise} from './hover-drive.js'
@@ -147,7 +147,7 @@ export function fieldBike(scene,player,audio,map,obstacles,walls,range,hint){
    const msg=b.stop?'Parking…':b.transfer?'Mounting…':b.hold?'Back on land   ·   Release throttle to ride':b.warning>g.time?'Find level ground with room to step off':
      b.launch?'Lifting off stand':g.rideBlade?.drawn?
      (g.time<g.rideBlade.hintUntil?rideBladeHint:''):
-     g.time-b.start<8?'W / S   Throttle / reverse     ·     A / D   Steer     ·     Space   Brake     ·     F   Draw     ·     E   Park':''
+     g.time-b.start<8?rideControlsHint+'     ·     E   Park':''
    hint.hidden=!msg||!!g.hideHero
    if(hint.textContent!==msg)hint.textContent=msg
  }

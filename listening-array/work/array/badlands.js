@@ -1,3 +1,4 @@
+import {clearCamp} from './field-camp/plan.js'
 import {foreground} from './foreground.js'
 import {onPlains} from './plains-bend.js'
 import {arid,wash,extension} from './badlands-plan.js'
@@ -13,6 +14,7 @@ const gorge=crossings[1]
 // The wash doubles back sharply. Check the nearest stretch on either
 // side of the station so the walking margin survives the turns.
 function banks(s,t,radius){
+ if(clearCamp(s,t,radius))return false
  if(s>=1100)return clearance(s,t)>radius+1&&inland(-s,t)>12+radius
  const margin=4.26+radius
  for(let a=-margin;a<=margin;a+=.5){

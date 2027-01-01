@@ -1,9 +1,13 @@
 import * as T from 'three'
 import {incline} from './incline.js'
+import {pumpHouse} from './tap-room.js'
+import {tapDrive} from './tap-drive.js'
+import {tapBooth} from './tap-booth.js'
+import {tapEntry} from './tap-entry.js'
 const {PI,sin,cos,min,max,abs}=Math,tau=2*PI
 const bone=0xefe2c9,base=0xb0a691,dark=0x283039,ink=0x111f26,red=0xc6462d,rust=0xa34526,blue=0x436984,teal=0x81a498,brass=0xdd9737
 const zc=-198.5,spacing=5.28,drainX=-19.17,cut=1.7,bedY=3.7
-function housing(solid,k,ivy){
+function housing(solid,k,ivy,scene){
  const block=(l,r,b,t,n,s,c=bone,m='shell',extra)=>{
    solid?.(l,r,b,t,n,s,extra)
    k?.slab(l,r,b,t,n,s,c,m)
@@ -12,8 +16,8 @@ function housing(solid,k,ivy){
  // The landing and shutter wall share the booth face. The upper storey
  // still spans the full width of the quay, right up to its outside edge.
  const wall=-32.35,quay=-44,soffit=11.15
- block(wall,-24,-14,soffit,-207,-189,base)
- block(quay,-24,soffit,24.65,-207,-189,base)
+ pumpHouse(solid,k,block,scene)
+ k?.group('tapHouse')
  for(let i=0;i<4;i++){
    const z=-206.4+i*4.43
    block(wall-.12,wall,4.22,10.26,z,z+3.77,dark,'wall')
@@ -39,7 +43,6 @@ function housing(solid,k,ivy){
  block(-24,-21.89,23.07,25.2,-205.85,-191.11)
  block(-22,-19.25,9,9.42,-207,-189,base,'floor',{step:true})
  solid?.(-19.4,-19.26,9.42,10.63,-206.62,-189.14)
- if(solid)wheelSolids(solid)
  for(const z of [zc+spacing,zc-spacing])solid?.(-21.99,-17.85,4.15,8.65,z-1.28,z+1.28)
  solid?.(-21.85,-17.64,5.42,8.75,-199.94,-197.06)
  solid?.(-11.27,-10.29,4,5.22,-196.65,-195.7,{noClimb:false})
@@ -69,7 +72,6 @@ function housing(solid,k,ivy){
  block(-23.45,-20,9,9.42,-207.63,-207,bone,'floor',{step:true})
  // Control booth projects above the landing without narrowing the street.
  block(wall,-29,9,18.2,-211.52,-207,base)
- solid?.(-29.69,-18.61,18.18,23.82,-214.04,-206.99)
  if(!k)return
  const {slab,beam,face,profile,line}=k
  for(const z of [-211.62,-207.16]){
@@ -131,6 +133,7 @@ function housing(solid,k,ivy){
      beam([l+.32,h+2,-193],[l+1.43,h+2,-193],.056,brass)
    }
    for(const z of [-207.056,-188.85]){
+     if(z< -207&&l+2.5> -29)continue
      slab(l,l+2.5,11.32,17.3,z,z+.09,slateColor(i),'wall')
      for(let j=0;j<9;j++)slab(l+.12,l+2.35,11.71+.58*j,11.93+.58*j,z-.04,z+.15,0x554e44)
    }
@@ -143,31 +146,17 @@ function housing(solid,k,ivy){
      for(let i=0;i<6;i++)beam([-21.59,13+i*1.9,a],[-21.59,13.14+i*1.9,a],.203,dark,'iron',8)
    }
  }
- slab(-29.5,-19.3,18.2,23.76,-213.8,-207.2,bone)
- // Sloped, cracked wraparound glass, a battered stripe and the antenna deck.
- slab(-29.72,-18.68,19.53,22.87,-214.03,-207.04,0x193446,'wall')
- slab(-30.03,-18.43,22.87,23.82,-214.28,-206.85,bone)
- for(let i=0;i<8;i++){
-   const x=-29.58+i*1.36
-   beam([x,19.48,-214.1],[x,22.88,-214.23],.097,base)
-   if(i%3===0)line([[x,22.8,-214.11],[x+.42,21.61,-214.11],[x+.99,22,-214.11],[x+1.35,20.72,-214.11]],.022,0xb0d2da)
- }
- for(let i=0;i<6;i++){
-   const z=-213.98+i*1.37
-   beam([-18.68,19.45,z],[-18.31,22.93,z],.099,base)
-   if(i===5)break
-   face([[-18.67,19.54,z],[-18.34,22.87,z],[-18.34,22.87,z+1.35],[-18.67,19.54,z+1.35]],i%2?0x355164:0x253847,'iron')
-   if(i%2===0)line([[-18.33,22.8,z],[-18.5,21.23,z+.67],[-18.44,21.8,z+1.19],[-18.55,20.73,z+1.34]],.024,0xb3bfbb)
- }
  for(let i=0;i<2;i++){
    const x=-32.29+i*1.34
    profile([[x,14.86],[x+.7,14.86],[x+2.94,18.23],[x+2.24,18.23]],-211.6,-211.51,red)
  }
  guard(-29.6,-213.94,-18.85,-213.94,23.82)
  guard(-18.85,-213.94,-18.85,-207.15,23.82)
- slab(-29.69,-18.61,18.45,19.54,-214.04,-206.99,bone)
- slab(-29.69,-18.61,18.18,18.45,-214.04,-206.99,dark)
- for(const z of [-209,-211.18])beam([-29.05,15.01,z],[-21.16,18.38,z],.344,dark)
+ for(const z of [-209,-211.18]){
+   // Keep the upper flange below the cabin's finished deck.
+   beam([-29.05,15.01,z],[-21.16,18.06,z],.344,dark)
+   slab(-21.81,-20.94,17.87,18.18,z-.41,z+.41,dark,'prop')
+ }
  for(let j=0;j<3;j++){
    const x=-28.4+j*.51,z=-210.8+j*.31
    beam([x,23.81,z],[x,30.13-j*1.4,z],.064,dark)
@@ -192,62 +181,6 @@ function housing(solid,k,ivy){
  ivy.push([-26.07,23.87,-214.32,1.79,2.13,'x',0])
 }
 
-// Scan the annulus in strips so Rose can get to the backplate between
-// vanes without ever walking through the casting or its spindle.
-function wheelSolids(solid){
- const half=(r,z)=>Math.sqrt(max(0,r*r-z*z))
- const strip=(l,r,a,b,u,v)=>{
-   if(v-u>.005)solid(l,r,16.02+u,16.02+v,zc+a,zc+b,{noClimb:true})
- }
- solid(-24,-23.69,9.15,23.07,-205.85,-191.11)
- for(let i=-16;i<16;i++){
-   const a=6.85*i/16,b=6.85*(i+1)/16
-   const outer=half(6.85,min(abs(a),abs(b))),inner=half(6.32,max(abs(a),abs(b)))
-   strip(-23.5,-21.86,a,b,inner,outer)
-   strip(-23.5,-21.86,a,b,-outer,-inner)
-   const h=half(2.02,min(abs(a),abs(b)))
-   strip(-23.61,-21.18,a,b,-h,h)
- }
- for(let i=0;i<12;i++){
-   const a=i*PI/6,b=a-.106
-   const p=t=>[1.95*cos(a)*(1-t)+6.46*cos(b)*t,1.95*sin(a)*(1-t)+6.46*sin(b)*t]
-   for(let j=0;j<5;j++){
-     const [y,z]=p(j/5),[Y,Z]=p((j+1)/5)
-     strip(-23.38,-21.8,min(z,Z)-.3,max(z,Z)+.3,min(y,Y)-.3,max(y,Y)+.3)
-   }
- }
-}
-function wheel(k){
- const {slab,beam,face,mul}=k
- slab(-24,-23.9,9.16,23.07,-205.85,-191.11,ink,'wall')
- for(let j=0;j<21;j++){
-   const z=-205.5+j*.7
-   slab(-23.9,-23.69,9.41,23.07,z,z+.14,j%4?dark:base)
- }
- // A casting with a broken spindle and twelve raked vanes.
- const p=(a,r,x)=>[x,16.02+r*cos(a),zc+r*sin(a)]
- const n=64
- const rims=[[6.85,-23.5],[6.85,-21.96,0x5f3124],[6.71,-21.86,0xf7904e],[6.46,-21.86,rust],[6.32,-21.99,dark],[6.32,-23.12,0x713428]]
- for(const bands of [rims,[[2.02,-23.61],[2.02,-21.64,0x784635],[1.81,-21.3,rust],[1.69,-21.28,0xe48b4a],[1.25,-21.25,0xb4552d],[1.12,-21.17,0xffbd7d],[1.07,-22.21,dark]]]){
-   for(let i=0;i<n;i++){
-     const a=i*tau/n,b=(i+1)*tau/n
-     for(let j=1;j<bands.length;j++){
-       const [r,x]=bands[j-1],[s,y,c]=bands[j]
-       face([p(a,r,x),p(b,r,x),p(b,s,y),p(a,s,y)],mul(c,.84+.19*sin(83*i)),'shell')
-     }
-   }
- }
- for(let i=0;i<12;i++){
-   const a=i*PI/6,u=p(a,1.95,-22.13),v=p(a-.106,6.46,-22.13)
-   beam(u,v,.35,red,'shell')
-   face([u,v,p(a+.206,6.41,-23.38),p(a+.246,1.97,-23.38)],i%3?0x664331:0x814f38,'wall')
-   beam(p(a,1.5,-21.33),p(a,1.5,-21.11),.156,dark,'iron',6)
-   for(let m=0;m<3;m++){
-     const phi=a+.146*m
-     beam(p(phi,6.59,-21.94),p(phi,6.59,-21.77),.062,dark,'iron',6)
-   }
- }
-}
 // Cut only the visible concrete. Each grate shares its slab's continuous
 // walking surface, including the one on the bottom of the cistern.
 export function tapApron(solid,k,concrete){
@@ -371,9 +304,12 @@ function outlets(k){
  }
 }
 export function lastTap(solid,k,ivy,scene){
- housing(solid,k,ivy)
+ housing(solid,k,ivy,scene)
+ tapEntry(solid,k)
+ tapDrive(solid,k)
+ tapBooth(solid,k,scene)
  if(!k)return
- wheel(k)
+ k.group('tapHouse')
  outlets(k)
  return cistern(k,scene)
 }

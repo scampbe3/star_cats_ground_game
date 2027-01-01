@@ -118,11 +118,13 @@ function trials(hz){
  wheel(-100)
  check(equipped(2)&&g.secondary===0,'Wheel up changed primary')
  key('KeyX');run(.9)
- tap();tap(1);key('KeyR');run(.3)
+ tap(1);key('KeyR');run(.3)
  check(!player.gun.visible&&player.root.getObjectByName('Pistol holster')?.getObjectByName('Pistol'),'Pistol did not reach holster')
  check(g.holstered&&g.handsFree===1&&!g.aim&&!g.reload&&g.shots===3,'Stowed pistol accepted input')
- key('KeyX');run(.9)
+ down();run(.9)
  check(equipped(2)&&inHand()&&g.handsFree===0,'Missing pistol on redraw')
+ up();tick()
+ check(!g.trigger&&g.shots===3&&g.ammo===9,'Held draw press fired pistol')
  key('KeyR');run(.12);down();run(1.15);up()
  check(g.shots===3&&!g.reload&&g.ammo===12,'Manual reload leaked a shot')
 
@@ -190,6 +192,94 @@ function trials(hz){
  wheel(100);run(.8)
  quay(3.55,false,0)
  quay(1.6,true,100,true)
+
+ // A blocked scroll during the hit must not consume the next small
+ // wheel event in recovery. Swapping also cancels a buffered rising cut.
+ function recoverTo(kind,remaining){
+   const cut=g.slash
+   check(cut?.kind===kind,'Expected '+kind+' during recovery')
+   while(g.slash===cut&&cut.spec.seconds-cut.time>remaining+1e-8)tick()
+   check(g.slash===cut,'Missed '+kind+' recovery')
+ }
+ key('Digit1');run(.7)
+ const beforeCut=g.shots,secondary=g.secondary
+ tap();down();run(.14)
+ wheel(-100)
+ check(g.secondary!==secondary&&g.slash?.kind==='light','Secondary swap interrupted cut')
+ wheel(12)
+ check(equipped(1)&&g.taps.length===1,'Switched during light hit')
+ recoverTo('light',.11)
+ wheel(12)
+ check(equipped(1)&&g.taps.length===1,'Switched too early in light recovery')
+ // The edge is still left of Rose when the switch becomes bufferable.
+ // Track the last katana pose before the first frame of the draw.
+ const bladeTip=()=>player.root.worldToLocal(player.muzzle.getWorldPosition(player.root.position.clone()))
+ function checkReturn(request,target){
+   let prior=bladeTip()
+   check(prior.x>.7,'Expected blade on the left')
+   request()
+   check(equipped(1)&&!g.taps.length&&!g.chain,'Skipped return or retained combo')
+   for(let i=0;i<.36*hz&&equipped(1);i++){
+     tick()
+     if(!equipped(1))break
+     const tip=bladeTip()
+     check(g.draw===1&&tip.distanceTo(prior)*hz<38,'Blade snapped during return')
+     prior=tip
+   }
+   check(prior.x< -1.35,'Sheathed before reaching the right side')
+   check((target==='holster'?g.holstered:equipped(target))&&!g.slash&&!g.bladeExit,'Lost light swap')
+ }
+ recoverTo('light',.075)
+ checkReturn(()=>wheel(12),2)
+ run(.2);up()
+ check(g.shots===beforeCut+1,'Held cut fired the new primary')
+ key('Digit3');run(.8)
+ check(equipped(1)&&!g.slash,'Queued cut survived the switch back')
+
+ // An input after the cut ends must use the return already in progress.
+ for(const [code,target] of [['Digit1',0],['KeyX','holster']]){
+   tap();run(.46)
+   check(!g.slash&&g.bladeExit?.kind==='light','Missed light settle')
+   checkReturn(()=>key(code),target)
+   run(.9);key(code);run(.9)
+   check(equipped(1)&&g.draw===1,'Did not redraw katana')
+ }
+
+ // Breaker still hits after the spin has stopped moving Rose forward.
+ tap();tap();tap()
+ for(let i=0;i<2*hz&&(g.slash?.kind!=='heavy'||g.slash.u<.75);i++)tick()
+ check(g.slash?.kind==='heavy'&&g.slash.u>g.slash.spec.end&&g.slash.u<g.slash.spec.hitEnd,'Missed final Breaker sweep')
+ key('Digit1')
+ check(equipped(1)&&g.slash,'Switched during Breaker hit')
+ recoverTo('heavy',.11)
+ key('Digit1')
+ check(equipped(1)&&g.slash,'Switched too early in Breaker recovery')
+ recoverTo('heavy',.075)
+ key('Digit1')
+ check(equipped(0)&&!g.slash,'Missed shotgun swap during Breaker recovery')
+ const ammo=g.ammo
+ tap();tick()
+ check(g.ammo===ammo-1,'Shotgun ignored first press after cut')
+
+ // One press on the return must survive until the swap window opens,
+ // even while backing up or with the next combo hit already queued.
+ for(const kind of ['sweep','medium']){
+   key('Digit1');run(.8)
+   if(kind==='sweep')window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyS'}))
+   else {tap();tap()}
+   tap()
+   for(let i=0;i<hz&&g.slash?.kind!==kind;i++)tick()
+   recoverTo(kind,.12)
+   const cut=g.slash
+   if(kind==='sweep')key('Digit1')
+   else wheel(100)
+   do{
+     check(equipped(1)&&g.slash===cut,'Switched before '+kind+' returned')
+     tick()
+   }while(cut.spec.seconds-cut.time>.075+1e-8&&g.slash===cut)
+   check(equipped(kind==='sweep'?0:2)&&!g.slash&&!g.chain&&!g.taps.length,'Dropped '+kind+' swap')
+   if(kind==='sweep')window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyS'}))
+ }
  qa.start(41)
  check(qa.state.g.magazines[2]===12&&qa.state.g.shots===0,'Restart retained pistol state')
  // Board and dismount with a partly spent magazine.

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {release,rideCut,wield} from './ride-blade.js'
-export {rideWeapon,advanceRideWeapon,cancelRideWeapon,rideBladeHint} from './ride-blade.js'
+export {rideWeapon,advanceRideWeapon,cancelRideWeapon,rideControlsHint,rideBladeHint} from './ride-blade.js'
 
 const {sin,cos,PI}=Math
 const {smoothstep}=T.MathUtils

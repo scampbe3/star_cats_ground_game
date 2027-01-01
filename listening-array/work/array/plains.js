@@ -1,4 +1,6 @@
 import {seedHouse,seedHousePlot} from './seed-house.js'
+import {railClear,railRoute,railSection,boreStart,boreEnd,spanStart,spanEnd,
+  sleeperOffset,sleeperPitch} from './market-rail-plan.js'
 import {outcrop,face} from './shore-ridge.js'
 import {weight,rim} from './common-bend.js'
 import {townX,townZ} from './plains-bend.js'
@@ -107,6 +109,53 @@ function fieldRanges(g,meadow,flowers,pick){
  }
  return ranges
 }
+// Windblown seed takes in pockets between the old ties. Use the rail
+// surface for roots here, even above water or the sunken walking path.
+// Batch the blades with their field tile so they share its wind and fade.
+function trackGrass(size){
+ const pick=random(27314),tiles=new Map()
+ const key=(x,z)=>[x,z].join(',')
+ function tuft(s,u,h){
+   const [x,y,z]=railSection(s).at(u)
+   const id=key(-24-size*floor((-24-x)/size),size*floor(z/size))
+   if(!tiles.has(id))tiles.set(id,[])
+   const root=y-.025-Math.min(.095,.31*max(0,abs(u)-1.34))
+   const oat=h>.45&&pick()<.32
+   tiles.get(id).push([x,0,z,h*pick(1.03,1.72),h,pick(-2,2),
+     oat?floor(pick(0,3)):floor(pick(3,7)),pick(.86,1.23),()=>root+.07])
+ }
+ let patchEnd=0,next=0,across=0
+ const firstGap=boreStart+sleeperOffset+sleeperPitch/2
+ for(let s=firstGap;s<railRoute.at(-1).s;s+=sleeperPitch){
+   if(s<boreEnd+1)continue
+   const {z}=railSection(s)
+   if(abs(z-379)<2||abs(z-405.5)<2||z>436.7)continue
+   const bridge=s>=spanStart&&s<=spanEnd,town=z>368
+   const scale=bridge ? .54 : town ? .63 : 1
+   // Keep the two verges independent. Some patches crowd the running
+   // rail, others thin out to a few short blades around the sleeper ends.
+   for(const d of [-1,1]){
+     const drift=.5+.28*sin(.39*s+d*2)+.22*cos(.87*s+d)
+     if(pick()<(town||bridge ? .32 : .68)*(.5+drift)){
+       const u=d*pick(.98,1.38)
+       for(let j=0;j<3;j++)tuft(s+pick(-.37,.37),u+pick(-.1,.1),scale*pick(.25,.53)*(.67+.7*drift))
+     }
+   }
+   if(s>=next){
+     patchEnd=s+pick(1.1,4.6)*scale
+     next=patchEnd+pick(2.5,9.4)/scale
+     across=pick(-.49,.49)
+   }
+   if(s<patchEnd){
+     across=Math.max(-.47,Math.min(.47,across+pick(-.23,.23)))
+     const height=scale*pick(.23,.54)
+     for(let j=0;j<4;j++)tuft(s+pick(-.24,.24),across+pick(-.13,.13),height*pick(.65,1.15))
+   }
+ }
+ return (pack,x,z)=>{
+   for(const tuft of tiles.get(key(x,z))||[])pack.tuft(...tuft)
+ }
+}
 function sweep(scene){
  const cells=[],discard=patch(true)
  let seed=14692
@@ -140,6 +189,7 @@ function sweep(scene){
  // A separate seed keeps the distant grass selection independent of
  // the placement of every flower and blade.
  const size=32,drySeed=random(62573),pickRange=random(39191)
+ const plantTrack=trackGrass(size)
  for(const x1 of [...Array.from({length:15},(_,i)=>-24-i*32),...Array.from({length:15},(_,i)=>8+i*32)])for(let z0=-128;z0<Math.min(south,offsetZ+1100);z0+=size){
    // Resume the original planting sequence after the entrance tile.
    // Fewer tufts fit on its stone shoulder than on the old bank.
@@ -160,10 +210,23 @@ function sweep(scene){
      const w=r(1.26,1.85)*(.68+.32*fit)*(1-.56*dry)
      const yaw=r(-2,2),shade=r(1.01,1.36)+.076*wave
      const trail=seedTrail(X,Z)
-     if(seedHousePlot(X,Z)||trail>.13)continue
+     if(seedHousePlot(X,Z)||trail>.13||railClear(X,Z))continue
      if(abs(X-oldDials[0][0])<.94&&abs(Z-oldDials[0][1])<.94)continue
      pack.tuft(X,0,Z,w,h*(1-5.7*trail),yaw,tile,shade,ground)
    }
+   // The stair beach now runs across the former shoreline. Plant its
+   // grass pockets by grade, independent of the old inland distance.
+   if(x1===-24&&z0===64){
+     const pick=random(17303)
+     for(let i=0;i<410;i++){
+       const X=pick(-41,-26),Z=pick(67,78)
+       const grade=hypot(ground(X+.5,Z)-ground(X-.5,Z),ground(X,Z+.5)-ground(X,Z-.5))
+       if(grade>1.15||ground(X,Z)<.2||face(X,Z)>.32||inland(X,Z)>7.65)continue
+       const h=pick(.45,.8)*smooth(1.35,.72,grade)
+       pack.tuft(X,0,Z,1.3,h,pick(-2,2),floor(pick(0,6)),pick(.93,1.16),ground)
+     }
+   }
+   plantTrack(pack,x1,z0)
    const meadow=pack.count
    if(z0+size>360&&x1>=48&&x1-size<offsetX+93)dryTufts(pack,drySeed,x1,z0,size)
    const farStart=pack.count
@@ -174,7 +237,7 @@ function sweep(scene){
      const line=sin(.154*z-.086*x+.89*sin(.164*x+.075*z))
      const drift=weight(X,Z)>.5?plainRoad(X,Z):abs(track(x)-z+1.26*sin(.22*x))
      if(r()<.043||line>.89&&sin(x*.153+z*.19)>-.38||drift>1.7&&drift<4.5&&r()<.83)
-       (seedHousePlot(X,Z)||seedTrail(X,Z)?discard:pack).poppies(X,0,Z,r(1.12,1.59),r,ground)
+       (seedHousePlot(X,Z)||seedTrail(X,Z)||railClear(X,Z,1.62)?discard:pack).poppies(X,0,Z,r(1.12,1.59),r,ground)
    }
    const mesh=pack.finish(scene,'Rolling Plains · Oats and poppies')
    mesh.castShadow=false
@@ -214,6 +277,7 @@ export function rollingPlains(solid,k,scene){
   [62,536,4.7,140],[-25,554,4.1,387],[-78,566,4.5,542],[-312,613,4.9,732],
   [-269,646,3.9,512],[-179,628,4.5,350],[-29,373,4.1,612])
  for(const [x,z,h,seed,red] of stands){
+   if(railClear(x,z,4.4))continue
    if(ground(x,z)<1||face(x,z)>.03||outcrop(x,z)>.42||weight(x,z)>.35&&(rim(x,z)<11||plainRoad(x,z)<4||ground(x,z)<4))continue
    const y=ground(x,z),rad=h*(red?.076:.053)
    if(solid)solid(x-rad,x+rad,y-.38,y+.63*h,z-rad,z+rad,{tree:true})

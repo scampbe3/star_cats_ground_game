@@ -2,12 +2,12 @@ import {Color} from 'three'
 import {ground} from './heights.js'
 
 // World X,Z, facing, scale. In trail order at survey stations 676,
-// 862, 1358 and 2050. Keep the broken rings off the travelled side.
+// 862, 1358 and 2041.5. Keep the last stump clear of the trench ramp.
 export const oldDials=[
  [76,506.68,-2.78,1.05],
  [274.57,558.4,-2.91,1.02],
  [339.82,1069,-1.26,1.04],
- [325.66,1761,-1.94,1.06]
+ [326.1,1752.5,-1.94,1.06]
 ]
 const {sin,cos,PI,min}=Math
 const rust=0xa34926,dark=0x392c23,brass=0xb67c40,metal=0x44423a,teal=0x286062,red=0xbf4726

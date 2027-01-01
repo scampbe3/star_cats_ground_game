@@ -8,8 +8,12 @@ const V=(...v)=>new T.Vector3(...v)
 export function fabric(scene,maps){
  const groups=new Map(),colors=new Map()
  const lit=new T.MeshBasicMaterial({vertexColors:true})
- const materials={lit}
- for(const key of ['shell','wall','floor','iron']){
+ // Hand-shaded surfaces follow the sky without sharing a tint with lamps.
+ const painted=new T.MeshBasicMaterial({vertexColors:true,userData:{painted:true}})
+ // Small props need their own scale of detail. Keep the six-metre
+ // building maps off painted equipment, paper and soft furnishings.
+ const materials={lit,painted,prop:new T.MeshLambertMaterial({vertexColors:true})}
+ for(const key of ['shell','wall','floor','iron','cloth','timber']){
    materials[key]=new T.MeshLambertMaterial({map:maps[key]||null,vertexColors:true})
  }
  function tint(c){
@@ -22,7 +26,8 @@ export function fabric(scene,maps){
  function group(key){const previous=block;block=key;return previous}
  function batch(mat){
    const key=block+'-'+mat
-   if(!groups.has(key))groups.set(key,{key,mat,block,spray:mat.endsWith('Spray'),p:[],n:[],c:[],u:[],i:[],fixture:[]})
+   if(!groups.has(key))groups.set(key,{key,mat,block,spray:mat.endsWith('Spray'),
+     unlit:mat==='lit'||mat==='painted',p:[],n:[],c:[],u:[],i:[],fixture:[]})
    return groups.get(key)
  }
  function face(points,col,mat='shell',indices=null){
@@ -59,12 +64,18 @@ export function fabric(scene,maps){
    for(const q of points){
      b.p.push(...q);b.n.push(n.x,n.y,n.z)
      let color=tint(col)
-     const solid=mat!=='lit'&&mat!=='iron'
+     const solid=mat==='shell'||mat==='floor'||mat==='wall'
      // Sea-level docks are outside the darkened building skirting.
      const ao=solid&&!block.startsWith('lanternDock')?(.55+.45*T.MathUtils.smoothstep(q[1],-.7,2.38)):1
      if(mat==='lit')b.fixture.push(fixture)
      b.c.push(color.r*ao,color.g*ao,color.b*ao)
-     if(solid){
+     if(mat==='cloth'){
+       // A metre of woven fabric. Project onto the dominant plane even
+       // on the bias, where a fold rolls over the side of the mattress.
+       b.u.push(q[ax>ay&&ax>az?2:0],q[ay>=ax&&ay>=az?2:1])
+     }else if(mat==='timber'){
+       b.u.push(q[u]/2,q[v]/2)
+     }else if(solid){
        const offset=(block==='hall'||block==='wings')&&Math.abs(n.z)>.92?Math.round(-q[2]/9):0
        b.u.push(q[u]/6+offset*.25,q[v]/6+offset*.5)
      }
@@ -134,7 +145,7 @@ export function fabric(scene,maps){
    for(const b of groups.values()){
      const geo=new T.BufferGeometry()
      for(const [name,values,n] of [['position',b.p,3],['normal',b.n,3],['color',b.c,3],['uv',b.u,2]]){
-       if(values.length&&(name!=='normal'||b.mat!=='lit'))geo.setAttribute(name,new T.Float32BufferAttribute(values,n))
+       if(values.length&&(name!=='normal'||!b.unlit))geo.setAttribute(name,new T.Float32BufferAttribute(values,n))
      }
      if(b.mat==='lit')geo.setAttribute('fixture',new T.Uint8BufferAttribute(b.fixture,1))
      if(b.foreground){
@@ -144,8 +155,8 @@ export function fabric(scene,maps){
      }
      geo.setIndex(b.i);geo.computeBoundingSphere()
      const mesh=new T.Mesh(geo,b.spray?sprayMaterial(b.mat):materials[b.mat]);mesh.name=b.key
-     mesh.castShadow=b.mat!=='lit'&&b.mat!=='iron'&&b.block!=='details'
-     mesh.receiveShadow=b.mat!=='lit'
+     mesh.castShadow=!b.unlit&&b.mat!=='iron'&&b.block!=='details'
+     mesh.receiveShadow=!b.unlit
      mesh.matrixAutoUpdate=false
      scene.add(mesh);meshes.push([mesh,b.block])
    }

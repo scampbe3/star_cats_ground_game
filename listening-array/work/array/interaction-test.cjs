@@ -103,10 +103,54 @@ function interactions(){
    const ray=(y,z)=>qa.range(p.clone().set(-18,y,z),p.clone().set(-1,0,0),7)
    check(abs(ray(16.02,-198.5)-3.18)<.02,'wheel hub')
    check(abs(ray(22.68,-198.5)-3.86)<.02,'wheel rim')
-   check(abs(ray(20,-198.74)-3.8)<.02,'wheel spoke')
+   qa.animate(0,cam,qa.doors)
+   check(abs(ray(20,-198.74)-4.236)<.02,'wheel spoke')
+   qa.animate(1,cam,qa.doors)
+   check(ray(20,-198.74)>6.9,'wheel spoke did not clear')
+   qa.animate(24,cam,qa.doors)
+   check(abs(ray(20,-198.74)-4.236)<.02,'wheel missed its full turn')
    walk(-20.84,-190.7,9.42)
    walk(-20.84,-198.5,9.42)
    walk(-20.84,-209.35,9)
+   // Follow the landing around the fan, cross the threshold, and use
+   // the same ladder in both directions without resetting Rose.
+   walk(-25.82,-209.35,9)
+   walk(-25.82,-203.65,9)
+   // Both sides of the channel and the unobstructed pipe crown.
+   walk(-29.98,-203.65,9)
+   walk(-29.98,-193.54,9)
+   walk(-31.29,-193.54,9)
+   walk(-31.29,-203.65,9)
+   walk(-30.635,-203.65,9)
+   walk(-30.635,-193.54,9)
+   walk(-30.635,-203.65,9)
+   walk(-28.19,-203.65,9)
+   walk(-28.19,-205.38,9)
+   function climbTap(y){
+     qa.keys.KeyE=true
+     frame(0)
+     check(g.ladder,'missed pump ladder')
+     for(let i=0;g.ladder&&i<hz*8;i++)frame(0)
+     qa.keys.KeyE=false
+     for(let i=0;i<8;i++)frame(0)
+     check(!g.ladder&&g.grounded&&abs(p.y-y)<.03,'bad ladder exit')
+   }
+   climbTap(18.45)
+   const paneRay=(j,h,padded=false)=>qa.range(p.clone().set(-29.57+1.3575*j,19.54+h,-212.6),
+     p.clone().set(0,0,-1),3,padded)
+   check(paneRay(4.5,1.5)>2.9,'shot blocked by missing pane')
+   check(paneRay(4.5,1.5,true)<1.55,'camera left booth')
+   check(paneRay(4,1.5)<1.6&&paneRay(3.5,1.5)<1.6,'missing mullion or intact pane')
+   walk(-27.23,-209.2,18.45)
+   walk(-27.23,-210.78,18.45)
+   walk(-23.71,-210.78,18.45)
+   walk(-23.71,-208.45,18.45)
+   walk(-27.23,-208.45,18.45)
+   walk(-28.19,-207.25,18.45)
+   climbTap(9)
+   walk(-28.19,-203.65,9)
+   walk(-25.82,-203.65,9)
+   walk(-25.82,-209.35,9)
    walk(-9,-209.35,4)
    place('Cableway shelters',26,4,-222)
    walk(26,-193,4)
@@ -116,15 +160,12 @@ function interactions(){
    hold('KeyW',-PI/2,2)
    // The old invisible world boundary would stop Rose past 43.5.
    check(p.x>43.2&&p.x<43.44&&abs(p.y-8)<.04,'did not stop at the rail')
-   place('Conductor, south approach',9.5,8,-242.1)
-   hold('KeyW',0,1.2)
-   check(p.z> -245.28&&p.z< -245,'crossed or stopped short of the sagging conductor')
-   place('Conductor, north approach',9.5,8,-247.35)
-   hold('KeyW',PI,1)
-   check(p.z> -246.2&&p.z< -245.86,'reverse conductor collision')
-   place('Conductor, raised end',6,8,-242.1)
-   walk(6,-247.1,8)
-   walk(6,-242.1,8)
+   // The span under the waiting room is clear all the way to the wall.
+   for(const x of [6,9.5,11.8]){
+     place('Laundry walk '+x,x,8,-242.1)
+     walk(x,-247.1,8)
+     walk(x,-242.1,8)
+   }
 
    // Cover each radial aisle at 60 Hz, plus a diagonal and both gallery
    // stairs at the lower and upper rates. Both ends of the axis are tunnels.

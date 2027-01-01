@@ -24,7 +24,7 @@ export function cloudGarden(kit){
      for(const side of [-1,1]){
        const edge=point(u+dx*.41-dy*skew*side,v+dy*.41+dx*skew*side,
          d+size*(tilt*.41-.22+side*(rand()-.5)*.54))
-       kit.face([root,edge,tip],colors[side<0?k+1:k],'lit',both)
+       kit.face([root,edge,tip],colors[side<0?k+1:k],'painted',both)
      }
    }
    function bloom(u,v,d,r){
@@ -37,9 +37,9 @@ export function cloudGarden(kit){
        const tip=point(u+dx,v+dy,d+l*.8+lean*dx)
        const lobe=s=>point(u+.55*dx-s*.5*dy,v+.55*dy+s*.5*dx,d+l*(.54+rand()*.36)+lean*dx*.55)
        const a1=lobe(axis==='x'?1:-1),a2=lobe(axis==='x'?-1:1)
-       kit.face([heart,tip,a1],petals[k+j%2],'lit')
-       kit.face([heart,a2,tip],petals[k+2+j%2],'lit')
-       kit.face([heart,a1,a2],petals[k],'lit')
+       kit.face([heart,tip,a1],petals[k+j%2],'painted')
+       kit.face([heart,a2,tip],petals[k+2+j%2],'painted')
+       kit.face([heart,a1,a2],petals[k],'painted')
      }
    }
    // Allocate a fixed number of shoots according to the length of each
@@ -61,7 +61,7 @@ export function cloudGarden(kit){
        const a=u+drift*t+.066*sin(t*h*4+twist),v=.057-t*h,d=.146+.047*cos(t*h*3+twist)+.055*(1-t)
        stalk.push([a,v,d])
        const edge=[point(a-r,v,d-.01),point(a+r,v,d+.01)]
-       if(prev)kit.face([...prev,edge[1],edge[0]],0x403721,'lit',ribbon)
+       if(prev)kit.face([...prev,edge[1],edge[0]],0x403721,'painted',ribbon)
        prev=edge
      }
      runners.push({h,at:t=>{
@@ -83,7 +83,7 @@ export function cloudGarden(kit){
      const u=width*(j/nodes-.5),rise=.14+rand()*.115
      const edge=[point(u,-.02,-.22),point(u,rise,.055),point(u,-rand()*.12,.245)]
      if(prev)for(let k=0;k<2;k++){
-       kit.face([prev[k],prev[k+1],edge[k+1],edge[k]],colors[k],'lit',ribbon)
+       kit.face([prev[k],prev[k+1],edge[k+1],edge[k]],colors[k],'painted',ribbon)
      }
      prev=edge
    }

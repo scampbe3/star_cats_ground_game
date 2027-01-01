@@ -104,9 +104,11 @@ function crossing(hz){
  walk(-230.3,-214)
  press('KeyX');run(.65)
  board()
- press('KeyX')
- check(g.holstered&&!g.rideBlade?.drawn,'X affected Kestrel controls')
- press('KeyF');run(.6)
+ check(/X\s+Draw/.test(hint.textContent),'Kestrel draw prompt')
+ press('KeyF')
+ check(g.holstered&&!g.rideBlade?.drawn&&!g.dash,'F changed the mounted loadout or started a dash')
+ click(0);run(.6)
+ check(g.rideBlade?.drawn&&!g.slash&&!g.rideBlade.queue.length,'Kestrel draw click queued a cut')
  press('KeyE');run(.1)
  check(g.riding&&g.rideBlade?.u>0&&!g.rideBlade.drawn&&g.saddle===1,'Stood up before sheathing')
  run(2)
@@ -115,10 +117,10 @@ function crossing(hz){
  press('KeyX');run(.65)
  check(player.primary===0&&player.gun.visible,'Did not redraw shotgun after disembarking')
  board()
- press('KeyF')
+ press('KeyX')
  run(.65)
  check(g.rideBlade?.drawn&&player.primary===1&&!g.dash,'Katana draw')
- check(/Sheath/.test(hint.textContent)&&/Step ashore/.test(hint.textContent),'Dock prompt hid mounted controls')
+ check(/X\s+Sheathe/.test(hint.textContent)&&/Step ashore/.test(hint.textContent),'Dock prompt hid mounted controls')
  click(2);run(.1)
  check(!g.slash&&!g.rideBlade.queue.length,'Right click started a Kestrel cut')
  const tip=()=>player.root.worldToLocal(player.muzzle.getWorldPosition(p.clone()))
@@ -162,7 +164,7 @@ function crossing(hz){
    if(point.z>1.9)crossed=true
  }
  check(crossed&&tip().distanceTo(guard)<.04,'Single cut failed to settle')
- press('KeyF');run(.55)
+ press('KeyX');run(.55)
  check(!g.slash&&!g.rideBlade?.drawn,'Katana sheath')
 
  // Run parallel to the steps, then turn to port toward the open sea.
@@ -178,7 +180,7 @@ function crossing(hz){
  check(b.flare>.5&&b.cool>11&&b.speed>16.5,'Burst input')
  run(3,'Space')
  check(!b.speed&&!b.contact&&!wake.visible,'Braking')
- press('KeyF');run(.6)
+ press('KeyX');run(.6)
  // Put a small target beyond the close-range assist. Only the blade
  // passing forward on that side should hit, never the return to guard.
  const {eq}=qa,original=Object.getOwnPropertyDescriptors(eq)
@@ -197,7 +199,7 @@ function crossing(hz){
      check(hits.length===1&&hits[0]===(side<0?'light':'medium'),'Wrong side hit by Kestrel combo')
    }
  }finally{Object.defineProperties(eq,original)}
- press('KeyF');run(.5)
+ press('KeyX');run(.5)
  press('KeyE');run(2)
  check(seated(),'Exited into open water')
  const end=[b.x,b.z]

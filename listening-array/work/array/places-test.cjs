@@ -4,7 +4,7 @@ const {chromium}=require('playwright-core')
 const {join}=require('node:path')
 const {pathToFileURL}=require('node:url')
 
-function routes(hz){
+function routes({hz,stairs,sidePaths,spur}){
  const {ground,movePlayer,range}=qa
  const assert=(ok,why)=>{
    if(!ok)throw Error(hz+' Hz, '+why+' near '+qa.state.player.root.position.toArray().map(n=>n.toFixed(2)))
@@ -24,8 +24,10 @@ function routes(hz){
        while(gap()>.21){
          assert(++n<limit,'blocked on route to '+[u,v])
          g.yaw=Math.atan2(p.x-u,p.z-v)
+         const y=p.y
          movePlayer(1/hz)
-         if(start===37||start===27&&p.z> -27.8)assert(g.grounded&&Math.abs(p.y-ground(p.x,p.z))<.1,'lost the trail')
+         if(start===27&&p.z<=-27.8)assert(g.grounded&&Math.abs(p.y-y)<=.365,'lost footing on seed house steps')
+         else if(start===37||start===27)assert(g.grounded&&Math.abs(p.y-ground(p.x,p.z))<.1,'lost the trail')
        }
        if(h!==undefined)assert(Math.abs(p.y-h)<.12,'expected floor at '+h)
      }
@@ -37,11 +39,11 @@ function routes(hz){
  walk(14,[2,-281],[[5,-281]])
  // Leave the main track between vanes, walk the length of the side
  // path, cross the porch and return to the same fork.
- const garden=[[-192.29,63],[-194.87,59],[-197.44,55],[-195.68,50],[-190.85,44],
-   [-186.9,39],[-185.14,34],[-186.69,28],[-190.23,22],[-194.59,15],[-196.64,8],
-   [-194.99,4],[-191.35,0],[-187.71,-4],[-186.06,-8],[-187.44,-12],[-188.81,-16],
-   [-187.39,-20],[-184.75,-24],[-183.33,-28],[-183.33,-37.71,12],[-178.9,-37.71,12],[-178.9,-39.28,12]]
+ const garden=[...spur,...stairs,[-178.9,-37.34,12],[-178.9,-39.28,12]]
  walk(27,garden[0],[...garden.slice(1),...garden.slice(0,-1).reverse()])
+ // Check the inner and outer lines independently. A straight approach
+ // up the middle misses snags at the rocks and the angled top landing.
+ for(const path of sidePaths)walk(27,path[0],[...path.slice(1),...path.slice(0,-1).reverse()])
  const trail=[[245,1028],[237,1027],[232,1025],[226.4,1022.7],[223.7,1021.9],[214,1004.5],[212,1001,40.8],[210.9,999,40.8]]
  walk(37,trail[0],[...trail.slice(1),...trail.slice(0,-1).reverse()])
  // Sample the net, recovery desk, research desk, canvas, pack and crate.
@@ -60,6 +62,25 @@ function routes(hz){
 }
 
 async function main(){
+ // Sample both bends of the carved steps. The walk back uses the same
+ // points in reverse, including the transition from stone to turf.
+ const plan=require('esbuild').buildSync({entryPoints:[join(__dirname,'plains-plan.js')],bundle:true,write:false,format:'esm'}).outputFiles[0]
+ const {seedStair,seedPorch,seedPathX}=await import('data:text/javascript;base64,'+Buffer.from(plan.contents).toString('base64'))
+ const spur=[]
+ for(let z=63;z> -28;z-=3)spur.push([seedPathX(z),z])
+ function stairLine(offset){
+   const path=Array.from({length:13},(_,i)=>{
+     const [x,z]=seedStair(1-i/12,offset)
+     return [seedPorch.x+x,seedPorch.z+z]
+   })
+   path.push([path.at(-1)[0],seedPorch.z+.31,12])
+   return path
+ }
+ const stairs=stairLine(0)
+ const sidePaths=[-.5,-.3,.3,.5].map(offset=>{
+   const path=stairLine(offset)
+   return [[path[0][0],seedPorch.z+11],...path]
+ })
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--enable-unsafe-swiftshader','--mute-audio']})
  try{
    const page=await browser.newPage({viewport:{width:640,height:360},offline:true})
@@ -71,7 +92,7 @@ async function main(){
    await page.waitForFunction(()=>window.ok&&window.qa)
    await page.evaluate(()=>{window.requestAnimationFrame=()=>{}})
    await page.waitForTimeout(180)
-   for(const hz of [30,60,120])await page.evaluate(routes,hz)
+   for(const hz of [30,60,120])await page.evaluate(routes,{hz,stairs,sidePaths,spur})
    if(errors.length)throw Error(errors.join('\n'))
    console.log('All six sites passed movement, shot and camera checks at 30, 60 and 120 Hz.')
  }finally{await browser.close()}

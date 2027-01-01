@@ -13,11 +13,13 @@ async function lamps(){
  const tail=body.getObjectByName('Running lamps').material
  const power=scene.getObjectByName('Lantern Court · reflections').material.uniforms.lampPower
  const bloom=scene.getObjectByName('Lantern Court · amber bloom').material
+ const pools=scene.getObjectByName('Cable Court · lamp pools').material
  const check=(ok,msg)=>{if(!ok)throw Error(msg)}
  const close=(a,b)=>Math.abs(a-b)<1e-6
  function at(minutes){
    qa.animate(1,cam,qa.doors,false,null,minutes)
    check(close(power.value,bloom.opacity),'lamp and reflected light disagree')
+   check(close(power.value,pools.opacity),'Cable Court floor light out of step')
    return power.value
  }
  const [x,z]=qa.onTown(-454,8),[X,Z]=qa.onTown(-431,16)
@@ -37,6 +39,8 @@ async function lamps(){
  at(0)
  const tags=name=>scene.getObjectByName(name+'-lit').geometry.attributes.fixture.array
  check(tags('plainCommon').includes(1)&&tags('plainHomes').includes(2)&&tags('plainCommon').includes(0),'lamp, window and fixed accents')
+ check(tags('cableRooms').includes(1)&&tags('cableRooms').includes(0),'court lamps and stove indicator')
+ check(tags('tapCabin').includes(1)&&tags('tapBooth').includes(0),'booth lights and instruments')
  // Compare the same camera and same sky with and without the lamp power.
  function pixels(){
    renderer.render(scene,cam)
@@ -53,6 +57,20 @@ async function lamps(){
  power.value=0
  const windows=litPixels(town,pixels())
  check(windows>300,'Long Common illumination missing')
+ // Hide the luminous faces so the comparison tests the light cast on the room.
+ for(const [group,eye,aim] of [
+   ['cableRooms',[18.7,9.8,-242],[21.5,10,-248]],
+   ['tapCabin',[-28.51,20.02,-207.98],[-22.6,20.94,-211.92]]
+ ]){
+   cam.position.set(...eye);cam.lookAt(...aim)
+   at(0)
+   const lenses=scene.getObjectByName(group+'-lit')
+   lenses.visible=false
+   const on=pixels()
+   power.value=0
+   check(litPixels(on,pixels())>100,group+' missing lamp spill')
+   lenses.visible=true
+ }
  const key=()=>['keydown','keyup'].forEach(type=>window.dispatchEvent(new KeyboardEvent(type,{code:'KeyE'})))
  function run(seconds,...keys){
    for(const k of keys)qa.keys[k]=true

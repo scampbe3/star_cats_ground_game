@@ -2,7 +2,7 @@ import {MathUtils} from 'three'
 import {makeKestrel,foilWater} from './foil.js'
 import {cruise,idleLine,recharge} from './foil-drive.js'
 import {saddlePeg,kestrelTransfer,beginRide,finishRide} from './saddle-transfer.js'
-import {ridePose,cancelRideWeapon,releasePose,rideBladeHint} from './ride-pose.js'
+import {ridePose,cancelRideWeapon,releasePose,rideControlsHint,rideBladeHint} from './ride-pose.js'
 import {nearby,parkKestrel} from './layout.js'
 import {ground,waterAt} from './terrain.js'
 
@@ -191,7 +191,7 @@ export function launchKestrel(scene,player,audio,obstacles,walls,hint,reefs){
    if(status.textContent!==text)status.textContent=text
    const controls=g.rideBlade?.drawn?
      (g.time<g.rideBlade.hintUntil?rideBladeHint:''):
-     g.time-start<9?'W / S   Throttle / reverse     ·     A / D   Steer     ·     Space   Brake     ·     F   Draw':''
+     g.time-start<9?rideControlsHint:''
    const msg=transfer?(exit?'Stepping ashore…':'Boarding Kestrel…'):
      b.stop?'Braking…':
      abs(b.speed)<.3&&landing()?(controls?controls+'     ·     ':'')+'E   Step ashore':

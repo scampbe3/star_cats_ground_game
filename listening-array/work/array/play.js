@@ -1,11 +1,15 @@
+import {arenaDoorX,deckY} from './clock-hall/levels.js'
 import {quayEntry,cradleEntry,berthsEntry} from './quay-plan.js'
 import {createHub} from './temple/index.js'
 import {createWarTable,warEntry} from './war-table/index.js'
+import {createLaunchVault,vaultEntry} from './launch-vault/index.js'
+import {createKeep,keepEntry} from './officers-keep/index.js'
 import {createLowerCollar,rimEntry,ringEntry} from './lower-collar/index.js'
 import {hubCollision} from './hub-collision.js'
 import {interior,setInterior} from './space.js'
 import {threshold} from './passage.js'
 import {onPlains,onTown,survey,turn} from './plains-bend.js'
+import {campX,campZ} from './field-camp/plan.js'
 import {avenue} from './plains-plan.js'
 import {junction,roadZ} from './common-bend.js'
 import {wash,extension} from './badlands-plan.js'
@@ -52,7 +56,7 @@ let bridge,lift,dockHoist,dock,eq,jets,chargeFx,fx=[],flashLight,bladeTick,bike,
 const foes=[], damageEnemy=()=>{}, damagePlayer=()=>{}, deflectGrenade=()=>null
 
 const actors=new T.Group(),passage=threshold(audio,arrive)
-let activeScene,hub,warTable,collar,fieldEquipment
+let activeScene,hub,warTable,collar,keep,launchVault,fieldEquipment
 
 /*PLAYER*/
 
@@ -77,7 +81,9 @@ function resetSpace(){
  passage.reset()
  hub?.equipment.clear()
  warTable?.equipment.clear()
+ launchVault?.equipment.clear()
  collar?.equipment.clear()
+ keep?.equipment.clear()
  activate(null)
 }
 function enterPassage(lost=false){
@@ -100,12 +106,12 @@ function arrive(to){
  }
  for(const {a} of fx)discard(a)
  fx=[];flashLight.intensity=0
- const mountain=to==='summit',rescue=to==='recover'&&interior===collar
+ const mountain=to==='summit',rescue=to==='recover'&&(interior===collar||interior===keep||interior===launchVault)
  if(!rescue)activate(mountain?null:hub)
  const p=player.root.position
  let yaw,pitch
  if(rescue){
-   const [x,z,heading,tilt,height]=g.collarEntry
+   const [x,z,heading,tilt,height]=interior===keep?keepEntry:interior===launchVault?vaultEntry:g.collarEntry
    p.set(x,height,z)
    yaw=heading;pitch=tilt
  }else if(mountain){
@@ -193,6 +199,11 @@ function atCharger(p){
 // Resolve the prompt and the E key together when the bike and lift
 // are both in reach. Keep the panel usable even with a bike beside it.
 function service(p){
+ if(keep&&interior===keep){
+   const message=!eq.throwing&&keep.prompt(p,g)
+   if(message)return {target:keep,message}
+   return
+ }
  if(g.inDryDock||(interior&&interior!==hub))return
  const entry=!eq.throwing&&!eq.turret?.dropping&&passage.prompt(p,g)
  if(entry)return {target:passage,message:entry}
@@ -225,6 +236,14 @@ function movePlayer(dt){
  if(interior&&interior===collar)collar.advance(g.time+dt,p,g)
  if(passage.busy){passageFrame(dt);return}
  if(interior){
+   if(interior===launchVault){
+     launchVault.advance(g.time+dt,p)
+     if(launchVault.fell(p)){enterPassage(true);return}
+   }
+   if(interior===keep){
+     if(p.y< -11){enterPassage(true);return}
+     keep.advance(dt,p,g)
+   }
    if(interior===hub&&p.y< -8.5){enterPassage(true);return}
    if(interior===collar){
      if(collar.fell(p)){enterPassage(true);return}
@@ -310,7 +329,7 @@ function start(where=0){
  const parked=where===33?roadBike:where===34?fortBike:
    where===37?{x:forkX,z:forkZ,y:ground(forkX,forkZ),yaw:0}:null
  bike.reset(parked)
- bridge.reset(where===35||where===36)
+ bridge.reset(where===35||where===36||where===49)
  lift.reset()
  dockHoist.reset()
  eq.clear();jets(0,0);bladeTick()
@@ -320,7 +339,7 @@ function start(where=0){
  g.inDryDock=where===42
  dock.setActive(g.inDryDock)
  const collarStart=where===44||where===45
- $('daylight').hidden=g.inDryDock||where===43||collarStart
+ $('daylight').hidden=g.inDryDock||where===43||collarStart||where===50||where===51
  g.timeOffset=startMinutes
  g.plainSafe=null
  g.spareCell=false;g.cellUntil=0;g.cellText=''
@@ -330,7 +349,7 @@ function start(where=0){
  const approach=([x,z],[a,b],pitch)=>[x,z,atan2(x-a,z-b),pitch]
  const washPoint=s=>onPlains(-s,wash(s))
  const [x,z,yaw,pitch,height]=[
-   [5.66,27.7,.241,-.18],[-6.1,-9.4,-.08,-.178,1.4],[-3.8,-57,-PI/2,.04,14],[5.35,-104,.32,.207],
+   [5.66,27.7,Math.atan2(5.66-arenaDoorX,27.7),-.18],[arenaDoorX,-9.4,-.08,-.178,1.4],[-3.8,-57,-PI/2,.04,deckY],[5.35,-104,.32,.207],
    [-9.4,-204,-.18,.18],[-7.8,-192,.88,.36],[-50,-217,1.205,.401],[-141,-222,1.91,.19],
    [0,54,PI,-.073,ground(0,54)],[84,224,PI/2,-.126,17.18],
    [45.1*sin(.9),224-45.1*cos(.9),.724,.104,-1.8],[10.8,210.35,2.68,.043,2.6],
@@ -350,7 +369,9 @@ function start(where=0){
    [...farmPoint(8,-44),PI+farmYaw-.17,-.047],[...onPlains(-rimStation,rimOffset),PI-.32,-.32],
    [forkX+1.42,forkZ-.7,PI-.14,.075],[...onPlains(-1450,-62),PI-.26,.044],quayEntry,
    cradleEntry,berthsEntry,dockEntry,warEntry,rimEntry,ringEntry,
-   [-94.68,-214.54,1.86,.012,4],[-171,-200.4,.16,-.065,9.6],[-195.4,-201.35,-1.764,-.032,-12.8]
+   [-50.2,-108.55,-1.63,.02,4],[-171,-200.4,.16,-.065,9.6],[-195.4,-201.35,-1.764,-.032,-12.8],
+   approach([campX-12,campZ+1.5],[campX-6,campZ-.9],-.109),
+   keepEntry,vaultEntry
  ][where]
  // Create the isolated room only on its first menu start. Use its own
  // ground and equipment from the very first shadow and camera probes.
@@ -360,6 +381,20 @@ function start(where=0){
      warTable.equipment=equipmentFor(warTable.scene)
    }
    activate(warTable)
+ }else if(where===51){
+   if(!launchVault){
+     launchVault=createLaunchVault(()=>player.root.position.y)
+     launchVault.equipment=equipmentFor(launchVault.scene)
+   }
+   launchVault.advance(0)
+   activate(launchVault)
+ }else if(where===50){
+   if(!keep){
+     keep=createKeep(()=>player.root.position.y,audio)
+     keep.equipment=equipmentFor(keep.scene)
+   }
+   keep.reset()
+   activate(keep)
  }else if(collarStart){
    if(!collar){
      collar=createLowerCollar(()=>player.root.position.y,audio)
@@ -397,11 +432,14 @@ function events(){
  $('berths').onclick=()=>start(41)
  $('drydock').onclick=()=>start(42)
  $('wartable').onclick=()=>start(43)
+ $('launchVault').onclick=()=>start(51)
+ $('officersKeep').onclick=()=>start(50)
  $('collar').onclick=()=>start(44)
  $('collarring').onclick=()=>start(45)
  $('ticketBooth').onclick=()=>start(46)
  $('solarWorkshop').onclick=()=>start(47)
  $('dockBunker').onclick=()=>start(48)
+ $('forwardCamp').onclick=()=>start(49)
  $('garage').onclick=()=>start(32)
  for(const [i,id] of ['freight','bandits','homesteads','crater','gullies','mine'].entries())$(id).onclick=()=>start(i+33)
  $('coast').onclick=()=>start()
@@ -454,6 +492,7 @@ function events(){
      return
    }
    const target=e.code==='KeyE'&&!eq.throwing&&service(player.root.position)?.target
+   if(keep&&target===keep){e.preventDefault();keep.toggle(player.root.position,g);return}
    if(target===passage){e.preventDefault();enterPassage();return}
    if((target===lift||target===dockHoist)&&target.use(player.root.position,g)){
      e.preventDefault()

@@ -92,15 +92,18 @@ function commonTrips(){
    const fail=reason=>{throw Error(reason+' in Long Common at '+hz+' Hz near '+p.toArray().join(','))}
    const [sx,sz]=qa.onTown(-434.5,11.8)
    if(Math.hypot(p.x-sx,p.z-sz,p.y-7.45)>.01)fail('Incorrect start')
-   // From the track, pass on both sides of the fountain and enter the
-   // ruined prefab. Check both staircases and aisles under the canopy.
+   // Pass on both sides of the fountain and enter the ruined prefab.
+   // Cross the line before the market, use both short-end staircases and
+   // walk the full boarding edge as well as the rear trading hall.
    const route=[[-444,10],[-446,13.2],[-456,13.2],[-466,12],[-466,22,7.61],
-    [-466,10],[-456,5.1],[-448,4.55],[-443,6],[-443,-2.9],[-447,-2.9,8.05],
+    [-466,10],[-456,6.3],[-448,6.3],[-437.5,6.8],[-437.5,3.64,7.605],
+    [-437.5,-2.9],[-447,-2.9,8.05],
     [-451,-3.2,8.05],[-451,-6.1,8.05],[-457,-6.1,8.05],
     [-458.6,-7.3,8.05],[-458.6,-13.3,8.05],[-458.6,-18.6],
-    [-458.6,-12.75,8.05],[-457,-6.1,8.05],[-457,.85,8.05],[-457,4.85]]
+    [-458.6,-12.75,8.05],[-457,-6.1,8.05],[-457,1,8.05],[-446,1,8.05],
+    [-465.9,1,8.05],[-465.9,.12,8.05],[-470,.12]]
    let ticks=0
-   const dew=[[-430,10],[-411,10],[-411,-12],[-421.4,-12],[-421.4,-21,7.63],
+   const dew=[[-430,10],[-411,10],[-411,3.64,7.605],[-411,-12],[-421.4,-12],[-421.4,-21,7.63],
      [-421.4,-12],[-407.35,-12],[-407.35,-25.6,13.662],[-410.8,-25.6,13.63]]
    const services=[[-444,10],[-447,13.22],[-457,13.22],[-466,10],[-498.8,10],
      [-498.8,-9.7],[-495.5,-11.8],[-495.5,-21.7,8.14],[-495.5,-25.1,8.14],
@@ -765,6 +768,15 @@ function plainsTrips(west){
    for(let r=131;r<=199;r++)top=Math.max(top,h(r))
    if(top<13)throw Error('Missing inner ridge at '+i)
  }
+ // Under the north stairs the cliffs turn into the beach. Keep the
+ // channel navigable and the former shoreline buried under the turf.
+ for(let x=-50;x<=-30;x++){
+   const z=224-Math.sqrt(130**2-x**2)
+   if(qa.ground(x,z)>-13.9)throw Error('Cliff in arena inlet at '+[x,z])
+ }
+ for(let z=69;z<=75;z++)for(let x=-41;x<=-35;x++){
+   if(qa.ground(x,z)<1)throw Error('Trench behind arena beach at '+[x,z])
+ }
  // The new shoulder should close the cleft, leave water along the
  // promenade and give the exposed lower faces real ground contact.
  for(let x=-48;x>=-58;x--)if(qa.ground(x,-26)<5)throw Error('Gap beside hall at '+x)
@@ -772,7 +784,7 @@ function plainsTrips(west){
  for(const bank of ['Promenade','Stadium']){
    const rock=qa.state.scene.getObjectByName('Headlands • '+bank+' cliffs')
    const v=rock.geometry.attributes.position.array
-   let faces=0
+   let faces=0,corner=0
    for(let i=0;i<v.length;i+=9){
      const x=(v[i]+v[i+3]+v[i+6])/3,y=(v[i+1]+v[i+4]+v[i+7])/3,z=(v[i+2]+v[i+5]+v[i+8])/3
      if(y<=-14)continue
@@ -780,16 +792,19 @@ function plainsTrips(west){
        if(x<=-265||x>=-45||y>=5)continue
      }else{
        const s=-qa.survey(x,z)[0]
-       if(s<55||s>778||y>=0)continue
+       const beach=x>-50&&x<-25&&z>72&&z<103
+       if(!beach&&(s<55||s>778||y>=0))continue
        // Projected seams can collapse to a line. Where beds overlap, the
        // collision surface must match the uppermost exposed triangle.
        const area=(v[i+3]-v[i])*(v[i+8]-v[i+2])-(v[i+5]-v[i+2])*(v[i+6]-v[i])
        if(Math.abs(area)<.0001||qa.ground(x,z)>y+.002)continue
+       if(beach)corner++
      }
      if(Math.abs(qa.ground(x,z)-y)>.002)throw Error('Cliff contact at '+[x,y,z])
      faces++
    }
    if(faces<(bank==='Stadium'?2000:1))throw Error('Missing cliffs on '+bank+' side')
+   if(bank==='Stadium'&&corner<40)throw Error('Missing cliff return above the beach')
  }
  // Check both outer banks around the village and the eastern return.
  function bankProfile(point,start,end){
@@ -846,7 +861,12 @@ function plainsTrips(west){
        qa.movePlayer(1/hz)
        if(++frames>limit)fail('blocked walking to '+[x,z])
        if(!Number.isFinite(p.x+p.y+p.z+cam.position.x+cam.position.y+cam.position.z))fail('nonfinite position')
-       if(!g.grounded||p.y<=-13||Math.abs(p.y-qa.ground(p.x,p.z))>.05)fail('lost contact with turf')
+       // Two open-field transects now step over the sleepers and rail
+       // heads. Keep the original terrain tolerance outside the track.
+       const crossesRail=(p.x< -188&&p.x> -210&&Math.abs(p.z-121.52)<1.82)||
+         (Math.abs(p.x+270.36)<1.82&&p.z>180&&p.z<365)
+       const above=p.y-qa.ground(p.x,p.z)
+       if(!g.grounded||p.y<=-13||above<-.05||above>(crossesRail?.26:.05))fail('lost contact with turf')
        if(p.distanceTo(old)>8/hz)fail('discontinuous movement')
        if(lane&&p.x< -10&&Math.abs(qa.survey(p.x,p.z)[1]-v)>1)fail('deflected from lane '+z)
      }
@@ -864,11 +884,13 @@ function plainsTrips(west){
      walk(-3,z)
    }
    // Pass each wind station on the worn track as well as the open turf.
-   const way=[[-3,49],[-9,47],[-19,41],[-32,43],[-46,36],[-55,37],[-67,30],
-    [-88,34],[-110,18],[-122,19],[-150,47],[-160,49],[-167,45],[-194,14],
-    [-217,22],[-244,4],[-265,8],[-297,30]]
-   for(const [x,z] of way)walk(x,z,false)
    const world=(x,z)=>walk(x,z,false,(u,v)=>[u,v])
+   const way=[[-3,49],[-9,47],[-19,41],[-32,43],[-46,36],[-55,37],[-67,30],
+    [-88,34],[-110,18],[-122,19],[-150,47],[-160,49],[-167,45],[-194,14]]
+     .map(([u,v])=>qa.onPlains(u,v))
+   for(let z=77;z<=176;z+=3)way.push([qa.avenue(z),z])
+   way.push(qa.onPlains(-297,30))
+   for(const [x,z] of way)world(x,z)
    const town=(u,v)=>walk(u,v,false,qa.onTown)
    // Cross the old shoreline, the west field, and both sides of the
    // village. Return via the surveyed avenue and the market square.
@@ -894,7 +916,7 @@ function plainsTrips(west){
    for(const [x,z] of [[-491,10],[-465,10],[-455,13.3],[-445,13.3],[-442,10.5],
      [-405,12.5]])town(x,z)
    for(let z=370;z>=186;z-=4)world(qa.avenue(z),z)
-   for(const [x,z] of way.slice().reverse())walk(x,z,false)
+   for(const [x,z] of way.reverse())world(x,z)
    walk(0,54)
    qa.keys.KeyW=false
 

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {inShelter} from './field-stations.js'
 import {basinStones} from './basin.js'
-import {headland,campus,spillwaySpurs,archiveShore,archiveReturn,nurseryRock,nurseryCrown,shore,bluffHeight as ground,pathAt,landingRocks} from './bluff-plan.js'
+import {headland,campus,campusSeed,campusSpurs,spillwaySpurs,archiveShore,archiveReturn,nurseryRock,nurseryCrown,shore,bluffHeight as ground,pathAt,landingRocks} from './bluff-plan.js'
 import {headwall} from './headwaters.js'
 import {riverStones,riverWear} from './river-stone.js'
 import {channelStacks,stoneStacker,coastSeed} from './shore.js'
@@ -276,14 +276,7 @@ function stacks(stone,trace,rand,perimeter){
    stack(57+17*cos(a),-314+9*sin(a),rand(.5,2.2),rand(.8,2.5),-16.8,rand(3,5.8),.3,10,i)
  }
  channelStacks(ground,null,stone,trace)
- const spur=stoneStacker(stone,trace,perimeter)
- // Perimeter spurs frame the campus without intruding into the open courts.
- for(const [x,z,w,d,h] of [[87,-396,9,8,26],[71,-394,9,7,33],[63,-440,6,8,21],
-   [92,-475,14,10,37],[106,-480,8,10,29],[114,-494,6,13,39],[133,-516,12,7,25],
-   [161,-516,17,8,42],[242,-463,9,18,37],[245,-438,10,14,31],[232,-405,7,13,19],
-   [230,-382,5,8,13],[173,-363,6,4,14],[119,-363,5,4,9]]){
-     for(let j=0;j<3;j++)spur(x+perimeter(-.44,.44)*w,z+perimeter(-.35,.35)*d,w*perimeter(.6,.97),d*perimeter(.6,.96),-17,h*perimeter(.66,1.04),perimeter(-1,1),11,j)
- }
+ campusSpurs(null,stone,trace,perimeter)
  courtSpur(stone,trace)
  headwall(stone,trace)
  // A separate seed keeps the coast vegetation stable as the inlet changes.
@@ -311,7 +304,7 @@ function stacks(stone,trace,rand,perimeter){
  stone.finish()
 }
 export function bluff(scene,batch,weather,trace){
- const rock=coastSeed(23491),rand=coastSeed(3743102869)
+ const rock=coastSeed(23491),rand=campusSeed()
  const stone=batch(scene,'Cracked Cove',weather)
  for(const grid of [headland,campus]){
    land(scene,rock,weather,grid,stone)

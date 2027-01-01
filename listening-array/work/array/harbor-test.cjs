@@ -34,7 +34,7 @@ function walk(hz){
    }
    results.push({menu,hz,stops:points.length})
  }
- route('ticketBooth',4,[[-96.26,-214.31],[-96,-218],[-110,-218],[-128,-218]])
+ route('ticketBooth',4,[[-47.04,-107.435],[-47.04,-106.46],[-49,-106.46],[-49,-114],[-47,-114],[-49.6,-114],[-49.6,-100],[-30,-100],[-49,-100]])
  route('solarWorkshop',9.6,[[-171,-201.6],[-171,-205.85],[-168,-206],[-171,-206],[-171,-199]])
  route('dockBunker',-12.8,[[-193,-201],[-193,-205],[-193,-198.28],[-188.8,-198.28],[-193,-198.28],[-193,-195],[-196,-201]])
  // Check solid faces, not just free space. The doorway and its open
@@ -44,7 +44,19 @@ function walk(hz){
    const hit=qa.range(vec(...p),vec(...d),4)
    if(Math.abs(hit-expected)>.035)throw Error('Harbor collision at '+p+' expected '+expected+' got '+hit)
  }
- probe([-96.2,5.51,-214.31],[-1,0,0],1.02)
+ // Solid sill and recessed shelves, a clear gate and the vacated Rain Gate bay.
+ probe([-47.2,5.06,-107.435],[1,0,0],.885)
+ probe([-47.2,5.51,-107.435],[1,0,0],3.21)
+ // Clerk's hatch down, with a clear space below it. The inside floor
+ // and the paving beside the booth have the same elevation.
+ probe([-47.2,5.085,-106.46],[1,0,0],.9)
+ probe([-47.2,4.65,-106.46],[1,0,0],3.29)
+ probe([-47.2,4.65,-107.435],[1,0,0],1.2)
+ for(const x of [-46.75,-45.72,-44.68])probe([x,4.94,-106.46],[0,-1,0],.94)
+ for(const y of [6.95,7.2,8.21,10.46])probe([-47.2,y,-114],[1,0,0],1.2)
+ probe([-47.2,5.51,-105.3],[1,0,0],1.2)
+ probe([-47.2,5.51,-100],[1,0,0],4)
+ probe([-96.2,5.51,-214.31],[-1,0,0],4)
  probe([-174.1,10.78,-201.54],[-1,0,0],1.02)
  probe([-169,10.4,-201.8],[1,0,0],.59)
  probe([-191.5,-11.35,-198.28],[1,0,0],4)

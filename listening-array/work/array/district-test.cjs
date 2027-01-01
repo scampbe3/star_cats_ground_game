@@ -75,11 +75,11 @@ function trips(){
    [-4,-117.3,4],[-4,-124.6,6],[-8,-124.6,6],[-8,-136,9],
    [-8,-153.8,14],[5.15,-153.8,14]
  ]
- // Sample the center of the curved upper span at three-metre intervals.
- for(let j=0;j<=11;j++){
-   const t=j/11
-   high.push([5.15+15.85*t*t*(3-2*t),-156-3*j,14])
- }
+ const diagonal=[[21.46,-189,14],[34.82,-173.74,14],[38.1,-173.74,14]]
+ // Cross the former inside rail from Rose's end, pass the seats and
+ // continue through the old platform railing along the vacated bench row.
+ const apron=[[23.1,-188.35,14],[25.3,-186.65,14],[32.5,-186.65,14],
+   [35.67,-186.65,14],[35.67,-177,14],diagonal[2]]
  const court=[
    [21,-202,14],[21,-222,14],[30,-222,14],[30,-242,8],
    [20,-242,8],[20,-228,4],
@@ -236,34 +236,57 @@ function trips(){
      const d=qa.range(p0.clone().set(x,y,z),p0.clone().set(1,0,0),6)
      if(Math.abs(d-depth)>.02)throw Error('Last Tap face at '+[z,y,d])
    }
-   // Hold a diagonal input against each rail all the way around the
-   // bend. The camera can pass outside the guard while Rose stays in.
-   for(const s of [-1,1]){
+   // The Cloudbank terrace ends at a guard. Keep the old crossing clear
+   // and the rectangular opening along the apartment facade unobstructed.
+   pass(5.15,-153.8,14,5.15,-158,true)
+   if(qa.range(p0.clone().set(13.075,16,-172.5),down,4)<4)throw Error('Old Cloudbank crossing')
+   const deck=qa.range(p0.clone().set(32.5,16,-187.04),down,3)
+   if(Math.abs(deck-2)>.01)throw Error('Missing level tram apron')
+   pass(30.1,-186.65,14,30.1,-190.5,true)
+   for(const x of [25.6,29.1,32.5,34.1])for(const z of [-191.8,-190.65,-189.5]){
+     if(qa.range(p0.clone().set(x,16,z),down,3)<3)throw Error('Platform fills facade gap at '+[x,z])
+   }
+   // Slide along each exposed stretch of rail in both directions, then
+   // walk the full aisle just inside the two ruined benches.
+   const [[x0,z0],[x1,z1]]=diagonal
+   const len=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/len,uz=(z1-z0)/len
+   const runs=[[1.9,4.3,true],[9.7,11,true],[16.3,len-1.9,true],[1.6,len-1.6,false]]
+   for(const [a,b,edge] of runs)for(const dir of [-1,1]){
      qa.start(3)
      const {g,player,cam}=qa.state,p=player.root.position
-     g.floor=14;p.set(5.18+s*1.98,14,-157)
+     const along=()=>ux*(p.x-x0)+uz*(p.z-z0)
+     const start=dir>0?a:b,offset=edge?1:-.3,push=edge?.4:0
+     const yaw=Math.atan2(uz*push-dir*ux,-ux*push-dir*uz)
+     g.floor=14;p.set(x0+start*ux-offset*uz,14,z0+start*uz+offset*ux)
      qa.keys.KeyW=true
-     for(let i=0;i<hz*12&&p.z>-188;i++){
-       const u=(-p.z-156)/33
-       g.yaw=-Math.atan(15.85*6*u*(1-u)/33)-s*.37
+     for(let i=0;i<hz*8&&dir*(along()-start)<b-a;i++){
+       g.yaw=yaw
        qa.movePlayer(1/hz)
-       if(!player.root.visible||p.y<13.95||p.y>14.05)throw Error('skywalk rail collision '+p.toArray())
-       if(i%5===0){
-         g.yaw=s*Math.PI/2
+       const side=ux*(p.z-z0)-uz*(p.x-x0)
+       if(!g.grounded||Math.abs(p.y-14)>.05||(edge?side>1.34||side<.95:Math.abs(side-offset)>.05))
+         throw Error('Tram walkway collision '+p.toArray())
+       if(edge&&i%5===0){
+         g.yaw=Math.atan2(-uz,ux)
          qa.camera()
-         if(!player.root.visible||cam.position.distanceTo(p)<3.8)throw Error('skywalk camera at '+p.toArray())
+         if(!player.root.visible||cam.position.distanceTo(p)<3.8)throw Error('Tram walkway camera at '+p.toArray())
        }
      }
-     if(p.z>-188)throw Error('stuck along guard '+p.toArray())
+     if(dir*(along()-start)<b-a)throw Error('Stuck on tram walkway '+p.toArray())
      qa.keys.KeyW=false
+   }
+   // Approaching either seat head-on must stop the player before the rail.
+   for(const t of [7,13.65]){
+     const x=x0+t*ux,z=z0+t*uz
+     pass(x+uz,z-ux,14,x-uz,z+ux,true)
    }
    for(const [name,path] of [
      ['West Cut courtyard and fallen slab',promenade],
      ['west cut, corner shop and pump arcade',[...west,...shop,...reverse(shop),...gate,...reverse(gate),...reverse(west),home]],
      ['tunnel, pump deck, gate and Lantern balconies',[...low,...tap,...gate,...lantern,
        ...reverse(lantern),...reverse(gate),[-16,-218,4],[-9,-218,4],...reverse(low),home]],
-     ['skywalk, high gallery and Cableway stairs',[...high,...court,
-       ...reverse(court),...reverse(high),home]]
+     ['Cloudbank upper terrace',[...high,...reverse(high),home]],
+     ['lower crossing, Cableway stairs and tram',[...low,...reverse(court),...diagonal,...reverse(apron),...apron,
+       ...reverse(diagonal),...court,...reverse(low),home]]
    ]){
      qa.start(3)
      const {g,cam,player}=qa.state,p=player.root.position
@@ -343,7 +366,7 @@ function trips(){
    }
    assert.deepEqual(quay.recovered,[-184.92,4,-266.6])
    console.log('Ruined Quay, 24 trips and fall recovery passed')
-   assert.equal(results.length,12)
+   assert.equal(results.length,15)
    console.table(results)
    assert.deepEqual(errors,[])
  }finally{await browser.close()}

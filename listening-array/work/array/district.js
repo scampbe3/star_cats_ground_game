@@ -7,70 +7,48 @@ import {lantern} from './lantern.js'
 import {cableway} from './cableway.js'
 import {cliffCut} from './cliff-cut.js'
 
+export {slideOnBridge} from './cable-link.js'
+
 const white=0xe5d6be,cream=0xcdbb9e,rust=0xb75130,slate=0x39434a,rail=0xe79a3a
-const {sin,cos,PI,min,max}=Math
-export function skywalkX(z){
- const u=min(1,max(0,(-z-156)/33))
- return 5.15+15.85*u*u*(3-2*u)
-}
-// Project the outward portion of a step onto the tangent. Walking the
-// length of the guard no longer hits the corners of consecutive boxes.
-export function slideOnBridge(p,x,z,y,r){
- if(y<13.86||y>20.8||p.z>=-156||p.z<=-189||Math.abs(x-skywalkX(z))>2.95)return
- const limit=2.495-.09-r
- const dx=p.x-skywalkX(p.z),excess=Math.abs(dx)-limit
- if(excess<=0)return
- const u=(-p.z-156)/33, slope=-6*15.85*u*(1-u)/33
- const side=Math.sign(dx)
- p.z=Math.min(-156,Math.max(-189,p.z+side*excess*slope/(1+slope*slope)))
- p.x=skywalkX(p.z)+side*limit
-}
+const {sin,cos,PI}=Math
 function bridges(solid,k){
  k?.group('crossings')
- // One low fixed span and a curved upper crossing. Each guard segment
- // follows the same two endpoints as the swept deck below it.
- for(const high of [false,true]){
-   const y=high?14:4,w=high?2.65:4,begin=high?-156:-171
-   const center=z=>high?skywalkX(z):2.1
-   const p=(z,u,h=0)=>[center(z)+u,y+h,z]
-   const beam=(a,b,r,c,m='iron')=>k?.beam(a,b,r,c,m)
-   const draw=(z,a,b,c,d,t,m='shell')=>k?.face([p(z,...a),p(z,...b),p(z-1,...c),p(z-1,...d)],t,m)
-   for(let z=begin;z>-189;z--){
-     const x=center(z-.5)
-     solid?.(x-w,x+w,y-.74,y,z-1,z,{step:true,bridge:true})
-     draw(z,[-w],[w],[w],[-w],z%4?white:cream,'floor')
-     draw(z,[w,-.74],[-w,-.74],[-w,-.74],[w,-.74],slate)
-     for(const d of [-1,1]){
-       const q=d*w,t=q-d*.155
-       const edge=(u,h,v,H,c)=>draw(z,[d*u,h],[d*v,H],[d*v,H],[d*u,h],c)
-       if(d>0)edge(w,0,w,-.74,slate)
-       else edge(w,-.74,w,0,slate)
-       beam(p(z,q,-.46),p(z-1,q,-.46),.112,rust)
-       beam(p(z,t,.11),p(z-1,t,.11),.21,cream)
-       beam(p(z,t,.61),p(z-1,t,.61),.047,slate)
-       beam(p(z,t,1.11),p(z-1,t,1.11),.072,rail)
-       const h=high?.42:.28
-       solid?.(x+t-h,x+t+h,y,y+1.13,z-1,z,{skyGuard:high,cameraPass:true})
-       if(!high&&(d<0||z<=-176))solid?.(x+t-h,x+t+h,y+1.13,y+6.8,z-1,z,{safety:true})
-       if(z%2===0||z===begin){
-         beam(p(z,t),p(z,t,1.16),.088,slate)
-         beam(p(z,t,.95),p(z,t,1.12),.10,rail)
-       }
-       if(z%4!==0||!high){
-         const a=t-d*.46,b=a+.104
-         draw(z,[a,.014],[b,.014],[b,.014],[a,.014],high?0x487487:0x965337,'iron')
-       }
+ // The low span is the sole pedestrian crossing to Cloudbank.
+ const x=2.1,y=4,w=4
+ const p=(z,u,h=0)=>[x+u,y+h,z]
+ const beam=(a,b,r,c,m='iron')=>k?.beam(a,b,r,c,m)
+ const draw=(z,a,b,c,d,t,m='shell')=>k?.face([p(z,...a),p(z,...b),p(z-1,...c),p(z-1,...d)],t,m)
+ for(let z=-171;z>-189;z--){
+   solid?.(x-w,x+w,y-.74,y,z-1,z,{step:true,bridge:true})
+   draw(z,[-w],[w],[w],[-w],z%4?white:cream,'floor')
+   draw(z,[w,-.74],[-w,-.74],[-w,-.74],[w,-.74],slate)
+   for(const d of [-1,1]){
+     const q=d*w,t=q-d*.155
+     const edge=(u,h,v,H,c)=>draw(z,[d*u,h],[d*v,H],[d*v,H],[d*u,h],c)
+     if(d>0)edge(w,0,w,-.74,slate)
+     else edge(w,-.74,w,0,slate)
+     beam(p(z,q,-.46),p(z-1,q,-.46),.112,rust)
+     beam(p(z,t,.11),p(z-1,t,.11),.21,cream)
+     beam(p(z,t,.61),p(z-1,t,.61),.047,slate)
+     beam(p(z,t,1.11),p(z-1,t,1.11),.072,rail)
+     const h=.28
+     solid?.(x+t-h,x+t+h,y,y+1.13,z-1,z,{cameraPass:true})
+     if(d<0||z<=-176)solid?.(x+t-h,x+t+h,y+1.13,y+6.8,z-1,z,{safety:true})
+     if(z%2===0||z===-171){
+       beam(p(z,t),p(z,t,1.16),.088,slate)
+       beam(p(z,t,.95),p(z,t,1.12),.10,rail)
      }
-     if(z%4===0)beam(p(z,-w+.34,.007),p(z,w-.34,.007),.021,slate)
-     if(high&&z%11===-6||!high&&z===-182){
-       const h=high&&z>-176?.3:-15
-       k?.slab(x-.96,x+.96,h,y-1.16,z-1.2,z+.25,cream)
-       k?.slab(x-w-.11,x+w+.11,y-1.22,y-.74,z-1.24,z+.31,slate)
-       solid?.(x-.96,x+.96,h,y-.74,z-1.2,z+.25)
-       for(const d of [-1,1]){
-         beam([x,y-5.42,z-.5],[x+d*w,y-.97,z-.5],.54,white,'shell')
-         beam([x,y-5.38,z+.02],[x+d*w,y-1.05,z+.02],.116,rust)
-       }
+     const a=t-d*.46,b=a+.104
+     draw(z,[a,.014],[b,.014],[b,.014],[a,.014],0x965337,'iron')
+   }
+   if(z%4===0)beam(p(z,-w+.34,.007),p(z,w-.34,.007),.021,slate)
+   if(z===-182){
+     k?.slab(x-.96,x+.96,-15,y-1.16,z-1.2,z+.25,cream)
+     k?.slab(x-w-.11,x+w+.11,y-1.22,y-.74,z-1.24,z+.31,slate)
+     solid?.(x-.96,x+.96,-15,y-.74,z-1.2,z+.25)
+     for(const d of [-1,1]){
+       beam([x,y-5.42,z-.5],[x+d*w,y-.97,z-.5],.54,white,'shell')
+       beam([x,y-5.38,z+.02],[x+d*w,y-1.05,z+.02],.116,rust)
      }
    }
  }

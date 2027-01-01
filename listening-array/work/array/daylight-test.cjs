@@ -17,8 +17,14 @@ async function daylight(){
  for(const u of sea)for(const key of ['sunDir','night','dusk'])
    check(u[key]===sky[key],'water does not share '+key)
  const direction=()=>sky.sunDir.value.clone()
+ const vines=scene.getObjectByName('cloudPlant-painted').material
+ const pines=scene.getObjectByName('cloudPines-pineSpray').material
+ const lamps=scene.getObjectByName('plainCommon-lit').material
+ check(!scene.getObjectByName('cloudPlant-lit'),'Cloudbank foliage batched with lights')
  function sample(minutes){
    qa.animate(1,cam,qa.doors,false,null,minutes)
+   check(vines.color.equals(pines.color),'Cloudbank foliage out of step with trees at '+minutes)
+   check(lamps.color.getHex()===0xffffff,'foliage tint on fixtures at '+minutes)
    const dir=direction(),lamp=dir.clone().setScalar(0)
    let energy=0
    for(const sun of suns){
@@ -27,9 +33,11 @@ async function daylight(){
    }
    check(Math.abs(dir.length()-1)<1e-6,'invalid sun direction at '+minutes)
    if(dir.y>.2)check(dir.dot(lamp.normalize())>.999999,'light disagrees with sky at '+minutes)
-   return {dir,night:sky.night.value,dusk:sky.dusk.value,energy}
+   return {dir,night:sky.night.value,dusk:sky.dusk.value,energy,leaves:vines.color.g}
  }
  const midnight=sample(0),dawn=sample(360),noon=sample(720),dusk=sample(1080)
+ check(midnight.leaves<.25&&noon.leaves===1&&[dawn,dusk].every(t=>midnight.leaves<t.leaves&&t.leaves<noon.leaves),
+   'Cloudbank foliage should darken at night and recover its painted colours by noon')
  check(midnight.dir.y<-.4&&noon.dir.y>.4&&midnight.energy<noon.energy,'day/night lighting')
  check(midnight.night>.9&&noon.night<.1&&dawn.dusk>.5&&dusk.dusk>.5,'twilight phases')
  check(dawn.dir.dot(dusk.dir)<-.9,'sunrise and sunset on the same horizon')

@@ -30,4 +30,5 @@ export function contacts(scene,name,plots,ground){
  const shade=new T.Mesh(g,mat)
  shade.name=name
  scene.add(shade)
+ return shade
 }

@@ -1,3 +1,4 @@
+import {inCut,cutHeight} from './field-camp/plan.js'
 import {poolY,inSump} from './quay-plan.js'
 import {craterFloor,inBasin,inSinkhole} from './wastes-land.js'
 import {farX,north,south as endOfFields} from './plains-plan.js'
@@ -7,13 +8,14 @@ import {botanicalWater} from './botanical.js'
 import {bluffHeight} from './bluff-plan.js'
 import {riverWater} from './river-plan.js'
 import {trailBeds} from './highland-beds.js'
+import {hallFloor} from './hall-coast.js'
 import {highlandGround,highlandNormal,soil} from './highland-plan.js'
 // The lagoon and its fields share a walk surface with the rendered grid.
 import {interior} from './space.js'
 export function ground(x,z){
  if(interior)return interior.floor(x,z)
  // A drop between the piers must pass through the water plane.
- if(z>=-118&&z<=28&&x>lip(z)+.75)return -18.6
+ if(z>=-188&&z<94&&x>lip(z)+.75)return hallFloor(x,z)
  if(x<=-189&&z<=-163&&z>=-333)return -18.6
  if(z<=-500){
    const y=Math.max(bluffHeight(x,z),highlandGround(x,z))
@@ -28,6 +30,8 @@ export function ground(x,z){
 ground.flippedCell=flippedCell
 ground.surfaceNormal=(x,z,out)=>{
  if(interior){interior.normal(x,z,out);return true}
+ if(inCut(x,z)){cutHeight(x,z,out);return true}
+ if(z>=-188&&z<94&&x>lip(z)+.75)return hallFloor(x,z,out)>-18.6
  if(z> -500||x<150)return false
  const y=highlandGround(x,z)
  return trailBeds.ground(x,z,y,out)>y||highlandNormal(x,z,out)
@@ -62,10 +66,10 @@ export function coastEdge(z,y){
  if(z>=94)return 111
  if(z<=-258)return z<=-479?472:255
  if(z<=-188)return 44
- if(z<=-155&&y>11.6)return 26
- // The offshore viaduct has its own walkable deck above open water.
- if(z>=-118&&z<=28)return 50
- return lip(z)
+ // Include the whole viaduct and the outer edge of the Arena bend.
+ // The land grid still ends at the cliff, so a fall reaches the water.
+ if(z<=-118)return 46
+ return z<=28?50:60
 }
 export function slope(x,z,out){
  if(interior)return interior.normal(x,z,out)

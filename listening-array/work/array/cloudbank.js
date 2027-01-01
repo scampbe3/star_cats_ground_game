@@ -3,6 +3,7 @@ import {ground} from './heights.js'
 import {cloudPine} from './cloud-pine.js'
 import {cloudGarden} from './cloud-garden.js'
 import {cloudGlass} from './cloud-glass.js'
+import {wreckedVent} from './cloud-ruins.js'
 
 export function cloudbank(kit){
  const {slab,face,profile,beam,line,group,mul}=kit
@@ -64,7 +65,7 @@ export function cloudbank(kit){
             [6.48,1.25],[6.48,7.22],[5.7,7.81],[-1.5,7.81],[-2.28,7.22],[-2.28,1.25]],z+.812,z+.899,slate,'iron')
  }
  group('cloudbank')
- cloudPlan(null,{glass,slab,rail,cheeks,portal,paving})
+ cloudPlan(null,{kit,glass,slab,rail,cheeks,portal,paving})
 
  // Deep service chases and forked beam ends stand proud of the facade.
  function joint(x,z,y,high){
@@ -90,8 +91,9 @@ export function cloudbank(kit){
    for(let a=z+.07;a<z+span;a+=.186)slab(x+.04,x+.15,y,t,a,a+.061,0x435668,'iron')
    slab(x+.024,x+.16,t-.19,t,z,z+span,bronze,'wall')
  }
- for(const x of [-15.76,-7.86,-4.93,7.13]){
-   const w=x<-9?4.52:x<-6?1.62:x<0?1.9:1.11
+ wreckedVent(kit)
+ for(const x of [-7.86,-4.93,7.13]){
+   const w=x<-6?1.62:x<0?1.9:1.11
    slab(x,x+w,4.28,12.67,-154.07,-154,slate,'wall')
    slab(x+.12,x+w-.12,4.32,7.49,-154.1,-154.07,0x465971,'wall')
    for(let h=8.13;h<12.55;h+=.32){
@@ -99,7 +101,7 @@ export function cloudbank(kit){
    }
    slab(x-.08,x+w+.08,7.52,7.77,-154.31,-154.07,bronze,'wall')
  }
- for(const x of [-10.12,-9.89,-9.66]){
+ for(const x of [-9.89,-9.66]){
    line([[x,3.94,-154.09],[x,10.71,-154.09],[x+1.15,11.93,-154.09],[x+1.15,13.22,-154.09]],.078,bronze)
  }
  // Blue-edged limestone planter on the cantilever, with a view south.
@@ -174,6 +176,7 @@ export function cloudbank(kit){
  for(const [x,y,z,w,h,axis,pink] of [
    [-10.43,15.06,-143.36,2.58,2.45,'z'],[-10.43,15.06,-148.22,2.21,1.28,'z'],
    [-12.46,14.72,-156,3.41,4.19,'north'],[-9.66,14.72,-156,2.65,1.27,'north'],
+   [.12,9.72,-151,1.1,1.84,'north'],[-15.38,7.75,-154.29,.86,1.61,'north'],
    [.4,14.72,-156,2.41,2.67,'north',true],[3.99,24,-146.74,2.26,3.17,'z'],
    [3.99,24,-142.2,3.03,1.89,'z'],[-4.02,14.72,-156,2.16,3.68,'north'],
    [13.37,14.69,-135.77,1.65,.66,'z'],[10.63,14.69,-134.27,1.52,.39,'x'],

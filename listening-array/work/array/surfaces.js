@@ -1,6 +1,6 @@
 import {CanvasTexture, RepeatWrapping, SRGBColorSpace} from 'three'
 
-// All three maps are six-metre repeats. Pigment, contact shadows in the
+// The three building maps are six-metre repeats. Pigment, contact shadows in the
 // casting seams and aggregate are rendered once, with no runtime decal pass.
 const N=768
 function stream(seed){
@@ -190,15 +190,57 @@ function painted(kind,seed){
   return map
 }
 
+// Small seamless repeats for furnishings. Keep the colour in the mesh.
+function furnishing(name,n,shade){
+  const sheet=document.createElement('canvas')
+  sheet.width=sheet.height=n
+  const c=sheet.getContext('2d'),im=c.createImageData(n,n)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const k=(y*n+x)*4,d=shade(x,y)
+    im.data[k]=d+2;im.data[k+1]=d+1;im.data[k+2]=d;im.data[k+3]=255
+  }
+  c.putImageData(im,0,0)
+  const map=new CanvasTexture(sheet)
+  map.name='Array / '+name
+  map.wrapS=map.wrapT=RepeatWrapping
+  map.colorSpace=SRGBColorSpace
+  map.anisotropy=4
+  return map
+}
+
+function homespun(){
+  const r=stream(3817),yarn=()=>Array.from({length:64},()=>r()*14-7)
+  const warp=yarn(),weft=yarn()
+  return furnishing('woven cloth',256,(x,y)=>{
+    const i=x>>2,j=y>>2,over=(i+j)&1
+    const thread=over?warp[i]:weft[j],rib=(over?x:y)%4
+    return 230+thread+(rib===0?-20:rib===2?15:4)+22*(r()-.5)
+  })
+}
+
+function timber(){
+  const r=stream(9891),{sin,PI}=Math
+  // Wavering grain under uneven stain, without panel seams or anchor holes.
+  const fibers=Array.from({length:512},()=>r()*25)
+  return furnishing('worn timber',512,(x,y)=>{
+    const u=x*PI/256,v=y*PI/256
+    const g=y+1.5*sin(2*u+sin(v*5))+.6*sin(u*5+v*3)
+    const wash=sin(u*2-v*4)*sin(v*7+u)
+    return 232+15*wash+10*sin(g*PI/32)-fibers[Math.floor(g)&511]-33*sin(g*PI/16)**16+33*(r()-.5)
+  })
+}
+
 let maps
 export function surfaces(){
-  return maps??={shell:painted('shell',741),floor:painted('floor',2252),wall:painted('wall',3046)}
+  return maps??={shell:painted('shell',741),floor:painted('floor',2252),wall:painted('wall',3046),
+    cloth:homespun(),timber:timber()}
 }
 
 // One periodic mask shared by the old mine, the fort and the moving rig.
 // Red is flaked enamel, green is vertical runoff, blue is a broad wash.
 // Project in part space so the chips move with the cutter and its grab.
 let wear
+export function wearTexture(){return wear??=wearMask()}
 function wearMask(){
  const r=stream(4047),chip=new Float32Array(N*N),stain=new Float32Array(N*N),wash=new Float32Array(N*N)
  for(const [n,s] of [[64,.48],[24,.4],[8,.35],[3,.28],[1,.17]])octave(chip,r,n,n,s)
@@ -222,7 +264,7 @@ function wearMask(){
 // The red bands share the projection of the concrete underneath. Abrade
 // the pigment before lighting so the casting seams continue through it.
 export function sandScoured(material,base){
- wear??=wearMask()
+ const wear=wearTexture()
  material.customProgramCacheKey=()=>'sand-scoured'
  material.onBeforeCompile=shader=>{
    shader.uniforms.wearMap={value:wear}
@@ -250,7 +292,7 @@ export function sandScoured(material,base){
 }
 
 export function weathered(material,paint=true,porchY=null){
- wear??=wearMask()
+ const wear=wearTexture()
  const key=paint?'worn-paint':'worn-cast'
  material.customProgramCacheKey=()=>porchY==null?key:key+'-rain'
  material.onBeforeCompile=shader=>{

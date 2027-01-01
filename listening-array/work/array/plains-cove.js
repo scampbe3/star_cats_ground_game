@@ -1,5 +1,4 @@
-import {survey,onPlains} from './plains-bend.js'
-import {channelShore} from './plains-cliff.js'
+import {survey} from './plains-bend.js'
 import {inland,smooth,crestMargin} from './plains-plan.js'
 const {min,max,sin,cos,floor}=Math
 const mix=(a,b,t)=>a+(b-a)*t
@@ -36,38 +35,10 @@ export function makeCove(land){
    if(s===last)break
    s=min(last,s+(s<56||s>279?1:[2,4,3,2,3,4,2][i%7]))
  }
- return faceStrip(land,rows,false)
+ return faceStrip(land,rows)
 }
 
-// On the opposite coast the columns run along the radii of the turn,
-// then parallel to the fields. Keep their feet out of the arena channel.
-export function makeChannel(land){
- const rows=[]
- for(let s=33,i=0;s<=62;i++){
-   let v=channelShore(-s)-9
-   // The beach curls across the first few columns at the stairhead.
-   while(s<43&&inland(-s,v)<8.6)v-=.5
-   const h=land(...onPlains(-s,v))
-   const full=smooth(33,44,s)*smooth(62,47,s)
-   const flute=sin(.52*s)+.7*cos(1.38*s)+.65*cos(2.89*s)
-   const spur=1.8*sin(s*.17)+1.45*cos(s*.081)+flute
-   const lip=v+mix(1.7,6.7+.66*spur,full)
-   const foot=min(94,lip+mix(.6,8.4+1.45*flute+1.63*cos(s*.13),full))
-   const drop=3.9+1.35*sin(.23*s)+.85*cos(.43*s)-.48*flute
-   // The turn gives a long view back across the saddle at the
-   // second vane. Pull the stone below the turf there.
-   const inset=5.2*smooth(94,104,s)*smooth(128,118,s)
-   const top=max(-7,h-drop-4*(1-full)-inset)
-   rows.push(profile(s,-v,h,-lip,top,-foot,full,.64+.71*inset+4*(1-full)))
-   if(s===62)break
-   const step=1
-   s=min(s+step,62)
- }
- return faceStrip(land,rows,true)
-}
-
-// Both coasts use the same broken limestone beds and tidal ledges.
-// Profile depth decreases toward the sea in each local frame.
+// Profile depth decreases toward the sea.
 function profile(s,z,h,lip,top,foot,full,inset){
    const x=-s,flute=sin(s*.67)+.65*cos(s*1.83)+.42*sin(s*2.84)
    const depth=lip-foot
@@ -93,32 +64,23 @@ function profile(s,z,h,lip,top,foot,full,inset){
    ]
 }
 
-function faceStrip(land,profiles,channel){
- const index=[],side=channel?-1:1
- const rows=profiles.map((row,i)=>{
-   if(i)for(let k=-profiles[i-1][0][0];k< -row[0][0];k++)index[k]=i
-   if(!channel)return row
-   return row.map(([x,y,z])=>{
-     const [X,Z]=onPlains(x,-z)
-     return [X,y,Z]
-   })
- })
+function faceStrip(land,rows){
+ const index=[]
+ for(let i=1;i<rows.length;i++)for(let k=-rows[i-1][0][0];k< -rows[i][0][0];k++)index[k]=i
 
  let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity
  for(const row of rows)for(const [x,,z] of row){
    west=min(west,x);east=max(east,x);north=min(north,z);south=max(south,z)
  }
 
- // Find the pair of columns in the survey, then sample the two actual
- // triangles in world space. Linear interpolation in survey coordinates
- // would leave gaps at the bend, where the columns are not parallel.
+ // Sample the same two world-space triangles used for drawing.
  function ground(x,z){
    const base=land(x,z)
    if(x<west||x>east||z<north||z>south)return base
-   const i=index[floor(channel?-survey(x,z)[0]:-x)]
+   const i=index[floor(-x)]
    if(!i)return base
    const a=rows[i-1],b=rows[i]
-   const area=(p,q)=>side*((q[0]-p[0])*(z-p[2])-(q[2]-p[2])*(x-p[0]))
+   const area=(p,q)=>(q[0]-p[0])*(z-p[2])-(q[2]-p[2])*(x-p[0])
    let upper=area(a[0],b[0])
    if(upper<0)return base
    for(let j=1;j<a.length;j++){
@@ -142,12 +104,12 @@ function faceStrip(land,profiles,channel){
      const b=rows[i]
      tide.push(b[7]);inside.push(b[0])
      if(!i)continue
-     const a=rows[i-1],prev=profiles[i-1],next=profiles[i],s=-next[0][0]
+     const a=rows[i-1],s=-b[0][0]
      const fold=sin(.41*s)+.6*cos(1.06*s)
      const grey=fold>.97?0x848174:fold>.12?0x736f63:fold<-.86?0x50595b:0x636561
      for(let j=1;j<b.length;j++){
        const p=a[j-1],q=b[j-1],r=b[j],t=a[j]
-       const dx=prev[0][0]-next[0][0],dz=(prev[j-1][2]-next[j-1][2]+prev[j][2]-next[j][2])*.5
+       const dx=p[0]-q[0],dz=(p[2]-q[2]+t[2]-r[2])*.5
        const sun=1+.42*dz/Math.hypot(dx,dz)+.085*sin(s*.83)
        const stone=j<3?0x828159:j===4||j===6?0x76776d:j>6?0x4b5959:grey
        const k=j<3 ? .79+.09*fold+.16*sun : sun

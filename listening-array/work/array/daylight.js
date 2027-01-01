@@ -128,7 +128,7 @@ function paintedSurfaces(scene,solar,lampPower){
      halos.set(m,m.opacity)
      return
    }
-   if(m.isMeshBasicMaterial&&m.side===T.DoubleSide&&m.vertexColors){
+   if(m.isMeshBasicMaterial&&m.vertexColors&&(m.side===T.DoubleSide||m.userData.painted)){
      if(!m.transparent)painted.set(m,m.color.clone())
      else if(m.blending===T.AdditiveBlending)shafts.push(m)
    }

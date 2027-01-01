@@ -79,7 +79,22 @@ function route(){
    go(189,-395);basin(189,-384,[[189.66,-385.62],[187.04,-381.84],[190.44,-381.17]])
    go(189,-395);go(205,-395);basin(205,-400.64,[[205.64,-399.4],[203.75,-401.41],[206.33,-402.27]])
    go(205,-389);go(221,-389,0)
-   results.push({hz,frames,conservatory:true,tankLoop:true,clearExit:true,gallery:true,dryBaths:true,puddles:true})
+   // Cross the old invisible wall east of the pine, then walk the filled
+   // bank both ways and step onto the exposed part of the rock.
+   const bank=(x,z)=>{
+     const y=qa.ground(x,z)
+     check(y>=0,'hole behind baths at '+[x,z])
+     go(x,z,y,.14)
+   }
+   bank(223,-399)
+   const eye=p.clone().set(223,2.1,-399),east=p.clone().set(1,0,0)
+   for(const pad of [false,true])check(qa.range(eye,east,14,pad)===14,'blocked shot or camera above grass')
+   bank(230,-399);bank(228,-404);bank(229,-414);bank(228,-417);bank(228,-410)
+   const rock=p.clone().set(234,3,-410),down=p.clone().set(0,-1,0)
+   const y=rock.y-qa.range(rock,down,6)
+   check(y>.45&&y<.8,'missing limestone surface')
+   go(234,-410,y,.04);bank(228,-410);bank(223,-399)
+   results.push({hz,frames,conservatory:true,tankLoop:true,clearExit:true,gallery:true,dryBaths:true,puddles:true,bathBank:true})
  }
  return results
 }

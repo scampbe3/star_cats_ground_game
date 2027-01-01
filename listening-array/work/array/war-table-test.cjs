@@ -92,9 +92,24 @@ function visit(){
      check(abs(sideHit(15.48,26)-17.883)<.01,'side pipe height '+s)
      check(abs(qa.range(vec(s*12,15.48,30),towardWall)-5.388)<.01,'back pipe height '+s)
    }
-   // Approach the console from the landing, then take each stair around
-   // the clipped shoulders. The rail stops the player, not shots above it.
+   // Meet the sloped chair back, then reach the desk past each arm.
    walk(0,21.5,2.66,true)
+   g.yaw=0;qa.keys.KeyW=true;tick(.65);qa.keys.KeyW=false;tick(.25)
+   check(p.z>20.69&&p.z<20.87&&g.grounded,'walked through command chair')
+   const forward=vec(0,0,-1),eye=vec(0,4.16,22)
+   const hit=qa.range(eye,forward,6)
+   check(hit>1.6&&hit<1.72&&qa.range(eye,forward,6,true)<hit,'chair back hit')
+   check(qa.range(vec(.54,5.54,22),forward,4)===4,'shot above cut shoulder')
+   check(abs(qa.ground(0,19.48)-3.37)<.01,'chair cushion')
+   for(const s of [-1,1]){
+     check(abs(qa.ground(s*.724,19.18)-3.686)<.01,'chair arm')
+     check(qa.range(vec(s*.724,2.9,20.45),forward,1.85)===1.85,'blocked below armrest')
+     const baseHit=y=>1-qa.range(vec(s,y,19.55),vec(-s,0,0),1)
+     check(abs(baseHit(2.71)-.493)<.005&&abs(baseHit(2.98)-.543)<.005,'chair base taper')
+     check(qa.range(vec(s*1.5,4,22),forward,5)===5,'blocked chair aisle')
+   }
+   walk(-1.85,21.3,2.66)
+   walk(-1.85,17.65,2.66)
    walk(0,16.8,2.66)
    g.yaw=0;qa.keys.KeyW=true;tick(.65);qa.keys.KeyW=false;tick(.25)
    check(p.z>16.35&&p.z<16.55&&g.grounded&&abs(p.y-2.66)<.01,'command console collision')
@@ -110,7 +125,8 @@ function visit(){
      walk(s*7,9,0,true)
      if(s<0){
        walk(s*7,22,2.66,true)
-       walk(0,21.5,2.66)
+       walk(1.85,21.5,2.66)
+       walk(1.85,17.65,2.66)
        walk(0,17.58,2.66)
      }
    }

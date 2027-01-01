@@ -10,6 +10,7 @@ export const crossings=[1348,1850]
 export const cableLane=8.1
 const faultS=crossings[1]
 export const plainY=7,plainStart=faultS+30,apronStart=plainStart+345
+export const plainCentre=-31,plainHalfWidth=139
 export const homesteadS=apronStart-35,homesteadT=-116,farmYaw=-Math.PI/4
 // Survey the buildings, pads and access track in one frame about the pump.
 const farmC=cos(farmYaw),farmS=sin(farmYaw)
@@ -271,7 +272,23 @@ function coastalMesa(s,t,y,g){
  const fold=s+.35*t+2*sin(.16*t)+.49*g
  const cut=smooth(.3,1,sin(.18*fold)+.33*cos(.41*s))
  const bed=35+3*sin(.126*s)+1.45*cos(.34*s)+.73*g+10*smooth(1249,1287,s)-6*cut
- const lower=mix(bank,max(bed,32),smooth(-.41,.63,d))
+ // Above the high road the mesa cuts diagonally across the metre grid.
+ // Stagger the foot, steep face and weathered lip so a single row of
+ // triangles doesn't carry the entire rise beside Volt's cave.
+ const worn=smooth(1236,1257,s)*smooth(1289,1280,s)
+ let rise=smooth(-.41,.63,d)
+ if(worn&&d<11){
+   const along=.72*(s-1271)-.46*(t+82)
+   const rib=1.35*sin(.34*along)+.64*cos(.67*along+.3)
+   const spur=smooth(-.72,.87,cos(.23*along+.92)+.34*sin(.53*along))
+   const toe=smooth(-5.8,-1.4,d+1.63*spur+.71*rib)
+   const depth=1.27+1.21*smooth(15,24,bed-bank)
+   const seam=d+.53*rib+.38*spur+.44*g+.51*sin(.4*s+.19*t)
+   const cliff=smooth(-depth,depth,seam)
+   const crown=smooth(-1.5,5.6,seam-1.26*spur)
+   rise=mix(rise,(.14+.09*spur)*toe+(.5-.09*spur)*cliff+.36*crown,worn)
+ }
+ const lower=mix(bank,max(bed,32),rise)
  const upper=d-6*sin(.091*s)+3*cos(.28*s+.1*t)-7*cut
  const peak=8*smooth(1171,1140,s)+6*smooth(1260,1225,s)
  const cap=6.1*smooth(3,8,upper)+(9+peak-4*cut)*smooth(14,21,upper+2*g)
@@ -536,7 +553,7 @@ function canyons(s,t,g){
  return mix(surface,min(surface,bed),toe*slope*smooth(1561,1558,s))
 }
 function dustPlain(s,t,g){
- const bank=smooth(139,218,abs(t+31))*smooth(apronStart+80,apronStart-60,s)
+ const bank=smooth(plainHalfWidth,218,abs(t-plainCentre))*smooth(apronStart+80,apronStart-60,s)
  const dune=sin(.039*s+.063*t+.8*sin(.034*t))+.54*sin(.077*s+.036*t)
  const distance=abs(t-highRoad(s))
  const lee=smooth(9,25,distance)

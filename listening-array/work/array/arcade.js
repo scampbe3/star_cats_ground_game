@@ -43,8 +43,7 @@ export function arcade(solid,k,ivy){
  const box=(x,y,z,w,h,d,c,m='wall')=>slab(x-w/2,x+w/2,y,y+h,z-d/2,z+d/2,c,m)
  const rod=(x,z,b,t,r,c=iron,m='iron',n=6)=>beam([x,b,z],[x,t,z],r,c,m,n,r>=.097)
  const spin=turned(k)
- function festoon(x,z,Z,y,Y,sag,n){
-   const p=(u,d=0)=>[x,y+(Y-y)*u-4*sag*u*(1-u)+d,z+(Z-z)*u]
+ function festoon(p,n){
    for(let i=0;i<n;i++){
      const u=(i+.45)/n,[a,b,c]=p(u)
      line([p(i/n),p(u),p((i+1)/n)],.024,coal)
@@ -123,9 +122,21 @@ export function arcade(solid,k,ivy){
    box(18.207,6.572,z+.073,.036,.118,.04,iron,'iron')
    for(let n=0;n<2;n++)box(18.208,h+.052+n*.055,z+.12,.01,.022,n?.064:.093,rust,'iron')
  }
- festoon(18.04,-219.17,-205.06,10.82,9.1,1.67,12)
- festoon(18.04,-205.06,-191.84,9.1,10.33,1.5,10)
+ for(const [z,Z,y,Y,sag,n] of [[-219.17,-205.06,10.82,9.1,1.67,12],[-205.06,-191.84,9.1,10.33,1.5,10]])
+   festoon(u=>[18.04,y+(Y-y)*u-4*sag*u*(1-u),z+(Z-z)*u],n)
  for(const z of [-219.17,-205.06,-191.84])beam([18.03,z<-210?10.82:z<-200?9.1:10.33,z],[18.56,z<-210?10.82:z<-200?9.1:10.33,z],.057,iron)
+ // Bow over the laundry, from the window sill to a short drop bracket
+ // under the gallery, offset along the deck from the clothesline post.
+ const sill=[1.48,14.26,-239.43],hook=[18.16,12.78,-221.47]
+ beam([sill[0],sill[1],-239.72],sill,.057,iron)
+ rod(hook[0],hook[2],hook[1]-.04,13.3,.05,iron)
+ rod(hook[0],hook[2],13.18,13.28,.11,rust)
+ festoon(t=>{
+   // Space the sockets more closely in parameter space at the steeper end.
+   const u=t+.12*sin(PI*t),bow=sin(PI*u)
+   return [sill[0]+(hook[0]-sill[0])*u,sill[1]+(hook[1]-sill[1])*u-1.99*bow,
+     sill[2]+(hook[2]-sill[2])*u-3.93*bow]
+ },20)
  for(const z of [-210.87,-205.7]){
    beam([18.22,6.52,z],[19.17,7.26,z],.048,bamboo)
    beam([18.22,7.18,z],[23.29,8.11,z],.067,rust)

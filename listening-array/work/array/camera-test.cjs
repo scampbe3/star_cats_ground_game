@@ -126,12 +126,13 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
    p.set(0,1.4,-8);shot('shotgun','open')
    middleClick();shot('aim','zoom',1)
    middleClick();shot('release aim','open',1)
-   // The right-side grip crosses the sightline before the mane does.
-   for(const x of [-2.6,-2.7,-2.8,-3.2,-3.6,-3.85,-4.1,-4.2,-4.5,-4.8,-5.04]){
+   // Back up to Clock Hall's west wall between the ribs. The right-side
+   // grip crosses the sightline before the mane does.
+   for(const gap of [2.9,2.8,2.7,2.3,1.9,1.65,1.4,1.3,1,.7,.46]){
     const prior=g.heroOpacity
-    p.x=x;shot('wall '+x,x<=-4.5?'close':'transition')
+    p.set(-15+gap,1.4,-6.5);shot('wall '+gap,gap<=1?'close':'transition')
     check(g.heroOpacity<=prior,'fade reversed while backing up')
-    if(x===-4.2){
+    if(gap===1.3){
      middleClick();shot('aim beside hilt','transition')
      check(g.aim===1,'aim beside hilt not engaged')
      middleClick()
@@ -203,7 +204,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
    // Check props that share geometry batches with solid architecture,
    // including the rotated town and the below-sea-level docks.
    for(const [name,x,y,z,dx,dz] of [
-     ['reader',-12.29,5.39,-52.9,1,0],['cloud pine',-10,1.03,-166.15,0,1],
+     ['middle tree',-7.36,3,-39.76,1,0],['cloud pine',-10,1.03,-166.15,0,1],
      ['arcade stand',20.75,5.5,-208.08,1,0],['quay leg',-185,5.5,-280,-1,0],
      ['dock hoist',-213.72,-11.3,-228.94,1,0],['greenhouse',103.62,1.62,-429.14,1,0],
      ['lookout gauge',239.98,19.18,-506.53,0,-1],['town lamp',-258.6,8.95,384.2,0,-1],
@@ -450,7 +451,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
     }
     key('Digit1');tick(.31);key('Digit1');tick(.4)
     check(!sling.children.length&&grip.parent===sheath&&!edge.visible,'Interrupted exchange left a duplicate')
-    // X parks either primary, keeps its selection, and frees both hands.
+    // X parks either primary. A left press draws it without attacking.
     for(const primary of [0,1]){
       const state=qa.state.g,ammo=state.ammo
       key('KeyX');tick(.7)
@@ -458,10 +459,11 @@ const path=require('node:path'),{pathToFileURL}=require('node:url')
         grip.parent===sheath&&!edge.visible&&!player.gun.visible,'Failed to stow primary '+primary)
       for(const arm of ['L','R'])check(height('hand'+arm)<height('arm'+arm)-.32,'Raised empty hand')
       middleClick()
+      check(state.holstered&&!state.block&&!state.aim,'Middle click drew a stowed primary')
       for(const type of ['mousedown','mouseup'])renderer.domElement.dispatchEvent(new MouseEvent(type,{button:0,bubbles:true}))
-      tick(.2)
-      check(!state.slash&&!state.block&&!state.trigger&&!state.aim&&state.ammo===ammo,'Used a stowed weapon')
-      key('KeyX');tick(.7)
+      check(!state.holstered&&!state.trigger&&!state.taps.length,'Draw click queued an attack')
+      tick(.7)
+      check(!state.slash&&!state.block&&!state.trigger&&!state.aim&&state.ammo===ammo,'Attacked while drawing')
       check(!state.holstered&&state.primary===primary&&state.ammo===ammo&&player.gun.visible&&
         edge.visible===!!primary&&(sling.children.length>0)===!!primary,'Failed to redraw selected primary')
       key('KeyX');tick(.49);key('KeyX');tick(.7)

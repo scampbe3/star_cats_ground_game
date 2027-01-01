@@ -1,4 +1,4 @@
-import {salvageLog,stairFeed} from './salvage-log.js'
+import {salvageLog,stairFeed,loftProp} from './salvage-log.js'
 import {foreground} from './foreground.js'
 import * as T from 'three'
 import {incline} from './incline.js'
@@ -368,12 +368,19 @@ function pool(scene,k){
    shaft(x,z,-6,-5.4,r()*.71+.09,.0032+r()**5*.0201)
  }
  const split=indices.length
- for(const [x,y,z,w,c] of [[12.94,3.78,208.5,1.46,[.57,.27,.08]],[12.9,3.484,208.5,1.36,[.18,.056,.009]]]){
-   const center=pt([x,y,z],c)
-   for(let j=0;j<21;j++){
-     const q=a=>[x+w*cos(a),y+(w>1.4?w*sin(a):0),z+(w>1.4?0:w*sin(a))]
-     indices.push(center,pt(q(2*PI*j/21),dim),pt(q(2*PI*(j+1)/21),dim))
+ // A soft halo around the lantern glass. Keep the disc facing the
+ // camera so it never turns into a bright line along the approach.
+ const lens=[12.94,3.8,208.5],center=pt(lens,[.46,.189,.035])
+ let inner
+ for(const radius of [.2,.39,.62,.9,1.19]){
+   const power=.33*Math.exp(-4.9*radius*radius),start=vert.length/3
+   for(let j=0;j<24;j++){
+     const a=PI*j/12,i=start+j,n=start+(j+1)%24
+     pt([lens[0]+radius*cos(a),lens[1]+radius*sin(a),lens[2]],[power,.39*power,.096*power])
+     if(inner===undefined)indices.push(center,i,n)
+     else indices.push(i-24,i,n,i-24,n,n-24)
    }
+   inner=start
  }
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(vert,3))
@@ -382,6 +389,12 @@ function pool(scene,k){
  const glow=new T.MeshBasicMaterial({vertexColors:true,depthWrite:false,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,fog:false})
  glow.forceSinglePass=true
  const halo=glow.clone()
+ halo.onBeforeCompile=shader=>{
+   shader.uniforms.lens={value:new T.Vector3(...lens)}
+   shader.vertexShader='uniform vec3 lens;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     vec3 transformed=lens+(position-lens)*mat3(modelViewMatrix);
+   `)
+ }
  k.lampHalo(halo)
  geo.addGroup(0,split,0)
  geo.addGroup(split,indices.length-split,1)
@@ -422,29 +435,132 @@ function station({group,slab,beam,line,face,mul},ivy){
  }
  // Small refuge just past the sealed panel door.
  foreground(()=>{
-   const x=12.94
-   slab(12.3,13.56,3.07,3.21,209.28,212.13,0x8f7960,'wall')
-   slab(12.39,13.56,3.21,3.29,209.41,212.11,0xbfb392,'wall')
-   for(const u of [12.46,13.38]){
-     beam([u,2.6,209.54],[u,3.08,210.32],.061,steel)
-     beam([u,2.6,210.32],[u,3.08,209.54],.061,iron)
-     beam([u,2.6,211.41],[u,3.08,211.99],.061,steel)
-     beam([u,2.6,211.99],[u,3.08,211.41],.061,iron)
+   const prior=group('exchangeRefuge')
+   const brass=0xe1a95c,navy=0x263844,teal=0x31727a,linen=0xffe2b4
+   const rod=(a,b,r,c,n=8)=>beam(a,b,r,c,'prop',n,true)
+   // A narrow pair of rings gives the mattress its piping and the
+   // drum its rolled steel seams.
+   function loft(rings,point,n=16){
+     loftProp(face,rings.map(([y,r,c,m])=>[Array.from({length:n},(_,i)=>point(i*2*PI/n,y,r)),c,m]))
    }
-   slab(12.45,13.42,3.29,3.47,209.46,209.97,cloud)
-   slab(12.14,13.56,3.29,3.37,210.5,211.98,iron,'wall')
-   slab(12.14,12.27,2.83,3.37,210.5,211.98,iron,'wall')
-   for(const z of [210.63,210.79,211.63]){
-     slab(12.11,13.58,3.37,3.38,z,z+.07,bone)
-     slab(12.11,12.15,2.84,3.37,z,z+.07,bone)
+
+   // Scissor legs fold under the two side rails, with a brass pin at
+   // each crossing. The rubber shoes reach the deck below the canvas.
+   for(const e of [-1,1]){
+     const x=12.92+e*.55
+     rod([x,3.1,209.28],[x,3.1,212.11],.052,navy)
+     for(const z of [209.88,211.5]){
+       for(const d of [-1,1]){
+         const foot=[x+d*.034,2.636,z+d*.34]
+         rod(foot,[foot[0],3.105,z-d*.34],.034,0x6f8586)
+         rod([foot[0]-.066,2.649,foot[2]],[foot[0]+.066,2.649,foot[2]],.048,navy)
+       }
+       rod([x-.08,2.871,z],[x+.08,2.871,z],.06,brass)
+       rod([x+.08*e,2.871,z],[x+.09*e,2.871,z],.029,navy)
+     }
    }
-   slab(12.46,13.52,2.6,3.44,208,209.05,0x6f5244,'wall')
-   slab(12.38,13.59,3.36,3.46,207.92,209.11,iron)
-   for(const t of [208.18,208.76])slab(12.44,13.54,2.6,3.49,t,t+.099,coal,'iron')
-   const pole=(y,Y,r,c,m='iron')=>beam([x,y,208.5],[x,Y,208.5],r,c,m,10)
-   pole(3.49,3.61,.206,coal);pole(3.61,3.98,.16,0xffba32,'lamp');pole(3.98,4.06,.211,iron)
-   pole(4.06,4.13,.118,coal)
-   for(const d of [-1,1])line([[x,3.51,208.5+.181*d],[x,4.11,208.5+.18*d],[x,4.26,208.5]],.028,black)
+   for(const z of [209.34,212.05])rod([12.37,3.1,z],[13.47,3.1,z],.043,brass)
+   const soft=(v,p)=>Math.sign(v)*Math.pow(abs(v),p)
+   loft([[3.098,.91,0x816044],[3.145,.99,0xb59267],[3.215,1,0xd0ae81],
+     [3.235,1.006,linen],[3.27,.925,0xd4b790],[3.28,.75,0xecd2ab]],
+     (a,y,r)=>[12.92+.635*r*soft(cos(a),.32),y,210.695+1.416*r*soft(sin(a),.32)],24)
+   // Offset the pillow and pinch the seam between the two padded faces.
+   loft([[3.268,.61,0xa88c68],[3.327,.93,0xdcbc89],[3.348,1,linen],
+     [3.369,.943,0xe5c595],[3.448,.77,linen],[3.486,.39,0xffedcd]],(a,y,r)=>{
+     const u=.532*r*soft(cos(a),.51),v=.342*r*soft(sin(a),.52)
+     return [12.94+u-.13*v,y+.021*r*sin(3*a)+.012*r*cos(6*a),209.79+v+.13*u]
+   },20)
+
+   // The blanket follows the mattress, then hangs over the near rail.
+   // Warp both the hem and the woven stripes with the same folds.
+   const wrap=[[-.74,2.86],[-.716,3.05],[-.695,3.21],[-.66,3.286],[-.59,3.327],
+     [-.48,3.339],[-.3,3.344],[-.13,3.346],[.05,3.346],[.23,3.346],[.39,3.343],
+     [.54,3.335],[.619,3.302],[.666,3.243],[.679,3.136]]
+   function throwPoint([x,y],v){
+     const fall=max(0,3.31-y),wave=sin(18*v+2*x)+.48*sin(33*v-3*x)
+     return [12.92+x+fall*(.14*wave-.026),
+       y+.026*wave+.012*cos(9*x-6*v)+fall*(.24*cos(7*v)+.18*v)+.044*max(0,1-10*abs(v-.089)),
+       210.35+1.669*v+.12*x+.049*sin(6*x+v*2)]
+   }
+   const rows=[0,.023,.056,.089,.114,.142,.174,.204,.254,.31,.378,.44,.51,.58,.65,.71,.772,.8,.85,.873,.9,.95,.978,1]
+   const bands=new Map([[.023,navy],[.089,brass],[.114,linen],[.174,linen],[.772,linen],[.8,brass],[.85,linen],[1,navy]])
+   let prev
+   for(const v of rows){
+     const row=wrap.map(p=>throwPoint(p,v))
+     if(prev)for(let i=1;i<row.length;i++){
+       const q=[prev[i-1],row[i-1],row[i],prev[i]]
+       const tone=bands.get(v)??0x277f7a
+       face(q,mul(tone,.93+.1*sin(18*v+2*wrap[i][0])),'prop')
+       if(i<5||i>11)face(q.reverse(),mul(tone,.58),'prop')
+     }
+     prev=row
+   }
+   // Short tassels follow the low edge of the throw, in uneven pairs.
+   for(let i=0;i<33;i++){
+     const v=(i+.5)/33,[x,y,z]=throwPoint(wrap[0],v),h=.056+.019*sin(i*3.7)
+     for(const d of [-1,1])beam([x,y+.008,z],[x-.017+.012*cos(i),y-h,z+.012*d+.019*sin(i)],.009,
+       v<.2||v>.75?linen:0x48938a,'prop')
+   }
+
+   // A light cord tied to the handrail carries three snapshots from
+   // the coast. Each print hangs from one clip at a slightly different tilt.
+   const cord=f=>[13.87-.072*sin(PI*f),4.87+.22*f-1.62*f*(1-f),209.04+3.57*f]
+   for(const f of [0,1]){
+     const [x,y,z]=cord(f)
+     rod([x,3.08,z],[x,y+.08,z],.029,navy)
+     for(const h of [3.665,y])rod([x-.026,h,z],[14.06,h,z],.052,brass)
+   }
+   line(Array.from({length:17},(_,i)=>cord(i/16)),.012,0xb68556,'prop',6)
+   for(const [f,a,w,sky,sea] of [[.22,-.11,.35,0xe99b6c,0x406c80],[.42,.13,.42,0x91c8c9,0x246178],[.73,-.16,.33,0xf7c46e,0x8b5455]]){
+     const [x,y,z]=cord(f)
+     const q=(u,v,d=0)=>[x-d-.036*v,y+w*(u*sin(a)-v*cos(a)),z+w*(u*cos(a)+v*sin(a))]
+     const strip=(l,r,t,b,d,c)=>face([q(l,t,d),q(l,b,d),q(r,b,d),q(r,t,d)],c,'prop')
+     strip(-.5,.5,0,1.06,.003,linen)
+     face([q(-.5,0),q(.5,0),q(.5,1.06),q(-.5,1.06)],0xb38f64,'prop')
+     strip(-.425,.425,.075,.64,.005,sky)
+     strip(-.425,.425,.64,.895,.005,sea)
+     if(f<.3){
+       rod(q(.18,.36,.006),q(.18,.36,.01),.056,0xffedb7,10)
+       strip(-.22,-.121,.284,.616,.009,linen)
+       strip(-.25,-.092,.244,.297,.012,0xb43c29)
+       strip(-.22,-.121,.398,.46,.012,0xb43c29)
+       face([q(-.425,.5,.013),q(-.425,.71,.013),q(.08,.71,.013),q(-.125,.56,.013)],navy,'prop')
+     }else if(f<.6){
+       for(const u of [-.25,.02])face([q(u-.167,.67,.009),q(u+.293,.67,.009),q(u,.24,.009)],navy,'prop')
+       strip(-.19,.02,.745,.771,.009,linen)
+       strip(.124,.332,.27,.327,.009,linen)
+     }else{
+       rod(q(-.136,.49,.006),q(-.136,.49,.01),.073,0xffeb9f,12)
+       strip(.19,.225,.39,.7,.011,navy)
+       for(const v of [.44,.33])face([q(.05,v+.13,.012),q(.37,v+.13,.012),q(.203,v-.127,.012)],navy,'prop')
+       strip(-.23,-.04,.73,.756,.012,linen)
+     }
+     rod(q(0,-.087,.026),q(0,.128,.026),.022,brass,4)
+   }
+
+   // A retired buoy drum doubles as a nightstand. Its raised rim
+   // catches the light around the caged storm lantern.
+   const axis=(a,y,r)=>[12.94+r*cos(a),y,208.5+r*sin(a)]
+   loft([[2.602,.482,navy],[2.66,.515,navy],[2.674,.489,0x6c9891],
+     [2.795,.489,teal],[2.815,.516,navy],[2.856,.516,0x517978],[2.872,.489,0x77a29b],
+     [3.05,.489,teal],[3.119,.489,0xcf813d],[3.14,.489,linen],[3.201,.489,teal],
+     [3.213,.512,navy],[3.244,.512,0x517978],[3.257,.489,0x77a29b],[3.405,.489,teal],
+     [3.418,.515,navy],[3.455,.515,brass],[3.465,.477,0xf7c275],
+     [3.44,.462,navy],[3.44,.39,0x467579]],axis,20)
+   loft([[3.44,.196,navy],[3.49,.222,navy],[3.523,.201,brass],[3.584,.149,navy],
+     [3.608,.189,brass],[3.63,.149,0xffcb68],[3.696,.167,0xffb244,'lit'],
+     [3.955,.141,0xffe599,'lit'],[3.974,.217,navy],[4.006,.226,brass],
+     [4.075,.126,navy],[4.115,.103,0x8f5331],[4.135,.121,brass]],axis)
+   for(let j=0;j<5;j++){
+     const a=j*2*PI/5+.36
+     rod(axis(a,3.594,.181),axis(a,3.984,.19),.015,navy,6)
+   }
+   const handle=Array.from({length:11},(_,i)=>{
+     const a=i*PI/10
+     return [12.94+.09*cos(a),3.995+.29*sin(a),208.5+.205*cos(a)]
+   })
+   line(handle,.018,brass,'prop',6)
+   group(prior)
  })
  // Broken steel grating and windblown leaves at the flood mark.
  for(const z of [207.21,213.02]){
@@ -452,10 +568,20 @@ function station({group,slab,beam,line,face,mul},ivy){
    for(let i=0;i<11;i++)slab(8.25,9.76,2.625,2.633,z+.105*i,z+.048+.105*i,steel,'iron')
    for(let i=0;i<6;i++)slab(8.34+.254*i,8.39+.254*i,2.626,2.634,z,z+1.16,iron,'iron')
  }
- const r=dice(210)
+ // Dry leaves collect around the grates. The crease casts one half
+ // into shade and the curled tips lift just clear of the slats.
+ const r=dice(210),leaf=dice(89)
  for(let i=0;i<37;i++){
    const p=8.24+r()*5.49,z=207+r()*7.8
-   face([[p,2.636,z],[p+.14,2.641,z+.066],[p+.13,2.651,z-.17]],i%2?red:gold,'lit')
+   const a=leaf()*2*PI,w=.046+.065*leaf(),c=[0xc65324,0xe79029,0x9d3822,0xcf903f][i%4]
+   const y=p<9.8&&(z<208.42||z>213&&z<214.23)?2.635:2.614
+   const q=(u,v,h)=>[p+w*(u*cos(a)-v*sin(a)),y+w*h,z+w*(u*sin(a)+v*cos(a))]
+   const tail=q(-1,0,.1),tip=q(1.15,.04,.27),mid=q(-.06,0,0)
+   for(const side of [-1,1]){
+     const wing=q(-.23,side*.47,.17)
+     const blade=[wing,tail,mid,tip]
+     face(side>0?blade.reverse():blade,mul(c,side>0?1:.72),'prop')
+   }
  }
  // A sliver of living crimson hanging through a gap in the beam.
  const stem=[[20.74,7.22,210.4],[16.42,9.79,209.5],[13.02,10.87,210.74],[9.3,10.53,211.06],[6.15,11.55,210.4]]

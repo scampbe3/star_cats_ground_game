@@ -4,7 +4,12 @@ import {fabric} from './fabric.js'
 import {mountCrane} from './gate-crane.js'
 import {shoreLight} from './clock-hall/light.js'
 import {station} from './clock-hall/station.js'
+import {shadeArenaStairs} from './arena-stair-details.js'
+import {stationShade} from './station-shade.js'
 import {harborLight} from './harbor-light.js'
+import {tapLight} from './tap-light.js'
+import {runRotor} from './tap-drive.js'
+import {courtLight} from './court-rooms/light.js'
 import {weatherLight} from './weather-room.js'
 import {research,researchVisible} from './research.js'
 import {bluffDetails} from './bluff-details.js'
@@ -18,10 +23,12 @@ import {survey,townX,townZ,offsetX,offsetZ} from './plains-bend.js'
 import {longCommon} from './long-common.js'
 import {seedHouseLight} from './seed-house.js'
 import {rollingPlains} from './plains.js'
+import {forwardCamp} from './field-camp/camp.js'
 import {washWind} from './badlands-wind.js'
 import {farmPoint,farmYaw,terraceY} from './wastes-land.js'
 import {coast} from './coast.js'
 import {rockGrain} from './coast-air.js'
+import {seedStoneLight} from './seed-ledge.js'
 import {botany,vines} from './botany.js'
 import {ground,coastEdge,trailX} from './heights.js'
 
@@ -47,6 +54,7 @@ export function buildScene(scene,renderer){
  const updateIsland=research(null,kit,ivy,scene)
  const updateTide=tide(null,kit,ivy,scene)
  const updatePlains=rollingPlains(null,kit,scene)
+ const updateCamp=forwardCamp(scene)
  const wind=washWind(scene,rockMap)
  // The entire town lies past the bend. Keep prop batches, lights and
  // animated water in one rigid frame, and project ivy into the world atlas.
@@ -61,10 +69,14 @@ export function buildScene(scene,renderer){
  }
  const runs=kit.finish({deferFade:true})
  const slew=mountCrane(scene,runs)
+ const spinFan=runRotor(runs)
  const local=new Set(['plainHomes','plainMarket','plainPump','plainCommon'])
  for(const [m,k] of runs){
    if(local.has(k))village.add(m)
-   if(k.startsWith('clock')&&/-(iron|shell|wall)$/.test(m.name))m.material=weathered(m.material.clone(),m.name.endsWith('-iron'))
+   if(k==='lensStation')shadeArenaStairs(m)
+   if((k.startsWith('clock')||k==='cableStation'||k==='lensStation'||k==='plainRail')&&/-(iron|shell|wall)$/.test(m.name))
+     m.material=weathered(m.material.clone(),m.name.endsWith('-iron'))
+   if(k==='lensStation'||k==='cableStation')stationShade(m,k==='lensStation',sky.direct)
    if(k.startsWith('clock')&&k!=='clockRail'){
      if(m.name.endsWith('-floor'))m.material=m.material.clone()
      shoreLight(m,sky.direct)
@@ -84,7 +96,8 @@ export function buildScene(scene,renderer){
      m.material=weathered(m.material.clone(),m.name.endsWith('-iron'))
    }
    if(k==='plainSeedHouse'&&!m.name.endsWith('-lit'))seedHouseLight(m)
-   if(m.name==='plainSeedStone-wall'||m.name==='plainDesert-wall'||m.name==='plainMineRock-wall'||m.name==='plainDialSand-wall'){
+   if(m.name==='plainSeedStone-wall')seedStoneLight(m,rockMap)
+   else if(m.name==='plainDesert-wall'||m.name==='plainMineRock-wall'||m.name==='plainDialSand-wall'){
      m.material=new T.MeshLambertMaterial({map:rockMap,vertexColors:true})
      m.material.onBeforeCompile=shader=>{
        // Fabric UVs tile every six metres. Match the mesa projection.
@@ -95,6 +108,8 @@ export function buildScene(scene,renderer){
  }
  weatherLight(runs,sky.direct,sky.lampPower)
  harborLight(runs,sky.direct,scene)
+ tapLight(runs,sky,scene)
+ const updateBurner=courtLight(runs,sky,scene)
  // Decorate the final materials, including site-specific light and wear.
  fadeProps(runs)
  const lowerCoast=scene.children.filter(m=>m.userData.lowerCoast)
@@ -131,10 +146,13 @@ export function buildScene(scene,renderer){
     sunlight(minutes,cam.position)
     weather(t,cam)
     slew(t)
+    spinFan(t)
+    updateBurner(t)
     updateIsland(t,cam,visitor)
     updateDistrict(t,cam)
     updateTide(t,cam)
     updatePlains(t,cam)
+    updateCamp(t,cam)
     wind(t,cam)
     townCamera.position.set(townZ-z,y,x-townX)
     updateCommon(t,townCamera)
@@ -182,7 +200,8 @@ export function buildScene(scene,renderer){
        :k.startsWith('rain')?(z<-38||inland>.05||offshore)
        :k==='cableCellReserve'&&spareCell?false
        :k.startsWith('cableCell')?z< -108&&z> -378&&x<98
-       :k.startsWith('cable')||k.startsWith('tap')||k==='plaza'||k==='crossings'||k==='westCut'?z<-46||offshore
+       :k==='tapBooth'?Math.hypot(x+24,z+211)<115
+       :k.startsWith('cable')||k.startsWith('tap')||k==='plaza'||k==='crossings'||k.startsWith('westCut')?z<-46||offshore
        :k==='cloudRooms'?z<-48:k.startsWith('cloud')?z<70:true)
     }
     first=false

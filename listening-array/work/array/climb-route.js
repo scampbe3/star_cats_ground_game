@@ -1,3 +1,4 @@
+import {deckY} from './clock-hall/levels.js'
 import {inQuay,quayEntry,cradleEntry,berthsEntry} from './quay-plan.js'
 import {dockX,dockY,dockZ,inPit,spawnWall} from './dry-dock/plan.js'
 import {MathUtils} from 'three'
@@ -10,8 +11,10 @@ import {craneLadders} from './gate-crane.js'
 import {receiverLadder} from './receiver.js'
 import {fortLadders} from './badlands-sites.js'
 import {lookoutLadder} from './fort-tier.js'
+import {tapLadder} from './tap-plan.js'
+import {loftLadder} from './court-rooms/plan.js'
 import {poseLadder} from './ladder-pose.js'
-const ladders=[...gateLadders,...craneLadders,receiverLadder,...fortLadders,lookoutLadder]
+const ladders=[...gateLadders,...craneLadders,receiverLadder,...fortLadders,lookoutLadder,tapLadder,loftLadder]
 const {abs,min,max,atan2,sin,cos,PI}=Math
 const {lerp,smoothstep,clamp,damp}=MathUtils
 const turn=(a,b,u)=>a+atan2(sin(b-a),cos(b-a))*u
@@ -42,9 +45,9 @@ export function recover(g,p){
  // A fall off the severed rail drops into the sea. Recover on the
  // gallery only if Rose actually left the upper level.
  if(p.z>=-118&&p.z<=28&&p.x>0){
-   if(g.grounded&&p.y>-9)g.fromTram=p.y>=13.0
+   if(g.grounded&&p.y>-9)g.fromTram=p.y>=deckY-1.1
    if(p.y< -13.7){
-     if(g.fromTram){p.set(5,14,-57);return reset(g,p,14,-PI/2,.04)}
+     if(g.fromTram){p.set(5,deckY,-57);return reset(g,p,deckY,-PI/2,.04)}
      p.set(-1.5,1.4,-9);return reset(g,p,1.4,0,-.08)
    }
  }

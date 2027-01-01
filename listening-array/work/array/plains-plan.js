@@ -1,10 +1,12 @@
+import {gradeCamp} from './field-camp/plan.js'
 import {shoreRidge} from './shore-ridge.js'
+import {gradeRail,crossingX} from './market-rail-plan.js'
 import {rim,weight,pastureHeight,pastureEast,bendDistance} from './common-bend.js'
 import {townX,townZ} from './plains-bend.js'
 // West of the Tide Lens. The mesh and the walk solver share a metre grid
 // and the same diagonal, including the last row of the old headland.
 import {smooth,ridge,escarpment,channelShore,channelHill,passShoulder} from './plains-cliff.js'
-import {survey,turnedCell,downstream} from './plains-bend.js'
+import {onPlains,survey,turnedCell,downstream} from './plains-bend.js'
 import {pasture,wash,badlands} from './badlands-plan.js'
 import {margin,basin,sinkhole,collapsedBed} from './wastes-land.js'
 export {smooth}
@@ -30,9 +32,20 @@ export function track(x){
 // A narrow footpath leaves the second swale and follows the folds of
 // the north pasture, ending at the low tread of the seed house stairs.
 export const seedPorch={x:-179,z:-37.65}
+// From the upper landing round the west shoulder to the field path.
+// A lateral offset follows the tread's normal, so the outside edge
+// naturally takes a longer stride than the inside edge of the turn.
+export function seedStair(t,across=0){
+ const x=-3.7-.63*t-t*(1-t)*(11.75-7.2*t)
+ const slope=(-12.38+37.9*t-21.6*t*t)/8.4
+ const dx=across/Math.sqrt(1+slope*slope)
+ return [x+dx,1.15+8.4*t-slope*dx]
+}
 export function seedPathX(z){
- return seedPorch.x-4.33-5.48*smooth(-28,-16,z)+2.75*smooth(-16,-8,z)
-   -10.58*smooth(-8,8,z)+11.5*smooth(8,34,z)-12.3*smooth(34,55,z)+5.15*smooth(55,63,z)
+ // One shallow arc from the bottom step to the existing fork, leaving
+ // the lone pine on the uphill side of the path.
+ const t=max(0,min(1,(z+28.1)/91.1))
+ return seedPorch.x-4.33-8.96*t+16.6*t*(1-t)
 }
 export function seedTrail(x,z){
  if(x< -201||x> -179||z< -30||z>65)return 0
@@ -41,11 +54,26 @@ export function seedTrail(x,z){
  return smooth(1.66,.42,d+.1*sin(z*1.28+x)+.068*cos(x*2.7-z*.77))*smooth(65,63,z)*smooth(-30,-28,z)
 }
 
-// A shallow cut at the retaining wall leaves a level strip for the
-// harvest. Apply it in world space, after the westward survey bends.
+// Carry the ridge forward on either side of the cut. Both the meadow
+// mesh and the walking surface are sampled from this same stone bed.
+export function seedBed(x,z){
+ const u=x-seedPorch.x,v=z-seedPorch.z
+ if(u< -16||u>16||v< -11||v>10)return 0
+ const edge=v+.038*(u+.6)*(u+.6)+.37*sin(.84*u+.45*v)-1.5*smooth(-4,-9,u)
+ return smooth(16,9,abs(u))*smooth(8.6,4.7,edge)*smooth(-11,-8,v)
+}
 function seedSlope(x,z,y){
  const u=x-seedPorch.x,v=z-seedPorch.z
- const cut=smooth(-8,-5,u)*smooth(7,3.4,u)*smooth(.1,2.7,v)*smooth(11.3,9.4,v)
+ const bed=seedBed(x,z),q=v+.024*u*u+.37*sin(.69*u-.37*v)-2.4*smooth(-5,-9,u)-.95*smooth(4,7,u)
+ const shelf=14.22-.325*q-.99*smooth(-3.8,-2.8,q)-1.29*smooth(-.6,.66,q)
+   -.81*smooth(2.9,4.1,q)+.14*sin(1.64*u+.23*v)
+ const wall=seedStair(max(0,min(1,(v-1.15)/8.4)))[0]
+ const west=v<0?-3.4-1.05*smooth(-3,0,v):wall-1.28
+ const east=3.87+.75*sin(.61*v)
+ const wings=max(smooth(west+.25,west-1.35,u),smooth(east-.17,east+1.94,u))
+ const rock=bed*max(wings,smooth(-4.42,-5.35,v))
+ y+=rock*max(0,shelf-y)
+ const cut=smooth(west-1.02,west+.15,u)*smooth(6.8,3.72,u)*smooth(.1,2.7,v)*smooth(11.3,9.4,v)
  const bench=7.45-.109*(v-4)+.044*cos(u*1.08)
  return y+cut*(min(bench,y)-y)
 }
@@ -53,7 +81,13 @@ function seedSlope(x,z,y){
 export function avenue(Z){
  const dx=-240+track(-112-Z)
  const u=townX+track(townZ-Z)
- return dx+(u-dx)*smooth(171,352,Z)
+ const route=dx+(u-dx)*smooth(171,352,Z)
+ if(Z<=60||Z>=174)return route
+ // A long approach up the swale and a straight sightline through the
+ // span. Swing back towards the pasture well beyond the abutments.
+ const approach=crossingX+12.5*smooth(116,76,Z)
+   -5.6*smooth(128,150,Z)+16.4*smooth(150,184,Z)
+ return route+(approach-route)*smooth(60,75,Z)*smooth(174,160,Z)
 }
 export function plainRoad(X,Z){
  const turn=bendDistance(X,Z)
@@ -66,7 +100,12 @@ export function tread(x,z){
    return smooth(868,697,-x)*smooth(2.05,.4,r)
  }
  if(x>0||z< -10||z>55)return 0
- return smooth(0,-5,x)*smooth(-570,-515,x)*smooth(2.1,.34,abs(track(x)-z)+.19*sin(x*1.69+z*.48)+.14*cos(z*3-x))
+ let distance=abs(track(x)-z)
+ if(x< -196&&x> -287){
+   const [X,Z]=onPlains(x,z)
+   distance+=(abs(X-avenue(Z))-distance)*smooth(75,81,Z)*smooth(174,166,Z)
+ }
+ return smooth(0,-5,x)*smooth(-570,-515,x)*smooth(2.1,.34,distance+.19*sin(x*1.69+z*.48)+.14*cos(z*3-x))
 }
 export function inland(x,z,toe=escarpment(x),b=channelShore(x)){
  const d=lipX-x
@@ -147,10 +186,23 @@ export function makePlains(edgeHeight,landing){
        if(z<=93||x< -1068)old=height(x,z,x< -56?0:edgeHeight(max(16,j)))
      }
      field[n]=w?old+(pastureHeight(i,j,rim(i,j),landing)-old)*w:old
-     if(i>=-187&&i<=-172&&j>=-38&&j<=-26)field[n]=seedSlope(i,j,field[n])
+     if(i>=-195&&i<=-163&&j>=-49&&j<=-26)field[n]=seedSlope(i,j,field[n])
    }
  }
  shoreRidge(field,width,farX,north)
+ // Soften the last dip on the more direct approach. Keep the existing
+ // stair foot intact and feather the cut into the grass on either side.
+ for(let z=-27;z<7;z++){
+   const x=seedPathX(z)
+   const y=4.94+1.89*smooth(-20,-28,z)+2.28*smooth(-20,-5,z)-1.46*smooth(-5,7,z)
+   const blend=smooth(-28,-23,z)*smooth(7,-3,z)
+   for(let i=floor(x)-8;i<=x+8;i++){
+     const k=(z-north)*width+i-farX
+     field[k]+=(y-field[k])*blend*smooth(8,1.6,abs(i-x))
+   }
+ }
+ gradeRail(field,width,farX,north,avenue)
+ gradeCamp(field,width,farX,north)
  // Carve the dry shaft after the shoreline survey. A below-sea-level
  // sample during that pass would raise coastal cliffs around the wash.
  const r=Math.ceil(sinkhole.radius)

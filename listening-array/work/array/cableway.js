@@ -5,6 +5,8 @@ import {turned} from './court-props.js'
 import {stairCamp} from './stair-camp.js'
 import {incline} from './incline.js'
 import {cornerShop} from './corner-shop.js'
+import {courtRooms} from './court-rooms/index.js'
+import {cableStation} from './cable-station.js'
 
 const pale=0xf2e8d1,bone=0xdbcdb4,shade=0x9b8d78,ink=0x1b2428,steel=0x35444a
 const red=0xb7462a,oxide=0x7c4431,ochre=0xe3a756,black=0x121c22,cream=0xffe2a9
@@ -74,7 +76,8 @@ export function cableway(solid,k,ivy,scene){
  deck(-31,-28,8,-250,-248,3.95)
  deck(-6,44,8,-258,-240,3.95)
  deck(18,25,14,-225,-189)
- deck(25,34,14,-225,-219)
+ deck(25,35,14,-225,-219)
+ deck(25,28.5,14,-202,-198,13.51)
  flight(-18,4.25,-240,4,20,-1)
  // The north flight meets the bluff path at the exact datum of the
  // lower court. Its cheeks continue into the two short rail returns.
@@ -99,31 +102,33 @@ export function cableway(solid,k,ivy,scene){
    [-9.05,-250.15,-6,-250.15,8],[43.8,-245,43.8,-240.19,8],
    [-6,-257.73,-3,-257.73,8],[-5.88,-250,-5.88,-240.19,8],[-5.88,-240.19,16.5,-240.19,8],
    [23.5,-240.19,27.18,-240.19,8],[32.85,-240.19,43.8,-240.19,8],
-   [18.14,-189,18.14,-224.85,14],[24.86,-189,24.86,-219.14,14],[24.86,-219.14,33.9,-219.14,14],
-   [18.14,-224.85,27.19,-224.85,14],[32.81,-224.85,33.9,-224.85,14],[33.9,-219.14,33.9,-224.85,14]
+   [18.14,-189,18.14,-224.85,14],[24.86,-192.16,24.86,-198.14,14],[24.86,-201.86,24.86,-219.14,14],
+   [24.86,-201.86,28.5,-201.86,14],[24.86,-198.14,28.5,-198.14,14],[24.86,-219.14,35,-219.14,14],
+   [18.14,-224.85,27.19,-224.85,14],[32.81,-224.85,35,-224.85,14]
  ])rail(x,z,X,Z,y)
  // North flight, rear plant rooms, stair towers, high corner office.
  cornerShop(solid,k,ivy,deck,rail,volume)
  volume(-31,-28,4,12,-248,-229,steel,'wall')
  volume(-29,-24,4,12,-229,-225,bone)
- volume(-3,14,8,27.3,-258,-248,steel,'wall')
+ volume(-3,14,18.8,27.3,-258,-248,steel,'wall')
  volume(14,19,8,33,-258,-245,ink,'wall')
- volume(19,32.8,8,23.5,-258,-248,steel,'wall')
+ volume(19,32.8,17.51,23.5,-258,-248,steel,'wall')
  volume(33,44,8,29,-258,-245,shade,'wall')
- volume(35,44,4,24,-230,-189,steel,'wall')
- volume(32,35,4,31,-215,-208,ink,'wall')
+ volume(35,44,4,13.51,-230,-189,steel,'wall')
  volume(36,44,4,29,-240,-230,ink,'wall')
  solid?.(35.65,44,8,12.48,-240.48,-240)
  solid?.(35.39,36,4,20,-239.8,-230.1)
- for(const x of [23.54,32.29])solid?.(x,x+.36,8,12.4,-248,-245.6)
+ for(const x of [25.13,32.29])solid?.(x,x+.36,8,12.4,-248,-245.6)
  for(const z of [-226,-219.88,-204.55,-198.66,-192.65])solid?.(34.54,35,4,12,z-2.8,z+2.8)
- solid?.(31.05,32,4,30,-215.1,-208.5)
  solid?.(13.06,19.12,8,28,-245,-244.38)
  solid?.(-28,-27.54,4,10.5,-248,-229)
  solid?.(-24,-23.55,4,11.7,-229,-225)
  solid?.(-28.99,-24.01,4,11.7,-225,-224.55)
  foreground(()=>{
-   for(const x of [1,12.6])volume(x,x+1,8,23,-242,-240.8,pale)
+   for(const x of [1,12.6]){
+     volume(x,x+1,8,12.83,-242,-240.8,pale)
+     volume(x,x+1,18.8,21.1,-242,-240.8,pale)
+   }
    for(const z of [-219.7,-205.7,-192.5]){
      for(const x of [18.48,23.47])volume(x,x+1.02,4,13.26,z,z+1.3,pale)
    }
@@ -135,26 +140,18 @@ export function cableway(solid,k,ivy,scene){
  // Match both landings exactly. Sampling at mid-tread limits the error
  // between the inclined panel and boot contacts to five centimetres.
  for(let j=0;j<40;j++)solid?.(-11.8,-9.1,3.92,7.95-j*.1,-250+j*.3,-250+(j+1)*.3,{step:true})
- // Crew access under the transformer gallery. The lowest conductor
- // hangs below head height. Follow its actual catenary with short spans.
- const loop=(h,j,t)=>[h===25.3?23+t*9:5+t*9,h-.22*(1-t)-4*t*(1-t)*(.82+j*.63),-245.58]
- if(solid)for(let j=0;j<3;j++){
-   const r=.052+j*.013
-   for(let i=0;i<18;i++){
-     const [x,y,z]=loop(11.56,j,i/18),[X,Y]=loop(11.56,j,(i+1)/18)
-     solid(x-r,X+r,min(y,Y)-r,max(y,Y)+r,z-r,z+r,{noClimb:true})
-   }
- }
  if(solid)foreground(()=>arcade(solid))
+ courtRooms(solid,k,ivy,volume,deck,rail)
+ cableStation(solid,k,ivy)
  if(!k)return
  const {group,slab,face,beam,line,mul}=k
  let seed=544
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const both=(q,c,m='iron')=>{face(q,c,m);face([...q].reverse(),c,m)}
- const cable=(a,b,sag,r=.05,c=black)=>{
+ const cable=(a,b,sag,r=.05,c=black,segments=10)=>{
    const pts=[]
-   for(let i=0;i<=10;i++){
-     const t=i/10
+   for(let i=0;i<=segments;i++){
+     const t=i/segments
      pts.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-4*t*(1-t)*sag,a[2]+(b[2]-a[2])*t])
    }
    line(pts,r,c)
@@ -305,17 +302,15 @@ export function cableway(solid,k,ivy,scene){
  bay(-29,-225,11.91,17,4.6,7.3,2)
  bay(-30,-228,17,14.6,4.14,7,2)
  bay(-43,-222.94,11.6,11.4,4.52,3)
- bay(-4.6,-239.64,12.85,19.62,5.92,9)
  bay(-2.23,-241.27,21.1,16.59,5.38,7.2)
  bay(1.1,-246.7,27.2,12.97,3.84,9)
- bay(20.1,-244.37,12.4,13.3,5.11,5.5)
  bay(18.6,-241.6,20.2,16.2,5.06,8)
  bay(32.5,-244.9,26.8,11.59,4.71,8.5)
- bay(28.5,-209.3,15.2,17,5.8,8,1)
  bay(30,-206,23,16.4,5.2,7,1)
- bay(26.7,-227.7,21.4,18.6,5.7,9.6,1)
  bay(30.7,-226.77,29,17.25,4.86,7,1)
- bay(32.5,-206,19.66,11.59,4.52,6)
+ // Keep the original random stream for the relay house, mirrors, trees
+ // and stalls independent of how many residential windows survive.
+ seed=1685397167
  // Former relay house above the sea overlook. Return the folded window
  // hoods around its corner so the tower also reads from the descending run.
  for(const y of [12.53,19.17,25.09]){
@@ -376,14 +371,15 @@ export function cableway(solid,k,ivy,scene){
     [16,7.99,-239.96,1.5,2.7],[-8,8,-249.98,2.9,2.36],[-27.6,12,-224.97,2.3,3.2]]){
    ivy.push([x,y,z,w,h,'x',0,1])
  }
- // Offsets above the ducts form an artificial skyline with lift shafts.
- for(const [x,z,w,h] of [[-2.2,-247.8,3,29],[14.2,-244.8,4.25,34],[33.6,-244.8,2.6,31]]){
-   slab(x,x+w,8,h,z-.42,z,steel,'wall')
+ // Seat the west shaft just inside the office slab so the pipe ends
+ // stay above the soffit and the terrace is clear to the handrail.
+ for(const [x,z,w,h,base] of [[-4.67,-247.8,1.12,29,12.84],[14.2,-244.8,4.25,34,8],[33.6,-244.8,2.6,31,8]]){
+   slab(x,x+w,base,h,z-.42,z,steel,'wall')
    for(let j=0;j<4;j++){
      const a=x+w*j*.319
-     slab(a,a+.12,8,h,z,z+.21,j%2?shade:steel,'iron')
+     slab(a,a+.12,base,h,z,z+.21,j%2?shade:steel,'iron')
    }
-   for(let v=8;v<h-1;v+=3.21){
+   for(let v=base;v<h-1;v+=3.21){
      const top=min(h,v+3.14)
      face([[x,v+.24,z+.053],[x+w,v+.24,z+.053],[x+w,top,z+.053],[x,top,z+.053]],0x496274,'wall')
      slab(x-.024,x+w+.024,v,v+.24,z-.037,z+.31,0x88745c)
@@ -394,27 +390,24 @@ export function cableway(solid,k,ivy,scene){
    }
    for(const d of [.28,.68]){
      const a=x+w+d
-     beam([a,8,z+.14],[a,h-.42,z+.14],.22,red,'wall',6)
-     for(let v=10;v<h;v+=4.9)beam([a,v,z+.14],[a,v+.2,z+.14],.279,steel,'iron',6)
+     beam([a,base,z+.14],[a,h-.42,z+.14],.22,red,'wall',6)
+     for(let v=base+2;v<h-.42;v+=4.9)beam([a,v,z+.14],[a,v+.2,z+.14],.279,steel,'iron',6)
    }
    slab(x-.41,x+w+.18,h,h+.39,z-4,z+.49,bone)
    beam([x+.48,h,z-1.36],[x+.48,h+4.69,z-1.36],.097,ink)
  }
- for(const h of [11.56,19.1,25.3]){
-   const x=h===25.3?23:5
+ // Only the high service gallery survives above the kitchen.
+ {
+   const x=23,h=25.3
    for(const z of [-247,-245.4])slab(x,x+11,h-.26,h-.14,z,z+.18,oxide,'iron')
    slab(x,x+11,h-.14,h,-247.99,-245.38,steel,'wall')
    rail(x,-245.43,x+11,-245.43,h)
-   for(let j=0;j<3;j++)line(Array.from({length:19},(_,i)=>loop(h,j,i/18)),.052+j*.013,black)
+   for(let j=0;j<3;j++)cable([x,h-.22,-245.58],[x+9,h,-245.58],.82+j*.63,.052+j*.013,black,18)
  }
  // Former power transfer lines expose the strata between the towers.
  for(let i=0;i<3;i++){
    const z=-243.8-.24*i,h=18.72+i*.19
    line([[12,h+2,-246],[12,h+.4,z-.5],[12.5,h,z],[18,h,z],[20,h+1,z],[20,h+5,z]],.127,i?steel:oxide,'wall',6)
- }
- for(const z of [-209,-212.6,-215.08]){
-   slab(31.3,32,4,30,z,z+.38,shade)
-   beam([31.23,4,z+.2],[31.23,30,z+.2],.26,red,'wall',6)
  }
  // Shuttered transfer bays below the residential galleries. Leave the
  // service lane between the ramp and the supports at its full width.
@@ -427,14 +420,13 @@ export function cableway(solid,k,ivy,scene){
    }
    for(const s of [-1,1]){
      const a=z+2.63*s
-     slab(34.42,35.06,4,14.24,a-.18,a+.18,bone)
+     slab(34.42,35.06,4,13.51,a-.18,a+.18,bone)
      slab(34.38,34.42,4.67,5.39,a-.18,a+.18,red,'wall')
    }
    slab(34.38,35.04,11.66,12.23,z-2.86,z+2.86,pale)
    slab(34.77,34.82,10.99,11.11,z-1.24,z+1.24,0xd4965b,'lamp')
-   for(const h of [14.6,15.08])beam([34.91,h,z-2.97],[34.91,h,z+2.97],.18,oxide,'wall',6)
  }
- for(const y of [5.28,10.12,15.46]){
+ for(const y of [5.28,10.12]){
    slab(35.26,43.7,y,y+3.84,-189,-188.95,bone)
    slab(35.84,43.1,y+1.2,y+2.94,-188.95,-188.85,ink,'wall')
    for(let i=0;i<6;i++){
@@ -444,11 +436,11 @@ export function cableway(solid,k,ivy,scene){
    slab(35.13,43.97,y+3.84,y+4.06,-189,-188.59,shade)
  }
  // Tall flank fins visually pin the eastern projection to the court.
- for(const x of [23.54,32.29]){
-   slab(x,x+.36,8,13,-248,-245.6,shade)
+ for(const x of [25.13,32.29]){
+   slab(x,x+.36,8,12.4,-248,-245.6,shade)
    beam([x+.18,10.58,-245.6],[x+.18,12.46,-244.44],.21,oxide)
  }
- for(const [x,z,h] of [[-36,-240,19],[-36,-234,19],[7,-252,31.04],[26,-249,25.3],[37,-250,31.5],[38,-208,24],[36,-218,29]]){
+ for(const [x,z,h] of [[-36,-240,19],[-36,-234,19],[7,-252,31.04],[26,-249,25.3],[37,-250,31.5],[38,-211,25.8],[36,-218,25.8]]){
    slab(x-2,x+2,h,h+1.66,z-1.9,z+1.9,shade,'wall')
    for(let i=0;i<5;i++)slab(x-1.67,x+1.67,h+.21+i*.27,h+.38+i*.27,z+1.9,z+2,steel,'iron')
    for(let i=0;i<3;i++){

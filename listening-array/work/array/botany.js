@@ -1,6 +1,9 @@
 import * as T from 'three'
 import {tread} from './plains-plan.js'
 import {cliffX,pathClearance} from './heights.js'
+import {shoreChalk} from './hall-coast.js'
+import {hallPlants} from './clock-hall/weathering.js'
+import {underFallenSpan} from './clock-hall/fallen-span.js'
 
 const {sin,cos,PI,abs,min,max}=Math
 function random(seed){
@@ -357,8 +360,8 @@ export function botany(scene,ground,trailX,coastEdge){
    if(x<-14.97&&abs(z+100)<4.08)return 0
    if(x>coastEdge(z)+.25||x<-24)return 0
    if(z<-170.65&&abs(x-2.1)<4.22)return 0
-   if(z> -79.8&&z<.25&&x> -16.2&&x<(z< -41.8?11.3:5.3))return 0
-   if((z< -79&&z> -87.4||z>0&&z<=4)&&abs(x+1.5)<2.08)return 0
+   if(z> -79.8&&z<.25&&x> -22.2&&x<(z< -41.8?11.3:5.3))return 0
+   if((z< -79&&z> -87.4||z>0&&z<=4)&&abs(x-trailX(z))<2.08)return 0
    if(z< -132.9&&z> -152&&x<9.4){
      if(z< -134&&z> -151&&x> -2.5&&x<6.7)return max(0,(abs(x-2.1)-3.2)*.55)
      return 0
@@ -387,6 +390,9 @@ export function botany(scene,ground,trailX,coastEdge){
        const width=scale*rnd(1.02,1.44)
        const angle=rnd(-PI*.65,PI*.65)
        const light=(1.19+.07*field)*rnd(.88,1.14)
+       // Consume the same plant samples outside the damaged span.
+       if(z> -62&&z< -52&&underFallenSpan(x,z))continue
+       if(x>9&&shoreChalk(coastEdge(z)+.75-x,z)>.43+.093*field)continue
        pack.tuft(x,0,z,width,h,angle,tile,light,ground)
      }
    }
@@ -449,6 +455,7 @@ export function botany(scene,ground,trailX,coastEdge){
 
 export function vines(scene,groups,flowers=[]){
  const garden=random(1143),sway=random(8251),pack=patch(),city=patch()
+ hallPlants(pack,random(27453))
  for(const [x,y,z,width,drop,axis,rise,facing,site] of groups){
    const patchForWall=z< -89?city:pack
    const shade=site?.shade??1
@@ -525,7 +532,7 @@ export function vines(scene,groups,flowers=[]){
    [-29,-188.8,4,.35,.62],[-40,-181,3,.42,.85],[.14,-230,2.2,1.8,.47],
    [23,-206,1.3,.53,.56],[1,-239.8,1.8,.28,.45],[25.6,-239.77,2,.23,.64],
    [-150,-208,2.4,.52,.74],[-185,-207.8,3,.45,.77],[-147,-235.23,1.45,.41,.59],
-   [-46.76,-108,.61,2,.56],[-46.75,-161,.57,2.1,.55],[-64.55,-112.23,.69,.89,.4,3.89],
+   [-46.7,-109.91,.51,.61,.47],[-46.75,-161,.57,2.1,.55],[-64.55,-112.23,.69,.89,.4,3.89],
    [-64.04,-147.75,.45,2,.64],[-51,-95.09,2.2,.41,.63],[-46.69,-171,.47,2,.61],
    [-38.14,-103.38,1.69,.34,.44],[-28.29,-96.68,1.8,.34,.56]
  ]){

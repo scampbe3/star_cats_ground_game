@@ -1,4 +1,5 @@
 import {tableOutline} from './map.js'
+import {chairSolids,commandChair} from './chair.js'
 
 // Reflect the table's near half into the centre of the upper flight.
 // Offsetting each face keeps the coping the same width around both corners.
@@ -29,9 +30,12 @@ export function commandSolids(block){
  for(const p of rails)solid(p,deck,deck+.76)
  block(-1.18,1.18,deck-.2,deck+.73,front-.14,front,[],'deck')
  block(-1.31,1.31,deck,deck+1.02,front,front+.82,[[0,1,.58,deck+1.02+.58*(front+.37)]],'deck')
+ chairSolids(block,deck)
 }
 
-export function commandPost({T,kit,arch,line,slab,shadow}){
+export function commandPost(ctx){
+ const {T,kit,arch,line,slab,shadow}=ctx
+ commandChair(ctx,deck)
  const {poly,beam,mesh}=kit
  // A recessed plinth grows out of the steps. Its lip finishes flush with
  // the landing, leaving the back completely open to the upper walkway.

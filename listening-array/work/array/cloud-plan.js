@@ -1,5 +1,6 @@
 import {ground} from './heights.js'
 import {incline} from './incline.js'
+import {rearParapet} from './cloud-ruins.js'
 
 // The structure, tread heights, glass openings and collision all come from
 // this plan. North is -Z, the apartments are set into the western cliff.
@@ -54,7 +55,7 @@ export function cloudPlan(solid,art){
  deck(-5.55,4,9,-133.5,-131.55)
  guard(-5.55,4,9,-131.83,-131.55)
  guard(-5.55,-5.27,9,-133.5,-131.83,'z')
- guard(-5.26,9.6,9,-151,-150.72)
+ rearParapet(guard,solid,art?.kit)
  guard(9.32,9.6,9,-150.72,-139.6,'z')
  for(const z of [-151,-142,-134.35]){
    for(const x of [-2.65,6.52])mass(x,x+.33,1.15,8.22,z,z+.85)
@@ -76,8 +77,7 @@ export function cloudPlan(solid,art){
  mass(-10.45,-5.55,2.85,5.24,-133.5,-126,dull,'wall')
  flight(-8,-139.5,9,25)
  deck(-16.4,8.45,14,-156,-152)
- guard(-16.4,2.5,14,-156,-155.7,'x',true)
- guard(7.8,8.45,14,-156,-155.7,'x',true)
+ guard(-16.4,8.45,14,-156,-155.7,'x',true)
  guard(8.15,8.45,14,-155.7,-149,'z')
  mass(-16.4,-15.97,14,15,-155.7,-152)
  mass(-16.4,-10.45,8.99,13.22,-151,-139.5,dull,'wall')

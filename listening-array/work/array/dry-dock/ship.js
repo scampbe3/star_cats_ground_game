@@ -12,7 +12,8 @@ function hullFinish({armor,field,origin}){
  const colors={
    plate:0x1a202b,mantle:0x141b25,hull:0x0e121b,iron:0x232a35,
    joint:0x080a10,seal:0x040509,edge:0xbec3ce,trim:0xd69a60,
-   bronze:0x8b5336,wine:0x601320,red:0x73212a
+   // Both panel slots use the blast-door enamel. Keep the grain in ship space.
+   bronze:0x8b5336,wine:armor.red.color,red:armor.red.color
  }
  for(const [id,tint] of Object.entries(colors)){
    const m=paint[id]=armor[id].clone()
@@ -20,14 +21,16 @@ function hullFinish({armor,field,origin}){
    const body=['plate','mantle','hull','iron'].includes(id)
    const plated=body||id==='wine'
    const smoked=body||id==='seal'||id==='joint'
+   const enamel=id==='wine'||id==='red'
    m.userData.honed=plated
-   m.specular.set(smoked?0x11121a:0x3b3846)
+   m.specular.set(enamel?armor.red.specular:smoked?0x11121a:0x3b3846)
    m.shininess=24
    m.customProgramCacheKey=()=>plated?'dock-hull':'dock-fittings'
    m.onBeforeCompile=s=>{
      s.uniforms.brush={value:field}
      s.uniforms.deckY={value:origin.y}
-     s.uniforms.luster={value:smoked ? .27 : 1}
+     // Keep the cool armor reflections off the painted faces.
+     s.uniforms.luster={value:enamel ? .08 : smoked ? .27 : 1}
      s.vertexShader='uniform float deckY; varying float altitude; varying vec3 vHull;\n'+s.vertexShader.replace(
        '#include <begin_vertex>','#include <begin_vertex>\nvHull=position;altitude=(modelMatrix*vec4(position,1.)).y-deckY;')
      s.fragmentShader='uniform sampler2D brush; uniform float luster; varying float altitude; varying vec3 vHull;\n'+s.fragmentShader

@@ -1,3 +1,4 @@
+import {cutPlain,bayMouth,campX,campZ,span as campSpan} from './field-camp/plan.js'
 import {outcrop,face} from './shore-ridge.js'
 import {rim,weight,pastureEast} from './common-bend.js'
 import {townX,townZ} from './plains-bend.js'
@@ -11,10 +12,11 @@ import {cliffBeds,fortJoints,fortWeather} from './fort-rock.js'
 import {mineRoofTiles} from './mine-plan.js'
 import {dustLedges} from './badlands-dust.js'
 import {limestone} from './coast-rock.js'
+import {seedStoneGrain} from './seed-ledge.js'
 import {rockGrain} from './coast-air.js'
 import {plains} from './heights.js'
 import {guardRock,insideGuardCut} from './guard-cut.js'
-import {crestMargin,farX,lipX,north,south,inland,smooth,tread,plainRoad,seedTrail} from './plains-plan.js'
+import {crestMargin,farX,lipX,north,south,inland,smooth,tread,plainRoad,seedTrail,seedBed,seedPorch} from './plains-plan.js'
 const {sin,cos,max,min}=Math
 
 // Contour the actual triangulation for the sea foam, including the
@@ -192,7 +194,7 @@ export function plainsLand(scene,weather,trace,join,lampPower){
      tint.lerp(chalk,smooth(6,0,y)*(.64+.18*sin(a*.42+b*.51)))
    }
    const stone=x> -1100?exposure(x,z):seam
-   const bed=outcrop(X,Z),back=face(X,Z)
+   const bed=max(outcrop(X,Z),seedBed(X,Z)),back=face(X,Z)
    const visible=blend?stone*(1-blend)+blend*smooth(13,7,m):stone
    if(bed)tint.lerp(chalk,bed*.58)
    if(back)tint.lerp(temp.setHex(0x6e7474),back)
@@ -202,6 +204,9 @@ export function plainsLand(scene,weather,trace,join,lampPower){
    const k=(Z-north)*W+X-farX
    const a=cells[k-W-1],b=cells[k-W],c=cells[k-1]
    if(X===farX||Z===north||a<0||b<0||c<0)continue
+   if(bayMouth(X,Z))continue
+   // Vertical portal faces replace these two rows of steep triangles.
+   if((X===-101||X===-130)&&Z>118&&Z<=125)continue
    if(x< -1500&&x>=-1582){
      if(x===-1582&&z===-52)mineSurface(pos,plan,uv,colors,seams,indices,cells,W)
      if(x>=-1563?z> -88&&z<=-52:z> -69&&z<=-61)continue
@@ -227,6 +232,8 @@ export function plainsLand(scene,weather,trace,join,lampPower){
    else if(turnedCell(X-1,Z-1))indices.push(a,c,i,a,i,b)
    else indices.push(a,c,b,b,c,i)
  }
+ starts.push(indices.length)
+ cutPlain(cells,W,farX,north,pos,plan,uv,colors,seams,indices)
  breakers(trace,pos,indices)
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -268,7 +275,7 @@ export function plainsLand(scene,weather,trace,join,lampPower){
        turf.x-=setback;
      }
    `)
-   shader.fragmentShader=rockGrain+limestone+`uniform vec2 poles[${poles.length}]; uniform sampler2D fortJoints; uniform float lampPower; `+varyings+shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>',`
+   shader.fragmentShader=rockGrain+limestone+seedStoneGrain+`uniform vec2 poles[${poles.length}]; uniform sampler2D fortJoints; uniform float lampPower; `+varyings+shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>',`
      #include <color_fragment>
      vec3 grit=texture2D(map,vMapUv).rgb;
      vec3 fleck=texture2D(map,vMapUv*vec2(2.3,1.8)).rgb;
@@ -321,6 +328,12 @@ export function plainsLand(scene,weather,trace,join,lampPower){
        // Wrap the grain around the return face at the pass.
        if(turf.x> -52. && turf.z<15. && N.z<-.35)uv=vec2(turf.x,turf.y)*.118;
        vec3 base=limestoneBed(map,turf,N,uv);
+       vec3 site=cameraPosition-vViewPosition*mat3(viewMatrix);
+       float garden=length(site.xz-vec2(${seedPorch.x},${seedPorch.z}));
+       if(garden<15.){
+         vec3 normalWS=inverseTransformDirection(cross(dFdx(vViewPosition),dFdy(vViewPosition)),viewMatrix);
+         base=mix(seedStone(map,turf,site,normalWS),base,smoothstep(9.,15.,garden));
+       }
        diffuseColor.rgb=mix(diffuseColor.rgb,base,max(rock,bank)*smoothstep(.01,.24,chalk));
      }else if(rock>0.){
        vec2 uv=vec2(.12*(turf.x+.87*turf.z),.14*turf.y);
@@ -383,6 +396,9 @@ export function plainsLand(scene,weather,trace,join,lampPower){
          shade*=1.-reach*(.29*notch+.36*crack+.17*(1.-axis.y));
        }
        base*=grain*shade*(1.-seam*.24-.15*fract(y*1.6));
+       // Smooth spoil banks and buried roofs keep the surrounding sand grain.
+       if(abs(worldPoint.z-${campZ.toFixed(1)})<10.5 && abs(worldPoint.x-${campX.toFixed(1)})<${campSpan.toFixed(1)})
+         base=mix(diffuseColor.rgb*.89,base*vec3(.57,.335,.225),1.-smoothstep(.16,.72,abs(N.y)));
        float talus=smoothstep(7.8,12.3,turf.y)*.83;
        if(turf.x < -${(craterS-210).toFixed(1)})talus=max(talus,.72*smoothstep(91.,113.,length(turf.xz+vec2(${craterS.toFixed(1)},${(-craterT).toFixed(1)}))));
        float face=1.-smoothstep(.61,.97,abs(N.y));

@@ -15,6 +15,13 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    const p=qa.state.player.root.position
    const check=(ok,why)=>{if(!ok)throw Error(why+' near '+p.toArray().map(n=>n.toFixed(3)).join(', '))}
    check(Math.abs(p.z+104)<.01,'menu start')
+   // Across the paving beside the breach, the bank must stop before the
+   // inner edge. The route can slope gently in the direction of travel.
+   for(let z=-16;z>=-38;z--){
+     const x=12.76+.64*(-z-16)/22
+     const left=qa.ground(x-1.6,z),right=qa.ground(x+1.6,z)
+     check(Math.abs(left-right)<.025,'seaward paving slopes sideways at '+z)
+   }
    // Scan through the left section of the blue-tiled balcony from both
    // sides. Require a broken opening, intact shards and a solid mullion.
    for(const side of [-1,1]){
@@ -46,7 +53,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
        if(h!==null)check(Math.abs(p.y-h)<.045,'expected y='+h)
        count++
      }
-     const road=[[1,9],[5,5],[9.2,1],[8,-10],[10,-28],[11.6,-35],[16.3,-46],[15.3,-60],[16,-70],[12,-80],[10,-94],[5.35,-104]]
+     const road=[[-3.5,10],[1,6],[9.2,1],[8.8,-5],[10.5,-10],[12.76,-16],[13.1,-28],[13.3,-36],[16.3,-46],[15.3,-60],[16,-70],[12,-80],[10,-94],[5.35,-104]]
      const stair=[[-4,-117.3,4],[-4,-124.6,6],[-8,-124.6,6],[-8,-136,9]]
      const suite=[[1,-136,9],[7,-136,9],[9.25,-132,9],[9.25,-126.55,9],[14.78,-126.55,9],[14.78,-133.13,9],[10,-133.13,9],[7,-136,9],[1,-136,9],[-8,-136,9]]
      const gallery=[[-8,-153.8,14],[-2.6,-153.8,14],[-2.6,-137,14],[-7,-137,14],[-7,-133.55,14]]

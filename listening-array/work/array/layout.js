@@ -1,8 +1,10 @@
+import {stairBay,soffitY,shaftEnd} from './clock-hall/levels.js'
 import {buildingForeground} from './foreground.js'
 import {villageCollider} from './plains-bend.js'
 import {longCommon} from './long-common.js'
 import {bridgeDecks} from './badlands-bridges.js'
 import {rollingPlains} from './plains.js'
+import {forwardSolids} from './field-camp/solids.js'
 import {research} from './research.js'
 import {bluffSolids} from './bluff-plan.js'
 import {cliffX} from './heights.js'
@@ -32,9 +34,8 @@ function solid(x0,x1,y0,y1,z0,z1,extra={}){
  collisionShapes.push(item)
 }
 station(solid,null)
-// Back the continuous west wall with the rock face. Trace the two
-// outward turns independently of the shape of the indoor stair.
-solid(-25,-15.95,-4,21,-79.52,0)
+// Leave the same deep pocket in the collision backing as in the cliff.
+for(const [n,s,edge] of [[-79.52,shaftEnd,-16],[shaftEnd,stairBay.front,stairBay.west-1],[stairBay.front,0,-16]])solid(-25,edge,-4,soffitY+1,n,s)
 for(const [edge,s,reach] of [[0,1,21],[-79.52,-1,10.48]])for(let j=0;j<reach;j+=.5){
  const a=edge+s*j,b=edge+s*Math.min(j+.5,reach)
  const lip=Math.max(cliffX(a),cliffX(b))+.1
@@ -51,6 +52,7 @@ for(let z=-177;z<-90;z++){
  solid(-26,Math.max(-21,toe),-3,27,z,z+1)
 }
 rollingPlains(solid)
+forwardSolids(solid)
 longCommon(villageCollider(solid))
 dryDockPlan(solid)
 export const boxes=collisionShapes

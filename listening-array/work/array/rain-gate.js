@@ -1,4 +1,3 @@
-import {ticketBooth} from './ticket-booth.js'
 import {cutGatePier,gatePierBody} from './quay-link.js'
 import {underpass} from './underpass.js'
 import {gateCrane} from './gate-crane.js'
@@ -651,7 +650,6 @@ function spray(scene){
  }
 }
 export function rainGate(solid,kit,ivy,scene){
- ticketBooth(solid,kit,ivy)
  if(solid){
    underpass(solid)
    gateCrane(solid)

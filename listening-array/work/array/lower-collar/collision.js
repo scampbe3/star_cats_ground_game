@@ -18,7 +18,7 @@ const incline=s=>mid+grade*clamp(s,0,run)
 // Build a small tree over the room's fixed triangles once. The camera,
 // crosshair and bouncing grenades then see the actual cutouts and bevels.
 // Discard the non-solid flares, leaf cards and the invisible sun mask.
-function solidRange(arch){
+export function solidRange(arch){
  const tris=[]
  arch.updateMatrixWorld(true)
  arch.traverseVisible(o=>{

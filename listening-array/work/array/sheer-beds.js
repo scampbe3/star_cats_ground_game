@@ -62,6 +62,33 @@ export function bedProfile(L,topY,point){
    point(lip,top),point(bend,knee),point(bend+shelf,knee-.53),
    point(toe-.54,tide),point(toe+.84*reef,tide-.58),point(toe+2.11*reef,-14),point(toe+2.13*reef+.41,-18)]
 }
+// The surf contour ends at the beach. Turn its last beds inland around
+// the nose and bury them progressively in the grassy saddle. The two
+// surveyed lines follow the upper lip and the foot of the rock in metres.
+function stairReturn(rows){
+ const [x,,z]=rows.at(-1)[0]
+ if(x< -55||x> -30||z<83||z>96)return
+ // Keep the last full outcrop. The number of partial columns after
+ // it varies with the shoreline mask on the sloping beach.
+ while(rows.length&&rows.at(-1)[2][0]>-51)rows.pop()
+ for(const [a,h,b,u,v] of [
+   [-49.6,14.4,96.7,-48.2,101.7],[-46.3,14.1,95.8,-43.5,99.8],
+   [-43.7,12.6,95.3,-40.5,99.1],[-41.3,9.8,92.3,-37,97.1],
+   [-38.4,11.7,91.9,-32.7,95.4],[-36.7,9.6,88.8,-30.4,91.3],
+   [-34.8,8.8,86.4,-28.4,87.3],[-35.4,5.5,83.3,-28.6,83.5],
+   [-33.8,6.9,80.7,-27.4,80],[-34.7,4.8,78.9,-27.9,78.1],
+   [-32.9,1.8,77.7,-26.5,76.7],[-34.2,.6,76.3,-28.5,75.9],
+   [-36.5,1.5,74.6,-31.6,73.6],[-38.8,2.2,72.5,-34.9,71.3],
+   [-41,3,69,-37,68]
+ ]){
+   const pt=(t,y)=>[Math.fround(a+t*(u-a)),Math.fround(y),Math.fround(b+t*(v-b))]
+   const flute=sin(a*.84+b*.35),knee=h-(h+14)*(.51+.13*flute)
+   const ledge=.46+.08*flute,shelf=-11.8+1.8*flute
+   rows.push([pt(-1.1,h-8),pt(-.52,h+1.55+.6*flute),pt(0,h),
+     pt(ledge,knee),pt(ledge+.12,knee-.53),pt(.81,shelf),
+     pt(.94,shelf-.55),pt(1,-14),pt(1.05,-18)])
+ }
+}
 export function layBeds(field,d,W,left,top,faces,fault,bridgeX){
  plains.clear()
  const iso=6.94
@@ -91,6 +118,7 @@ export function layBeds(field,d,W,left,top,faces,fault,bridgeX){
    let t=first,rows=[],last=null,L=0
    const flush=()=>{
      if(rows.length>3){
+       stairReturn(rows)
        // Sink the ends back into the bank instead of leaving open fins.
        for(const j of [0,rows.length-1]){
          const row=rows[j],p=row[0]
@@ -106,7 +134,8 @@ export function layBeds(field,d,W,left,top,faces,fault,bridgeX){
      t=t.next.find(q=>!q.seen)
      if(last&&hypot(x-last.x,z-last.z)<2.25+.82*(1+sin(L*1.13)))continue
      const ax=d[k-2]-d[k+2],az=d[k-2*W]-d[k+2*W],len=hypot(ax,az)
-     if(len<1.3||z<90||z>fault+212||abs(z-fault)<58&&abs(x-bridgeX)<19||abs(x)<26&&z<410){
+     const portal=x> -111&&x< -85&&z>=115&&z<=128
+     if(portal||len<1.3||z<90||z>fault+212||abs(z-fault)<58&&abs(x-bridgeX)<19||abs(x)<26&&z<410){
        if(last)flush()
        continue
      }

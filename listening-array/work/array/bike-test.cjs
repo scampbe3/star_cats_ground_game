@@ -3,7 +3,7 @@ const {join}=require('node:path')
 const {pathToFileURL}=require('node:url')
 const assert=require('node:assert/strict')
 
-function trips(){
+function trips(arenaDoorX){
  const results=[],b=qa.bike.state
  const {player,cam}=qa.state,p=player.root.position,shoes=[]
  qa.bike.body.traverse(o=>{if(o.name==='Landing shoe')shoes.push(o)})
@@ -11,6 +11,7 @@ function trips(){
    qa.start(32)
    let {g}=qa.state,k=qa.keys
    const check=(yes,reason)=>{if(!yes)throw Error(reason+' at '+hz+' Hz, '+p.toArray()+', t='+g.time)}
+   const hint=()=>document.querySelector('#ladder').textContent
    const key=(code='KeyE',repeat=false)=>{
      for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code,repeat}))
    }
@@ -52,6 +53,7 @@ function trips(){
    run(2)
    check(!g.dash&&!g.jumpQueue&&!g.crouched&&g.primary===weapon,'Combat or jump leaked into bike input')
    check(ray()===5&&!b.launch&&b.x<townX+39,'Cradle blocked')
+   check(/X\s+Draw/.test(hint()),'Bike draw prompt')
    check(qa.range(p.clone().set(townX+41.19,8.5,townZ+499.76),p.clone().set(0,-1,0),1)<.45,'Stand did not stay at bay')
    // Pull out of the annex, turn left between the house and garage,
    // then continue across the grass into Far Pasture.
@@ -71,8 +73,8 @@ function trips(){
    key('ShiftRight');run(1.5,'KeyW')
    check(!b.flare&&b.speed===pace&&b.cool<10.1,'Cooldown bypass')
    const click=button=>document.querySelector('#game').dispatchEvent(new MouseEvent('mousedown',{button}))
-   click(0);run(.1,'KeyW')
-   check(!g.slash&&!player.gun.visible,'Attacked while sheathed')
+   click(2);run(.1,'KeyW')
+   check(!g.rideBlade?.drawn&&!g.slash&&!player.gun.visible,'Right click drew a sheathed weapon')
    const hand=side=>player.rig.getObjectByName('hand'+side).getWorldPosition(p.clone())
    const slot=player.back.getObjectByName('Back weapon')
    const sling=player.back.getObjectByName('Shotgun sling')
@@ -91,7 +93,9 @@ function trips(){
    check(handle&&stowed()&&loaded()&&!edge.visible,'Incomplete mounted loadout')
    check(hilt.x<0&&tip.x>0&&hilt.y>.17,'Katana should sit across the right shoulder')
    check(!player.back.children.some(o=>o.isMesh),'Back mounting block returned')
-   key('KeyF')
+   click(0)
+   check(g.rideBlade?.drawn&&!g.rideBlade.queue.length,'Bike draw click queued a cut')
+   key('KeyX',true)
    const wristBone=player.rig.getObjectByName('handR')
    for(let i=0;i<Math.round(hz/6);i++){
      run(1/hz,'KeyW')
@@ -116,6 +120,7 @@ function trips(){
    }
    sweep(.39-1/15)
    check(g.rideBlade.drawn&&player.primary===1&&player.gun.visible&&!g.dash,'Mounted draw')
+   check(/X\s+Sheathe/.test(hint()),'Bike sheathe prompt')
    function checkGrip(){
      check(loaded()&&stowed()&&handle.parent===player.gun&&edge.visible,'Lost shotgun or scabbard during a cut')
      const palm=wristBone.localToWorld(p.clone().set(-.069,-.0397,.0402))
@@ -175,11 +180,11 @@ function trips(){
      if(side<0)check(point().x>.75&&point().z<-.65,'Blade did not settle behind her on the left')
      else check(point().x< -1.7&&Math.abs(point().z)<.25,'Missing return to right guard')
    }
-   key('KeyF');sweep(.5)
+   key('KeyX');sweep(.5)
    check(!player.gun.visible&&!g.rideBlade.drawn&&stowed()&&loaded()&&handle.parent===slot&&!edge.visible,'Sheath failed')
    // Two presses during the draw, two between frames, then a second
    // press during the active swing. Each must produce two live sweeps.
-   key('KeyF')
+   key('KeyX')
    const count=g.shots,delay=hz===30?0:Math.round(hz*.52)
    run(delay/hz,'KeyW')
    click(0)
@@ -245,8 +250,8 @@ function trips(){
    key('KeyX');run(.65)
    key();transfer();run(.67)
    check(g.riding&&!b.launch&&!deployed()&&b.x===landing[0]&&b.z===landing[1],'Remount moved or reset bike')
-   key('KeyX')
-   check(g.holstered&&!g.rideBlade?.drawn,'X affected mounted controls')
+   key('KeyF')
+   check(g.holstered&&!g.rideBlade?.drawn&&!g.dash,'F changed the mounted loadout or started a dash')
    key('ShiftLeft');check(b.cool<5,'Remount reset boost')
    run(1.4,'KeyS')
    check(b.speed< -3&&b.speed> -4,'Reverse')
@@ -254,7 +259,7 @@ function trips(){
    check(b.speed===0,'Brake')
    // Let the second-click window expire. The quiet return travels out
    // in front of Rose and stops at guard, without another attack.
-   key('KeyF');run(.6)
+   key('KeyX');run(.6)
    const idleTip=point(),single=g.shots
    click(0);run(.5)
    let crossed=false
@@ -268,7 +273,7 @@ function trips(){
      if(tip.z>1.9)crossed=true
    }
    check(crossed&&point().distanceTo(idleTip)<.04,'Missing low return to right guard')
-   key('KeyF');run(1.5)
+   key('KeyX');run(1.5)
    key('ShiftRight');run(.1,'KeyW')
    check(b.cool>11.8&&b.flare>0,'Boost did not recharge')
    key();run(2.2)
@@ -518,15 +523,14 @@ function trips(){
    check(wall.furthest<=8.761&&wall.slowest<-.5&&b.x>townX+29.4&&!b.speed,'Head-on cushion')
    const skim=approach(...qa.onTown(-502,55),-.4*east,2.25)
    check(skim.travel>6&&b.z>townZ+523&&b.yaw>-.2,'Snagged on garage corner')
-   const stairs=approach(-1.5,10,Math.PI,1.1)
+   const stairs=approach(arenaDoorX,10,Math.PI,1.1)
    check(stairs.travel>11&&b.z< -3&&Math.abs(b.y-1.4)<.01,'Stuck climbing Hall steps')
-   const exit=approach(-1.5,-6,0,1.1,pace,()=>1.4)
+   const exit=approach(arenaDoorX,-6,0,1.1,pace,()=>1.4)
    check(exit.travel>11&&b.z>7&&Math.abs(b.y)<.05,'Stuck descending Hall steps')
 
    // Drive in from the mine, park, walk around the tail to the panel,
    // and bring the bike back down. Use actual key events for both actions.
    const [cx,cz]=qa.onPlains(-1586.5,-65.5),lift=qa.lift
-   const hint=()=>document.querySelector('#ladder').textContent
    const close=(a,b)=>Math.abs(a-b)<.002
    function walk(u,v){
      k.KeyW=true
@@ -615,7 +619,8 @@ function trips(){
    assert.equal(await page.locator('#drive').isVisible(),false)
    await page.locator('#resume').click()
    await page.waitForFunction(()=>qa.state.g.riding&&!document.querySelector('#drive').hidden)
-   console.table(await page.evaluate(trips))
+   const {arenaDoorX}=await import('./clock-hall/levels.js')
+   console.table(await page.evaluate(trips,arenaDoorX))
    assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack.slice(0,950));process.exitCode=1})

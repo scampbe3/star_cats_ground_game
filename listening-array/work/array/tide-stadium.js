@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {incline} from './incline.js'
+import {arenaStation} from './arena-station.js'
 
 // Polar survey in metres. Zero is the causeway, looking south into the bowl.
 // Two broad cross aisles separate three rakes of seating. Use the same survey
@@ -14,10 +15,32 @@ const breach=i=>(i+2)%64>=32&&(i+2)%64<36
 const gateSector=i=>(i+2)%64<4
 const ivory=0xf5e7ce,sand=0xd3c2aa,ash=0x918d80,shade=0x66594e,ink=0x19232c
 const iron=0x35414b,teal=0x276174,red=0xbf3826,rust=0x9e4a30,gold=0xdc9637,light=0xffda8b
-const pt=(a,r,y)=>[sin(a)*r,y,center-cos(a)*r]
+// Ease the raking skirt into a straight reveal behind the track. The
+// boarding edge is at Z 122.98 and the outer viaduct guard at 123.53.
+// Round the two ends back into the normal drum without a projecting tooth.
+const skirtTop=17.56
+function railSetback(a,y){
+ if(y<=8.94||y>=skirtTop)return 0
+ const delta=104*cos(a)-(center-124.38)
+ if(delta<=-1.5)return 0
+ const depth=delta<1.5?(delta+1.5)**2/6:delta
+ return depth*min(1,(y-8.94)/1.54,(skirtTop-y)/(skirtTop-12.55))
+}
+const radial=(a,r,y)=>[sin(a)*r,y,center-cos(a)*r]
+const pt=(a,r,y)=>{
+ const p=radial(a,r,y)
+ if(r>=98)p[2]+=railSetback(a,y)
+ return p
+}
 const step={step:true}
 
 export function stadiumHeight(x,z){
+ // The north stairwell passes under the outside seating bank. Its roof
+ // carries the original seating grade as a second, raised walk surface.
+ if(x>6.55&&x<12.54&&z>133&&z<146.87)return -14
+ return bankHeight(x,z)
+}
+function bankHeight(x,z){
  const r=hypot(x,z-center)
  // Underlap the solid walkway for a full terrain-normal sample at the toe.
  if(r<59.3||r>(abs(z-center)<11?93:88)||(abs(z-center)>59&&abs(x)<5.63))return -14
@@ -35,6 +58,7 @@ export function stadiumHeight(x,z){
 // on hundreds of box corners. Airborne boots can clear individual rows.
 export function constrainSeats(pos,oldX,oldZ,height){
  if(pos.z<140||pos.z>308||height<1.8||height>18)return
+ if(pos.x>6.55&&pos.x<12.54&&pos.z<146.87&&height<bankHeight(pos.x,pos.z)-1)return
  const dx=pos.x,dz=pos.z-center,r=hypot(dx,dz)
  if(r<60.9||r>83.42)return
  const theta=Math.atan2(dx,-dz),aisle=Math.round(theta/(8*arc))
@@ -139,23 +163,34 @@ function boundary(solid){
  }
  for(let i=0;i<512;i++){
    if(gateSector(Math.floor(i/4)))continue
+   if(i>=8&&i<12){
+     const [x,,z]=pt(i*arc/4,86,0),[X,,Z]=pt((i+1)*arc/4,86,0)
+     solid(x-.07,X+.07,16.6,30,z-.07,Z+.07)
+     continue
+   }
    const r=breach(Math.floor(i/4))?91:86
    stop(pt(i*arc/4,r,0),pt((i+1)*arc/4,r,0))
  }
  for(const i of [30,34,94,98])stop(pt(i*arc,86,0),pt(i*arc,91,0))
  for(const edge of [solid,southSolid(solid)])for(let z=138;z<163;z+=2){
    const w=max(6.4,(center-z)*Math.tan(arc*2)+.15)
-   for(const x of [-w,5.18])edge(x,x+w-5.18,0,25,z,min(z+2,163.48),{noClimb:true})
+   edge(-w,-5.18,0,25,z,min(z+2,163.48))
+   edge(5.18,edge===solid&&z<147?min(w,7.18):w,0,25,z,min(z+2,163.48))
  }
+ // Preserve the foot and camera samples above the two-level stair void.
+ for(let z=136;z<147;z++)
+   solid(6.55,12.54,z<140?16.6:z<142?14.68:z<143?13.68:12.57,terrace,z,z+1,
+     {step:true,incline:(x,z)=>bankHeight(x,min(146.99,max(z,137)))})
 }
 
-function pressBox(k){
+function pressBox(k,stationEnd=false){
  const {group,spur,slab,beam,line}=k
  group('bowlGate')
  slab(-6.39,6.39,10.04,21.89,137.95,147,sand)
  for(const d of [-1,1]){
    const a=d*2*arc
-   spur(a,1.14,[[61,2.34],[86,2.34],[86,22.04],[79,22.04],[75,18.9],[61,18.9]],sand)
+   const end=stationEnd&&d>0?77:86
+   spur(a,1.14,[[61,2.34],[end,2.34],[end,22.04],[min(79,end-1),22.04],[75,18.9],[61,18.9]],sand)
    spur(a,.31,[[61.05,14.97],[75,14.97],[81,18.62],[81,19.25],[75,15.85],[61.05,15.85]],red,'shell',.76,d*.63)
    for(let j=0;j<5;j++){
      const r=63+j*2.62
@@ -188,15 +223,16 @@ function southTools(k){
 }
 export function stadium(solid,k,ivy,scene){
  const t=k&&tools(k),south=t&&southTools(t)
- approach(solid,t,ivy)
+ approach(solid,t,ivy,true)
  approach(solid&&southSolid(solid),south,{push:([x,y,z,w,h,axis,slope,side])=>
    ivy.push([-x,y,2*center-z,w,h,axis,-slope,-side])})
+ arenaStation(solid,t,{pt,radial,arc,patina})
  if(solid){boundary(solid);return}
  let seed=837
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  shell(t,rnd)
  crown(t,rnd)
- pressBox(t)
+ pressBox(t,true)
  pressBox(south)
  gallery(t,rnd)
  const drapes=rimIvy(scene)
@@ -403,7 +439,8 @@ function tools(k){
    const poly=points.map(([r,y])=>new T.Vector2(r,y))
    if(T.ShapeUtils.isClockWise(poly))poly.reverse()
    const ix=T.ShapeUtils.triangulateShape(poly,[])
-   const half=d=>poly.map(({x:r,y})=>[r*sin(a)+d*cos(a),y,center-r*cos(a)+d*sin(a)])
+   const half=d=>poly.map(({x:r,y})=>[r*sin(a)+d*cos(a),y,
+     center-r*cos(a)+d*sin(a)+(a!==0&&r>=98?railSetback(a,y):0)])
    const l=half(offset-width*.5),h=half(offset+width*.5)
    k.face(h,color,material,ix)
    k.face(l,color,material,ix.map(([i,j,k])=>[k,j,i]))
@@ -415,20 +452,26 @@ function tools(k){
  return {...k,band,rim,spur}
 }
 
-function approach(solid,k,ivy){
+function approach(solid,k,ivy,stationEnd=false){
  // Separate tread proxies keep the camera and jump arc clear of the arch.
+ // Stop both station rails and their collision at the first pair of piers.
+ const jambZ=131.7,pierPitch=4.32,stationLintel=7.76
+ const wallEnd=stationEnd?jambZ:133,railEnd=stationEnd?jambZ:132.7
  const guard=incline('z',112,132,-4.19,3.81)
  for(let j=0;j<40;j++){
    const z=112+j*.5,h=-5.4+.2*(j+1)
    solid?.(-4.5,4.5,-16,h,z,z+.5,step)
+   const end=min(z+.5,wallEnd)
    for(const x of [-5.18,4.5]){
-     solid?.(x,x+.68,-16,h+1.21,z,z+.5,guard)
+     solid?.(x,x+.68,-16,guard.incline(x,end),z,end,guard)
    }
  }
  for(const x of [-5.56,5.18])solid?.(x,x+.38,-16,11,112,132,{safety:true})
  solid?.(-5,5,-15,2.6,132,163.27,step)
- for(const x of [-6.41,4.87])solid?.(x,x+1.54,-13,18,132,163.03)
- solid?.(-4.87,4.87,9.75,19,124,163.04)
+ solid?.(-6.41,-4.87,-13,18,132,163.03)
+ if(stationEnd)solid?.(4.87,6.41,stationLintel,18,132,135.6)
+ solid?.(4.87,6.41,-13,18,stationEnd?135.6:132,163.03)
+ solid?.(-4.87,4.87,9.75,stationEnd?12:19,124,163.04)
  if(!k)return
  const {slab,spur,beam,face,line,group}=k
  group('lensEntry')
@@ -440,11 +483,14 @@ function approach(solid,k,ivy){
    if(j%5===4)slab(-4.37,4.37,h-.074,h,z-.018,z,shade,'iron')
  }
  for(const d of [-1,1]){
-   spur(0,.69,[[112,-16],[112,-4.46],[91,3.96],[91,-16]],ivory,'shell',.86,4.84*d)
-   beam([d*4.84,-4.31,112],[d*4.84,3.97,132.7],.16,ash)
+   const passage=stationEnd&&d>0
+   const r=center-wallEnd,top=3.96-(133-wallEnd)*8.42/21
+   spur(0,.69,[[112,-16],[112,-4.46],[r,top],[r,-16]],ivory,'shell',.86,4.84*d)
+   beam([d*4.84,-4.31,112],[d*4.84,3.97-(132.7-railEnd)*.4,railEnd],.16,ash)
    // Entrance cheeks splay into the water and tuck under the projecting belt.
    const x=d*7.34
-   spur(0,4.34,[[112.4,-16],[112.4,-6.5],[101.27,7.84],[89,6.9],[86,-16]],sand,'shell',.72,x)
+   const cheek=passage?[[92,7.12],[92,-16]]:[[89,6.9],[86,-16]]
+   spur(0,4.34,[[112.4,-16],[112.4,-6.5],[101.27,7.84],...cheek],sand,'shell',.72,x)
    spur(0,4.65,[[111.97,-6.07],[101.44,7.89],[100.89,7.84],[110.94,-6.36]],ivory,'shell',.7,x)
    spur(0,1.24,[[110.6,-4.23],[109.01,-2.12],[108.79,-2.22],[110.45,-4.38]],red,'shell',.92,x)
  }
@@ -454,18 +500,23 @@ function approach(solid,k,ivy){
  // A recessed metal threshold meets the curved lip of the concourse.
  slab(-5.04,5.04,-15,2.584,162.56,163.07,iron,'iron')
  for(const x of [-6.5,5.02]){
-   slab(x,x+1.48,-13,12.05,130.6,162.94,ash,'wall')
+   const passage=stationEnd&&x>0
+   if(passage){
+     slab(x,x+1.48,-13,12.05,130.6,132,ash,'wall')
+     slab(x,x+1.48,stationLintel,12.05,132,135.6,ash,'wall')
+   }
+   slab(x,x+1.48,-13,12.05,passage?135.6:130.6,162.94,ash,'wall')
    const s=x<0?-1:1
-   slab(s*4.97-.063,s*4.97+.063,4.89,5.72,131.7,163.01,teal)
-   for(const y of [3.02,3.39,7.31])beam([s*4.82,y,131.72],[s*4.82,y,162.85],.091,y===7.31?rust:iron)
+   slab(s*4.97-.063,s*4.97+.063,4.89,5.72,passage?135.6:131.7,163.01,teal)
+   for(const y of [3.02,3.39,7.31])beam([s*4.82,y,passage?jambZ+pierPitch:131.72],[s*4.82,y,162.85],.091,y===7.31?rust:iron)
    for(let j=0;j<8;j++){
-     const z=131.7+j*4.32
+     const z=jambZ+j*pierPitch
      slab(s*4.97-.22,s*4.97+.22,2.6,10,z-.29,z+.29,sand)
      beam([s*4.79,7.85,z],[s*2.88,10.01,z],.37,ivory,'shell')
-     slab(s*4.74-.035,s*4.74+.035,3.5,4.44,z-.073,z+.073,light,'lamp')
+     slab(s*4.74-.035,s*4.74+.035,3.5,4.44,z-.073,z+.073,stationEnd?iron:light,stationEnd?'iron':'lamp')
      if(s>0)continue
      slab(-4.95,4.95,9.74,10,z-.31,z+.31,shade)
-     const broken=j===2||j===5
+     const broken=stationEnd||j===2||j===5
      slab(-2.38,2.38,9.71,9.74,z-.12,z+.12,broken?iron:light,broken?'iron':'lamp')
      for(const a of [-3.53,3.32])slab(a,a+.21,2.6,2.62,z,z+2.59,j%3?rust:gold,'wall')
    }
@@ -548,30 +599,37 @@ function shell(k,rnd){
    }else{
      rim(a,b,92,9.91,103.52,10.48,ash,'wall')
    }
-   if(i%3===0&&!entry)spur(a,.71,[[79,-7.3],[94,4.87],[103.2,8.94],[103.2,8.5],[94,4.26],[79,-8.1]],shade,'wall')
+   if(i%3===0&&!entry&&i!==3)spur(a,.71,[[79,-7.3],[94,4.87],[103.2,8.94],[103.2,8.5],[94,4.26],[79,-8.1]],shade,'wall')
    // Continuous recessed observation slit with opaque broken panes.
+   const stationBay=i<4||i>=125
+   const cut=stationBay?.56:0
    rim(a,b,103.52,10.48,102.45,10.48,iron)
-   rim(a,b,102.45,10.48,102.52,12.58,ink,'wall')
+   rim(a,b,102.45,10.48,102.52,12.58-cut,ink,'wall')
    for(let j=0;j<3;j++){
      const f=a+arc*(j+.054)/3,g=a+arc*(j+.955)/3
      const color=mul(0x284857,.55+rnd()*.65)
      if(rnd()<.54){
-       rim(f,g,102.61,10.48,102.61,12.51,color,'iron')
-       const q=[pt(f,102.63,10.48),pt(f+arc*.046,102.63,10.48),pt(g,102.63,12.51),pt(g-arc*.046,102.63,12.51)]
+       rim(f,g,102.61,10.48,102.61,12.51-cut,color,'iron')
+       const q=[pt(f,102.63,10.48),pt(f+arc*.046,102.63,10.48),pt(g,102.63,12.51-cut),pt(g-arc*.046,102.63,12.51-cut)]
        face(q.reverse(),0x385760,'iron')
      }else{
-       const h=10.68+rnd()
-       face([pt(f,102.61,12.56),pt(g,102.61,12.56),pt(g,102.61,h+.45),pt((f+g)*.5,102.61,h),pt(f,102.61,h+.87)],color,'iron')
+       const h=10.68+rnd()*(1-cut)
+       face([pt(f,102.61,12.56-cut),pt(g,102.61,12.56-cut),pt(g,102.61,h+.45),pt((f+g)*.5,102.61,h),pt(f,102.61,h+.87)],color,'iron')
        beam(pt(f,102.64,h+.87),pt((f+g)*.5,102.64,h),.039,0x8b9991)
      }
    }
+   if(stationBay||i===4)continue // includes the livery return
    rim(a,b,102.45,12.55,104,12.55,shade)
    if(breach(i)){
      rim(a,b,104,12.55,102.94,14.55,ash)
      rim(a,b,102.94,14.55,91,terrace,ash,'wall')
      rim(a,b,91,terrace,86,terrace,sand,'floor')
    }else{
-     rim(a,b,104,12.55,99,22,tone)
+     if(railSetback(a,12.55)||railSetback(b,12.55)){
+       const r=104-5*(skirtTop-12.55)/9.45
+       rim(a,b,104,12.55,r,skirtTop,tone)
+       rim(a,b,r,skirtTop,99,22,tone)
+     }else rim(a,b,104,12.55,99,22,tone)
      if(cos(a)>.28)patina(k,(u,v)=>pt(a+u*arc,99.10+5*v,22-9.45*v),wind,wind()<.32)
      rim(a,b,99,22,96.12,22,ivory,'floor')
      rim(a,b,96.12,22,86,22,0xccbeab,'floor')
@@ -589,7 +647,7 @@ function shell(k,rnd){
  }
  // Diagonal livery follows each facet at constant stand-off, including
  // the wrap over the top edge. Keep S-curved chips in the painted ends.
- for(const groupStart of [-10,4,36,74,88]){
+ for(const groupStart of [-10,36,74,88]){
    for(let j=0;j<3;j++){
      const u=groupStart+j*.95
      const to=(t,v)=>{
@@ -602,14 +660,6 @@ function shell(k,rnd){
        face([to(t,lo),to(t,hi),to(s,hi),to(s,lo)],mul(0xdc3f2b,.90+.12*rnd()),'shell')
      }
      rim((u+.51)*arc,(u+1.251)*arc,99,22.03,96.22,22.03,red)
-   }
- }
- // Twin vertical blade stacks stand above the opposite edge.
- for(const a of [2.89,3.055]){
-   for(let j=-3;j<=3;j++){
-     const f=a+j*.012
-     spur(f,1.16,[[91,21.92],[97,21.9],[95.21,31.16],[92.09,31.16]],j%3?ivory:sand)
-     spur(f,.176,[[97,22],[95.21,31.16],[95.42,31.16],[97.17,22]],iron,'wall')
    }
  }
  group('lensPiers')
@@ -627,7 +677,7 @@ function shell(k,rnd){
    spur(a,6.6,[[96,-16],[97,-16],[89.4,-4.38],[97,5.64],[96.7,5.31],[86,-4.23]],iron,'wall')
  }
  // Paired fins frame both sea entrances, matching the stair cheeks.
- gateFins(k,wind)
+ gateFins(k,wind,true)
  gateFins(southTools(k),wind)
  // Sea-facing shade pockets beneath the concrete drum.
  for(let i=0;i<64;i++){
@@ -637,13 +687,14 @@ function shell(k,rnd){
  }
 }
 
-function gateFins(k,wind){
+function gateFins(k,wind,stationEnd=false){
  const {spur,face,mul}=k
  for(const d of [-1,1]){
-   spur(0,5.2,[[101.44,7.57],[100.07,10.54],[92,10.37],[90,4.44]],sand,'wall',.68,d*7.5)
+   const cut=stationEnd&&d>0
+   spur(0,5.2,[[101.44,7.57],[100.07,10.54],[92,10.37],[cut?92:90,4.44]],sand,'wall',.68,d*7.5)
    spur(0,5.55,[[101.68,7.72],[101.68,8.32],[95,8.32],[95,7.72]],ash,'wall',.8,d*7.51)
    spur(0,4.38,[[111.6,-16],[115.8,-16],[112.8,-9.4],[108.9,-3.25],[99.99,7.6],[96.16,5.8],[99.7,-3.79],[105.86,-6.5]],ivory,'shell',.68,d*17.54)
-   spur(0,10.71,[[108.3,-16],[110.6,-11.5],[102.24,2.65],[95.6,6.32],[78,-9.8],[79,-16]],ash,'wall',.84,d*12.98)
+   spur(0,cut?6.25:10.71,[[108.3,-16],[110.6,-11.5],[102.24,2.65],[95.6,6.32],[78,-9.8],[79,-16]],ash,'wall',.84,cut?15.125:d*12.98)
    spur(0,2.62,[[112,-16],[109.9,-7.82],[100.8,5.73],[101.55,6.27],[111.4,-7.13],[115,-16]],sand,'shell',.78,d*14.12)
    const weather=(x,w,r,h,R,H)=>{
      const panel=(u,v)=>[x*d+w*(u-.5),h+(H-h)*v,center-r-(R-r)*v-.037]
@@ -733,12 +784,13 @@ function rimIvy(scene){
  function spray(a,size,length,kind){
    const outer=kind===0,r=outer?99:kind===1?77:86
    const y=kind===1?23.39:22,d=outer?1:-1
-   const count=Math.ceil(size*3.8)
+   const terminal=kind===3||outer&&a>-.22&&a<.19
+   const count=Math.ceil(size*(terminal?6.35:3.8))
    for(let j=0;j<count;j++){
      const t=a+(j+.33*rnd()-.5*count)*size/(count*r)
      const drop=length*(j===1?1:.22+.68*rnd())
      const lift=.13+.24*rnd(),offset=.04+.17*rnd()
-     const width=.61+.55*rnd(),u=.25*Math.floor(4*rnd())
+     const width=(.61+.55*rnd())*(terminal?1.32:1),u=.25*Math.floor(4*rnd())
      const pieces=Math.ceil(drop/3.7)
      for(let k=0;k<pieces;k++){
        const h=k*drop/pieces-lift,H=(k+1)*drop/pieces
@@ -751,7 +803,11 @@ function rimIvy(scene){
          const w=width*(1-.36*f)/r*.5
          const a=t+sin(j+m*1.8)*.0016
          for(const s of [-1,1]){
-           points.push(...pt(a+s*w,rim+s*.081*sin(j),y-m))
+           // Along the angled gate cheek the creepers follow a plane
+           // rather than the annular fascia above the boarding platform.
+           const q=kind===3?[a*r+s*w*r,8.29-m,122.29-.754*m-offset]:radial(a+s*w,rim+s*.081*sin(j),y-m)
+           if(outer)q[2]+=railSetback(a+s*w,max(10.48,y-m))
+           points.push(...q)
            uv.push(u+.125+s*.124,.999-.998*f)
          }
          if(i){
@@ -763,6 +819,10 @@ function rimIvy(scene){
    }
  }
  for(const a of [-.83,-.56,-.28,.2,.48,.64,.96,1.79,2.47,4.39])spray(a,3.6+rnd()*2.3,7+rnd()*8,0)
+ for(const [a,w,h] of [[-.177,3.9,12.4],[-.15,2.32,9.44],[-.128,2.3,4.7],[-.037,1.6,2.7],[.011,3.2,4.22],[.087,1.44,2.4],[.157,3.1,8.4]])
+   spray(a,w,h,0)
+ spray(-7.37/86,3.11,7.09,3)
+ spray(-8.91/86,1.52,5.65,3)
  for(const i of [5,6,23,26,37,49,57,58,69,78,90,103,121])spray((i+.5)*arc,3.43,2.6+rnd()*1.48,1)
  for(const i of [3,7,19,28,29,35,41,62,68,83,91,93,99,106,124])spray((i+.5)*arc,2+rnd()*1.28,2+rnd()*2.83,2)
  const geo=new T.BufferGeometry()

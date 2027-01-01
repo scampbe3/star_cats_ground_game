@@ -362,7 +362,8 @@ function interruptGuard(){
  g.guardPose=g.blockFlash=g.perfectFlash=0
 }
 function toggleHolster(){
- if(g.slash||g.roll||g.dash||g.climb||eq.throwing)return
+ if(g.roll||g.dash||g.climb||eq.throwing)return
+ if(queueLightSwap('holster')||g.slash)return
  interruptGuard()
  interruptBlade(g)
  cancelCharge()
@@ -385,13 +386,42 @@ function selectPrimary(index){
  g.taps.length=0;g.slash=g.chain=null;player.setPrimary(index)
  if(g.capacity&&!g.ammo)reload()
 }
+const swapTail=.075
+const inSwapTail=s=>s.spec.seconds-s.time<=swapTail+1e-8
+// The opener finishes on the left. A late swap can leave the combo
+// immediately, but must bring the blade back to the right before stowing it.
+function queueLightSwap(target){
+ const s=g.slash
+ if(s?.kind==='light'&&inSwapTail(s)){
+   interruptBlade(g)
+   g.bladeExit.settle=s.spec.settle
+ }
+ const exit=g.bladeExit
+ if(exit?.kind!=='light'||!exit.settle)return false
+ g.taps.length=0;g.chain=null
+ exit.swapTo=target
+ return true
+}
 // Keep 1 as the shotgun/katana shortcut. 3 toggles the pistol and
 // its preceding selection. Wheel down visits all three in order.
 function swapSlot(secondary,index=g.primary===0?1:0){
  if(secondary)g.secondary=1-g.secondary
- else if(g.slash)return
- else selectPrimary(index)
+ else{
+   const s=g.slash
+   // Breaker's blade keeps hitting after the forward step ends.
+   if(s&&s.u<=(s.spec.hitEnd??s.spec.end))return false
+   if(s&&!inSwapTail(s)){
+     // Catch a press as the blade reverses, but let it return toward
+     // guard before drawing. Interrupting the cut discards its request.
+     if((s.kind!=='sweep'&&s.kind!=='medium')||s.spec.seconds-s.time>swapTail+.06+1e-8)return false
+     s.swapTo=index
+     return true
+   }
+   if(queueLightSwap(index))return true
+   selectPrimary(index)
+ }
  audio.play('swap',secondary?-.12:.12)
+ return true
 }
 function wheelSlot(e){
  if(mode!=='play'||player.death||!e.deltaY)return
@@ -402,8 +432,10 @@ function wheelSlot(e){
  if(e.deltaMode===0&&abs(e.deltaY)<60&&g.lastWheel===up&&e.timeStamp-g.wheelStamp<135){
    g.wheelStamp=e.timeStamp;return
  }
- g.lastWheel=up;g.wheelStamp=e.timeStamp
- swapSlot(up,(g.primary+1)%primaryStats.length)
+ // An early scroll during a cut must not swallow a later valid detent.
+ if(swapSlot(up,(g.primary+1)%primaryStats.length)){
+   g.lastWheel=up;g.wheelStamp=e.timeStamp
+ }
 }
 function reload(){
  if(g.holstered||!g.capacity||g.reload||g.ammo===g.capacity||g.climb||g.dash||eq.throwing)return
@@ -645,6 +677,13 @@ function movePlayer(dt){
  const dir=V(-sin(g.yaw),0,-cos(g.yaw)),right=V(cos(g.yaw),0,-sin(g.yaw))
  const shifted=!!(keys.ShiftLeft||keys.ShiftRight)
  if(!g.roll)advanceBlade(g,dt,dir,busy,audio,!!(f||s))
+ if(g.slash?.swapTo!=null&&inSwapTail(g.slash))swapSlot(false,g.slash.swapTo)
+ const exit=g.bladeExit
+ if(exit?.swapTo!=null&&exit.settle&&!busy&&g.time-exit.start>=exit.settle){
+   g.bladeExit=null
+   if(exit.swapTo==='holster')toggleHolster()
+   else swapSlot(false,exit.swapTo)
+ }
  if(g.slash?.kind==='lunge')exertion=dt
  if(!shifted)g.sprintBlocked=false
  else if(trigger||fire&&!g.primary||f>0&&g.stamina===0)g.sprintBlocked=true
@@ -1118,7 +1157,11 @@ function events(){
  canvas.onmousedown=e=>{
    if(mode!=='play'||player.death||g.ladder)return
    if(!document.pointerLockElement)canvas.requestPointerLock?.()?.catch(()=>{})
-   if(g.holstered&&e.button!==2){e.preventDefault();return}
+   if(g.holstered&&e.button!==2){
+     e.preventDefault()
+     if(e.button===0)toggleHolster()
+     return // Drawing consumes the press, even if held through the animation.
+   }
    if(e.button===0&&!fire){
      fire=true
      if(g.roll>rollBuffer)return

@@ -293,19 +293,19 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
      ["Rain Gate - Return",[-67.55,6.45,-218.88],[-45,8,-225.66],63],
      ["Rain Gate - Pipes",[-89.8,6.16,-221.4],[-98,11.2,-231.2],47],
      ["Clock Hall - Clock",[-1.98,3.94,-101.5],[-2.05,10.23,-79.52],58],
-     ["Clock Hall - Tree",[-5.72,3.44,-16.47],[1.9,5.42,-26.61],58],
+     ["Clock Hall - Tree",[-9.62,3.22,-15.87],[-3.64,4.85,-26.92],54],
      ["Clock Hall - Breach",[17,4,-26],[-1,7.71,-28.1],67],
      ['West Cut',[-3.3,4.18,-99.3],[-23,6.64,-100.3],60],
      ['West Cut - Promenade',[-56.34,6.81,-105.13],[-65.93,2.89,-132.62],50],
      ['West Cut - Courtyard',[-50.5,6.21,-120.99],[-68.12,6.63,-120.99],47],
      ['West Cut - Return',[-56.95,6.25,-159.3],[-48,9,-134],65],
-     ['Coastal Paving',[-1.5,2.67,3.56],[3,3.25,24],62],
+     ['Coastal Paving',[-5.5,2.67,3.56],[3,3.25,24],62],
      ['Lantern Court - Quay',[-162,6,-215],[-182,11,-229],64],
      ['Cableway Court - Ramp',[-7.24,5.67,-229.52],[-10.5,8.28,-245.1],65],
-     ['Clock Hall - Gallery',[-11.32,15.78,-56.22],[31,15.86,-57.01],61],
+     ['Clock Hall - Gallery',[-16.2,12.2,-57.9],[15,12.15,-57.01],61],
      ['Cloudbank',[16.7,6.7,-103.8],[.5,11.3,-134],46],
      ['Cloudbank - Tunnel Exit',[2.1,5.45,-149],[2.1,6.74,-189],56],
-     ['Cloudbank - Upper Bridge',[5.15,15.78,-154],[17,17,-195],58],
+     ['Cableway Court - Tram Walk',[21,16.12,-193.5],[34.82,15.41,-173.74],62],
      ['Cableway Court',[-9.3,7.15,-206],[-5,11.65,-236],68],
      ['The Last Tap',[-6.68,5.97,-190.18],[-22,11.31,-203.9],71],
      ['Rain Gate',[-50.5,7.8,-218.6],[-111,29.8,-245],68],
@@ -314,10 +314,10 @@ const {chromium}=require('playwright-core'),path=require('node:path'),{pathToFil
      ['Cloudbank - Coastal Path',[14.8,3,-77],[7,7.3,-119],51],
      ['Cloudbank - Roof Terrace',[4.68,15.8,-138.68],[12,15.7,-132.5],60],
      ['The Listening Array',[16.2,2.58,25.2],[8.4,6.46,-7.5],47],
-     ['Clock Hall',[-4.4,3.45,-6.5],[-3.8,7.38,-31],66],
-     ['Clock Hall - Tram',[35.98,15.68,-45.91],[41.62,15.58,-53.6],61],
+     ['Clock Hall',[-6.78,3.5,-5.27],[-6.63,6.88,-32],66],
+     ['Clock Hall - Tram',[35.98,12.08,-45.91],[41.62,11.98,-53.6],61],
      ['Clock Hall - Track',[78,28,-22],[12,9,-44],59],
-     ['Clock Hall - Arena',[-1.1,3.61,21.25],[-3.15,9.32,0],54]
+     ['Clock Hall - Arena',[-5.5,3.61,21.25],[-5.5,9.32,0],54]
    ]){
      await p.evaluate(({name,position,look,fov,trigger})=>{
        if(/^(Outer Fields|Rolling Plains|Long Common|Dry Season)/.test(name)){

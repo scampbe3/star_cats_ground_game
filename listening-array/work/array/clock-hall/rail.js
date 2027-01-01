@@ -1,52 +1,143 @@
-// East is +X. All walking surfaces line up at the +14 m gallery datum.
+import {terminalTracks} from '../station-tracks.js'
+import {footbridge} from './footbridge.js'
+import {platformRoof} from './platform-roof.js'
+import {fallenSpan} from './fallen-span.js'
+// Both surviving ends are level with the tram threshold.
+// Only the two approaches to the platform follow the changing shore.
 import {handrail as guard} from '../incline.js'
-export function railway(solid,k){
+import {ground,coastEdge,cloudPath} from '../heights.js'
+import {deckY} from './levels.js'
+
+const trackY=deckY-.44
+const piers=[-97,-81,-66,-48,-34,-25.3,-4.7,8]
+const brokenEnds=[[-105,-1],[-24,1],[-6,-1],[14,1]]
+
+// Average the strip between the coast path and cliff lip over 24 m.
+// This rejects small bumps in the meadow and the crenellated rock edge.
+// Limit the steep north shoulder to 1 in 10 and ease the first six metres
+// out of the level stop. Coordinates here describe the top of the steel.
+function shore(z){
+ let total=0
+ for(let s=z-12;s<=z+12;s+=2){
+   const x=cloudPath(s),dx=(coastEdge(s)-2-x)/5
+   for(let i=0;i<=5;i++)total+=ground(x+dx*i,s)
+ }
+ return total/78
+}
+const shoreAtStop=shore(-57)
+function grade(z){
+ const d=Math.max(0,-69-z,z+45)
+ if(!d)return trackY
+ const bound=.1*(d<6?d*d/12:d-3)
+ return trackY+Math.min(bound,Math.max(-bound,shore(z)-shoreAtStop))
+}
+// Short chords give identical crests on the mesh, guard rails and foot
+// contacts. There are no colliders or longitudinal faces in the lost span.
+const spans=[
+  [...Array.from({length:13},(_,i)=>-105+i*3),...Array.from({length:8},(_,i)=>-45+i*3)],
+  Array.from({length:9},(_,i)=>-6+i*2.5)
+].map(zs=>zs.map(z=>[z,grade(z)]))
+export function railHeight(z){
+ for(const span of spans){
+   if(z<span[0][0]||z>span.at(-1)[0])continue
+   for(let i=1;i<span.length;i++){
+     const [a,y]=span[i-1],[b,Y]=span[i]
+     if(z<=b)return y+(Y-y)*(z-a)/(b-a)
+   }
+ }
+ return NaN
+}
+
+const stone=0xdacdb3, cap=0xffedce, dark=0x26393c, red=0xc8452e, brass=0xffb435
+const cream=0xffefcf, teak=0xa46739, teal=0x15565b, glass=0x214650, steel=0x819595
+
+function track(solid,k){
+ for(const span of spans){
+   const first=span[0][0],last=span.at(-1)[0]
+   for(let i=1;i<span.length;i++){
+     const [n,y]=span[i-1],[s,Y]=span[i],stop=n===-69
+     if(solid){
+       function surface(x,w,base,top){
+         // Sample the same surface on either side of the capsule overlap.
+         const slope=(_,z)=>railHeight(Math.max(first,Math.min(last,z)))+top
+         solid(x-w/2,x+w/2,Math.min(y,Y)+base,Math.max(y,Y)+top,n,s,{step:true,incline:slope})
+       }
+       surface(42,5.3,-1.41,-.43)
+       surface(42,2.51,-.43,-.265)
+       for(const d of [-1,1]){
+         surface(42+d*2.43,.44,-.48,-.14)
+         surface(42+d*.735,.18,-.28,0)
+         if(!stop||d>0){
+           const x=42+d*2.495
+           guard(solid,[x,y+.93,n],[x,Y+.93,s])
+         }
+       }
+       continue
+     }
+     // Shear the ends vertically so successive cross-sections meet flush.
+     function strip(x,w,lo,hi,color,mat='iron'){
+       const l=x-w/2,r=x+w/2
+       const a=[l,y+lo,n],b=[r,y+lo,n],c=[r,y+hi,n],d=[l,y+hi,n]
+       const e=[l,Y+lo,s],f=[r,Y+lo,s],g=[r,Y+hi,s],h=[l,Y+hi,s]
+       const side=p=>k.face(p,color,mat)
+       side([h,g,c,d]);side([a,b,f,e]);side([a,e,h,d]);side([f,b,c,g])
+       if(i===1)side([b,a,d,c])
+       if(i===span.length-1)side([e,f,g,h])
+     }
+     strip(42,5.3,-1.28,-.48,stone,'shell')
+     strip(42,3.84,-1.41,-1.17,dark)
+     strip(42,3.77,-.49,-.43,0x706657)
+     for(const d of [-1,1]){
+       strip(42+d*.735,.14,-.28,-.12,dark)
+       strip(42+d*.735,.18,-.12,0,steel)
+       strip(42+d*2.65,.025,-.705,-.535,red)
+       strip(42+d*2.43,.44,-.48,-.14,cap)
+       if(stop&&d<0)continue
+       const x=42+d*2.495,count=Math.ceil((s-n)/3)
+       strip(x,.058,.311,.369,dark)
+       strip(x,.106,.872,.978,brass)
+       for(let j=0;j<=count;j++){
+         if(!j&&i>1&&!(d<0&&n===-45))continue
+         const z=n+(s-n)*j/count,h=y+(Y-y)*j/count
+         k.slab(x-.041,x+.041,h-.14,h+.92,z-.041,z+.041,dark,'iron')
+       }
+     }
+   }
+   if(!k)continue
+   // Continuous sleeper pitch across changes of grade.
+   for(let z=first+.55;z<last-.12;z+=.95){
+     const h=railHeight(z)
+     k.slab(40.745,43.255,h-.446,h-.265,z-.12,z+.12,0x9b8268,'iron')
+   }
+ }
+}
+
+export function railway(solid,k,ivy){
+ k?.group('clockRail')
+ track(solid,k)
+ footbridge(solid,k)
+ fallenSpan(solid,k)
+ parkedTram(solid,k,42,deckY,-57)
+ terminalTracks(solid,k,railHeight(-105),railHeight(14),parkedTram)
+ platformRoof(solid,k,ivy)
  if(solid){
-   solid(11,35.5,13.4,14,-59,-55,{step:true})
-   solid(35.5,40.6,12.6,14,-69,-45,{step:true})
+   solid(35.5,40.6,deckY-1.4,deckY,-69,-45,{step:true})
    for(const d of [-1,1]){
-     const z=-57+1.92*d,q=-57+11.92*d
-     guard(solid,[11,15.08,z],[35.58,15.08,z])
-     guard(solid,[35.58,15.08,z],[35.58,15.08,q])
-     guard(solid,[35.58,15.08,q],[40.5,15.08,q])
+     const z=-57+1.92*d,q=-57+11.92*d,h=deckY+1.08
+     guard(solid,[35.58,h,z],[35.58,h,q])
+     guard(solid,[35.58,h,q],[40.5,h,q])
    }
-   for(const z of [-65.8,-61.4,-52.6,-48.2])solid(35.96,36.34,14,18,z-.16,z+.16,{cameraPass:true})
-   solid(35.8,40.5,17.82,18.17,-65.92,-48.08)
-   for(const [n,s] of [[-105,-24],[-6,14]]){
-     solid(39.35,44.65,12.28,13.13,n,s,{step:true})
-     solid(40.75,43.25,13.13,13.295,n,s,{step:true})
-     for(const x of [39.57,44.43])solid(x-.22,x+.22,13.08,13.42,n,s,{step:true})
-     if(n< -90)for(const [a,b] of [[-69,-64.33],[-49.67,-45]])solid(40.56,40.98,13.06,13.67,a,b,{step:true})
-     for(const x of [41.265,42.735])solid(x-.08,x+.08,13.295,13.56,n,s,{step:true})
-     guard(solid,[44.49,14.49,n],[44.49,14.49,s])
-     for(const [a,b] of n<-90?[[n,-69],[-45,s]]:[[n,s]])guard(solid,[39.51,14.49,a],[39.51,14.49,b])
+   for(const [a,b] of [[-69,-64.33],[-49.67,-45]])solid(40.56,40.98,deckY-.94,deckY-.33,a,b,{step:true})
+   for(const z of piers){
+     const x=z===-66||z===-48?39.9:42
+     solid(x-.95,x+.95,-15,railHeight(z)-.96,z-1,z+1)
    }
-   const body=(x,X,y,Y,a,b,flags)=>solid(42+x,42+X,14+y,14+Y,-57+a,-57+b,flags)
-   body(-1.32,1.32,-.23,.084,-7.22,7.22,{step:true})
-   body(-1.32,1.32,2.57,2.89,-6.55,6.55)
-   body(1.22,1.35,.08,2.64,-7.25,7.25)
-   for(const [a,b] of [[-7.25,-.91],[.91,7.25]]){
-     body(-1.35,-1.18,.02,2.57,a,b)
-     for(const x of [-1.17,.55])body(x,x+.62,.08,.72,a<0?-5.8:2,a<0?-2:5.8,{cameraPass:true})
-   }
-   for(const z of [-7.21,7.21])body(-1.32,1.32,0,2.74,z-.22,z+.22)
-   for(const z of [-6.55,6.55])body(-1.23,1.23,0,1.25,z-.47,z+.47)
-   for(const z of [-97,-81,-66,-48,-34,-24,-6,8]){const x=z===-66||z===-48?39.9:42;solid(x-.95,x+.95,-15,12.6,z-1,z+1)}
    return
  }
- k.group('clockRail')
  function box(group,x,y,z,w,h,d,c){
-   k.slab(x-w*.5,x+w*.5,y-h*.5,y+h*.5,z-d*.5,z+d*.5,c,group==='bridge'&&w===24.5&&h===.60||h===.14?'floor':c===0xffdb74||c===0xffd689?'lit':w>1&&d>1&&h>.3?'shell':'iron')
+   k.slab(x-w*.5,x+w*.5,y-h*.5,y+h*.5,z-d*.5,z+d*.5,c,h===.14?'floor':c===0xffdb74||c===0xffd689?'lit':w>1&&d>1&&h>.3?'shell':'iron')
  }
  function bar(g,a,b,w,c){k.beam(a,b,w*.7071,c,w>1?'shell':'iron',4,true)}
- function poly(g,pts,c){k.face(pts,c,'iron');k.face(pts.slice().reverse(),c,'iron')}
- function cyl(g,x,y,z,r,w,c,axis,n){
-   const q=d=>[x+(axis==='x'?d:0),y,z+(axis==='z'?d:0)]
-   k.beam(q(-w*.5),q(w*.5),r,c,'iron',n,true)
- }
-
-  const stone=0xdacdb3, cap=0xffedce, dark=0x26393c, red=0xc8452e, brass=0xffb435;
-  const cream=0xffefcf, teak=0xa46739, teal=0x15565b, glass=0x214650, steel=0x819595;
   const deck=(x,y,z,w,h,d,c)=>box('rail',x,y,z,w,h,d,c);
   const beam=(a,b,w,c)=>bar('rail',a,b,w,c);
 
@@ -58,92 +149,85 @@ export function railway(solid,k){
       bar(group,[x1,surface+h,z1],[x2,surface+h,z2],w,c);
   }
 
-  // The lost span has real, disconnected deck ends. The supports sit just back
-  // from the breaks, rather than extending a deck face through the water gap.
-  for (const [lo,hi] of [[-105,-24],[-6,14]]) {
-    const z=(lo+hi)/2, len=hi-lo;
-    deck(42,12.68,z,5.3,.8,len,stone);
-    deck(42,12.27,z,3.84,.24,len,dark);
-    deck(42,13.10,z,3.77,.06,len,0x706657);
-    for (let k=lo+.55;k<hi-.1;k+=.95) deck(42,13.21,k,2.51,.17,.24,0x9b8268);
-    for (const d of [-1,1]) {
-      deck(42+d*.735,13.42,z,.14,.28,len,dark);
-      deck(42+d*.735,13.544,z,.18,.04,len,steel);
-      deck(42+d*2.65,12.94,z,.025,.17,len,red);
-      deck(42+d*2.43,13.25,z,.44,.34,len,cap);
-    }
-    handrail('rail',44.495,lo,44.495,hi,13.42);
-    for (const [a,b] of lo===-105 ? [[lo,-69],[-45,hi]] : [[lo,hi]])
-      handrail('rail',39.505,a,39.505,b,13.42);
-  }
-  for (const [z,d] of [[-24,1],[-6,-1],[-105,-1],[14,1]]) {
-    for (const x of [41.265,42.735])
-      beam([x,13.42,z],[x+.04*d,13.29,z+d*.7],.13,dark);
-    for (let i=0;i<7;i++) {
-      const x=40.15+.58*i;
-      beam([x,13.05,z],[x+.15,12.69+(i%3)*.12,z+d*(.57+.22*(i%4))],.052,0x823e2b);
+  for(const [z,d] of brokenEnds){
+    const h=railHeight(z)
+    for(const x of [41.265,42.735])
+      beam([x,h-.14,z],[x+.04*d,h-.27,z+d*.7],.13,dark)
+    for(let i=0;i<7;i++){
+      const x=40.15+.58*i
+      beam([x,h-.51,z],[x+.15,h-.87+(i%3)*.12,z+d*(.57+.22*(i%4))],.052,0x823e2b)
     }
   }
-  for (const z of [-97,-81,-66,-48,-34,-24,-6,8]) {
-    const wide=z===-66 || z===-48;
-    const outer=wide?35.95:40.15;
-    const x=(outer+43.85)/2;
-    deck(x,-4.24,z,1.72,22.52,1.9,stone);
-    deck(x,-13.76,z,2.12,2.14,2.3,0x7e9685);
-    deck(x,6.77,z,1.88,.53,2.02,cap);
-    deck(x,12.26,z,43.85-outer+.84,.70,2.14,stone);
-    for(const tip of [outer,43.85]) {
-      beam([x,6.79,z],[tip,12.18,z],1.42,stone);
-      for (const f of [-1,1]) {
-        const zz=z+f*.721;
-        beam([x,6.88,zz],[tip,12,zz],.29,red);
+  // Keep each footing in the sea. Only the stem length and the height
+  // of its fork change as the rails climb towards the headlands.
+  for(const z of piers){
+    const h=railHeight(z)
+    const wide=z===-66||z===-48
+    const outer=wide?35.95:40.15
+    const x=(outer+43.85)/2
+    const foot=-15.5,top=h-6.54
+    deck(x,(foot+top)/2,z,1.72,top-foot,1.9,stone)
+    deck(x,-13.76,z,2.12,2.14,2.3,0x7e9685)
+    deck(x,h-6.79,z,1.88,.53,2.02,cap)
+    deck(x,h-1.30,z,43.85-outer+.84,.70,2.14,stone)
+    for(const tip of [outer,43.85]){
+      beam([x,h-6.77,z],[tip,h-1.38,z],1.42,stone)
+      for(const f of [-1,1]){
+        const zz=z+f*.721
+        beam([x,h-6.68,zz],[tip,h-1.56,zz],.29,red)
       }
     }
   }
-  // Bridge meets the landward edge of the platform. The railings are split
-  // exactly where the two walking surfaces meet.
-  box('bridge',23.25,13.70,-57,24.5,.60,4,stone);
   for (const d of [-1,1]) {
-    box('bridge',23.25,13.22,-57+d*1.58,24.5,.38,.38,dark);
-    box('bridge',23.25,13.64,-57+d*2,24.5,.14,.018,red);
-    handrail('bridge',11,-57+d*1.91,35.58,-57+d*1.91,14);
-    handrail('rail',35.58,-57+d*2,35.58,-57+d*11.91,14);
-    handrail('rail',35.58,-57+d*11.91,40.48,-57+d*11.91,14);
+    handrail('rail',35.58,-57+d*2,35.58,-57+d*11.91,deckY);
+    handrail('rail',35.58,-57+d*11.91,40.48,-57+d*11.91,deckY);
   }
-  deck(38.05,13.24,-57,5.1,1.24,24,stone);
-  deck(38.05,13.93,-57,5.11,.14,24.01,cap);
-  deck(35.494,13.63,-57,.025,.15,24,red);
-  deck(40.24,14.012,-57,.2,.024,23.8,brass);
-  // Cantilevered glass canopy with an open centre bay at the bridge landing.
-  for(const z of [-65.8,-61.4,-57,-52.6,-48.2]) {
-    if (z!==-57) {
-      deck(36.15,16,z,.18,4,.18,red);
-      deck(36.15,14.24,z,.37,.48,.37,stone);
-      beam([36.15,16.78,z],[37.54,17.94,z],.14,red);
-    }
-    beam([35.8,18.04,z],[40.45,17.84,z],.14,red);
-  }
-  for(let i=0;i<9;i++) {
-    const z=-65.8+2.2*i;
-    beam([35.77,18.13,z],[40.48,17.93,z],.085,teal);
-    if(i===8) break;
-    const pane=(a,b)=>[35.8+4.65*a,18.12-.2*a,z+2.2*b]
-    if(i===1||i===4||i===7){
-      const edge=[pane(.08,0),pane(.32,.36),pane(.38,.19),pane(.58,.68),pane(.71,.61),pane(.8,1)]
-      for(let j=1;j<edge.length;j++)poly('rail',[pane(0,.9),edge[j-1],edge[j]],0x76a19f)
-      poly('rail',[pane(1,.2),pane(1,1),pane(.88,1)],0x8cb5bd)
-      k.line(edge,.034,0xc9f3ec)
-    }else poly('rail',[pane(0,0),pane(1,0),pane(1,1),pane(0,1)],i%3===0?0x83b8bb:0x99c9c5);
-  }
-  for (const [x,y] of [[35.82,18.06],[40.44,17.86]]) deck(x,y,-57,.14,.26,17.84,teal);
+  deck(38.05,deckY-.76,-57,5.1,1.24,24,stone);
+  deck(38.05,deckY-.07,-57,5.11,.14,24.01,cap);
+  deck(35.494,deckY-.37,-57,.025,.15,24,red);
+  deck(40.24,deckY+.012,-57,.2,.024,23.8,brass);
 
   // A low kerb below the platform lets Rose step back from the track.
-  for(const [a,b] of [[-69,-64.33],[-49.67,-45]])deck(40.77,13.37,(a+b)/2,.42,.60,b-a,dark)
-  // Double-ended coastal tram. Local +Z and -Z are the two tapered cab ends.
-  const b=(x,y,z,w,h,l,c)=>box('tram',42+x,13.48+y,-57+z,w,h,l,c);
-  const pt=([x,y,z])=>[42+x,13.48+y,-57+z];
-  const face=(pts,c)=>poly('tram',pts.map(pt),c);
-  const line=(a,d,w,c)=>bar('tram',pt(a),pt(d),w,c);
+  for(const [a,b] of [[-69,-64.33],[-49.67,-45]])deck(40.77,deckY-.63,(a+b)/2,.42,.60,b-a,dark)
+}
+
+// Open doors face local -X. The Arena berth turns the whole carriage,
+// including its collision volumes and cabin fittings, a quarter turn.
+function parkedTram(solid,k,cx,platform,cz,crosswise=false){
+ const pt=([x,y,z])=>crosswise?[cx+z,platform+y-.52,cz-x]:[cx+x,platform+y-.52,cz+z]
+ if(solid){
+   const body=(x,X,y,Y,a,b,flags)=>crosswise
+     ?solid(cx+a,cx+b,platform+y,platform+Y,cz-X,cz-x,flags)
+     :solid(cx+x,cx+X,platform+y,platform+Y,cz+a,cz+b,flags)
+   body(-1.32,1.32,-.23,.084,-7.22,7.22,{step:true})
+   // The gold doorstep projects past the body to meet the platform lip.
+   body(-1.495,-1.18,-.105,.065,-.84,.84,{step:true})
+   body(-1.32,1.32,2.57,2.89,-6.55,6.55)
+   body(1.22,1.35,.08,2.64,-7.25,7.25)
+   for(const [a,b] of [[-7.25,-.91],[.91,7.25]]){
+     body(-1.35,-1.18,.02,2.57,a,b)
+     for(const x of [-1.17,.55])body(x,x+.62,.08,.72,a<0?-5.8:2,a<0?-2:5.8,{cameraPass:true})
+   }
+   for(const z of [-7.21,7.21])body(-1.32,1.32,0,2.74,z-.22,z+.22)
+   for(const z of [-6.55,6.55])body(-1.23,1.23,0,1.25,z-.47,z+.47)
+   return
+ }
+ function b(x,y,z,w,h,d,c){
+   const [a,v,t]=pt([x,y,z]),u=(crosswise?d:w)*.5,r=(crosswise?w:d)*.5
+   const lamp=c===0xffdb74||c===0xffd689
+   if(crosswise&&lamp)c=0x565954
+   k.slab(a-u,a+u,v-h*.5,v+h*.5,t-r,t+r,c,lamp&&!crosswise?'lit':w>1&&d>1&&h>.3?'shell':'iron')
+ }
+ const face=(pts,c)=>{
+   const q=pts.map(pt)
+   k.face(q,c,'iron')
+   k.face(q.reverse(),c,'iron')
+ }
+ const line=(a,d,w,c)=>k.beam(pt(a),pt(d),w*.7071,c,'iron',4,true)
+ function cyl(x,y,z,r,w,c,axis,n){
+   const q=d=>pt([x+(axis==='x'?d:0),y,z+(axis==='z'?d:0)])
+   k.beam(q(-w*.5),q(w*.5),r,c,'iron',n,true)
+ }
   b(0,.44,0,2.48,.24,14.18,dark);
   b(0,.565,0,2.5,.078,13.35,0xb99365);
   b(0,3.30,0,2.62,.24,12.96,cream);
@@ -174,8 +258,8 @@ export function railway(solid,k){
     b(0,.38,4.73*d,1.94,.38,3.04,dark);
     for(const s of [-1,1]) {
       for(const offset of [-.84,.84]) {
-        cyl('tram',42+s*.89,13.88,-57+d*4.73+offset,.345,.37,dark,'x',16);
-        cyl('tram',42+s*1.085,13.88,-57+d*4.73+offset,.203,.045,steel,'x',16);
+        cyl(s*.89,.4,d*4.73+offset,.345,.37,dark,'x',16);
+        cyl(s*1.085,.4,d*4.73+offset,.203,.045,steel,'x',16);
       }
       const side=(x,pts,c)=>face(pts.map(([z,y])=>[s*x,y,d*z]),c);
       side(1.32,[[.88,.46],[7.26,.46],[7.55,.88],[7.38,1.45],[.88,1.45]],cream);
@@ -190,9 +274,9 @@ export function railway(solid,k){
       side(1.358,[[3.15,.45],[3.41,.77],[6.09,.77],[6.31,.45]],0x454c48);
       b(1.33*s,.65,4.73*d,.084,.068,2.60,dark);
       for(const f of [-.84,.84]){
-        cyl('tram',42+s*1.27,13.88,-57+d*4.73+f,.31,.105,dark,'x',16);
-        cyl('tram',42+s*1.335,13.88,-57+d*4.73+f,.188,.038,steel,'x',16);
-        cyl('tram',42+s*1.36,13.88,-57+d*4.73+f,.115,.048,0x54483f,'x',12);
+        cyl(s*1.27,.4,d*4.73+f,.31,.105,dark,'x',16);
+        cyl(s*1.335,.4,d*4.73+f,.188,.038,steel,'x',16);
+        cyl(s*1.36,.4,d*4.73+f,.115,.048,0x54483f,'x',12);
       }
       b(s*1.322,3.19,d*3.665,.04,.079,5.65,brass);
       b(s*1.301,1.8,d*.98,.122,2.71,.26,teal);
@@ -241,7 +325,6 @@ export function railway(solid,k){
       b(s*.93,1.094,d*7.59,.415,.113,.025,0xffdb74);
       line([s*.47,1.79,d*7.418],[s*.44,3.096,d*6.616],.049,dark);
     }
-    cyl('tram',42,14.591,-57+d*7.56,.14,.07,brass,'z',18);
+    cyl(0,1.111,d*7.56,.14,.07,brass,'z',18);
   }
 }
-

@@ -212,18 +212,8 @@ function worktop({box,rod,tube,k,hit}){
  rod([x-.421,h+.013,z+.363],[x-.318,h+.012,z+.404],.011,steel)
 }
 
-function scree({k,face,rod}){
+function scree({k,face}){
  const r=random(51042)
- // Small cairns on the path make the turn visible from the bridge road.
- for(const [u,v] of [[-2,4.45],[1.92,10],[-2.24,17.4],[1.7,23.6],[6.6,26.1]]){
-   const [x,,z]=world(u,0,v),h=ground(x,z)-sill
-   for(let i=0;i<3;i++){
-     const w=.303-.066*i,y=h+.13*i
-     rod([u,y-(i?0:.32),v],[u,y+.145,v],w,i===1?0x9e8063:0xb6a387,6,'wall')
-   }
-   rod([u,h+.39,v],[u,h+.65,v],.074,grain,5)
-   rod([u,h+.53,v],[u,h+.64,v],.078,clay,5)
- }
  for(let i=0;i<112;i++){
    const u=(i%2?1:-1)*r(1.1,4.26),v=r(-3.72,6.17)
    if(abs(u)<2.62&&v<3.35)continue

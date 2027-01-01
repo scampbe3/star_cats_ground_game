@@ -36,7 +36,8 @@ export function serviceBays(solid,k,ivy){
  dockBunker(solid,k)
  // Shallow service garage with the roof cast directly into the sea wall.
  wall(-196.23,-190,deck,-7,-208,-207.46,cream)
- wall(-195.78,-190,deck,-7,-193.48,-192.87,cream)
+ const rightWall=-193.48
+ wall(-195.78,-190,deck,-7,rightWall,-192.87,cream)
  solid?.(-196.5,-190,-7.05,2.15,-208.2,-192.66,incline('x',-196.5,-190,-6.41,2.15))
  wall(-191.34,-190,deck,-11.58,-206.53,-201.65,steel,'iron')
  if(!k)return
@@ -102,8 +103,7 @@ export function serviceBays(solid,k,ivy){
    metal(-196.19,-190.15,-7.34,-7.04,z-.24,z+.24,steel)
    slab(-195.8,-190,-10.65,-10.31,z-.34,z+.34,orange,'wall')
  }
- // A compact repair bench, a coiled hose and the standard
- // warm utility fitting. The floor stays open to the slips.
+ // A compact repair bench and the standard warm utility fitting.
  metal(-191.4,-190,-11.59,-11.43,-206.68,-201.48,0xa76a46)
  for(let j=0;j<3;j++){
    const z=-206.42+j*1.59
@@ -122,12 +122,14 @@ export function serviceBays(solid,k,ivy){
  }
  metal(-190.53,-190,-8.95,-8.51,-205.54,-202.4,coal)
  slab(-190.57,-190.53,-8.85,-8.62,-205.31,-202.63,0xffd482,'lit')
+ // Hang both turns of the hose from one clip on the return wall.
+ const hoseX=(-195.78-190)/2
  for(let j=0;j<2;j++){
    const wire=[]
-   for(let i=0;i<=20;i++)wire.push([-190.23-j*.115,-10.13+Math.cos(i*Math.PI/10)*.96,-200.76+Math.sin(i*Math.PI/10)*.613])
+   for(let i=0;i<=20;i++)wire.push([hoseX+.613*Math.sin(i*Math.PI/10),-10.13+.96*Math.cos(i*Math.PI/10),rightWall-.23-j*.115])
    line(wire,.071,coal)
  }
- metal(-190.48,-190,-9.29,-9.1,-200.89,-200.63,orange)
+ metal(hoseX-.13,hoseX+.13,-9.29,-9.1,rightWall-.48,rightWall,orange)
  // A few clumps of salt grass below broken downpipes and beside
  // the workshop. A handful have taken hold on the roof expansion joints.
  let state=89286

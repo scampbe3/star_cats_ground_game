@@ -34,12 +34,45 @@ function coastDepth(field,n){
  return d
 }
 function treatment(x,z){
- // Preserve the hall cove, its old channel face and both stair openings.
+ // Preserve the hall cove and both stair openings.
  const west=smooth(90,150,z)
  const bay=smooth(53,94,z)*smooth(-212,-171,x)
  const gate=z<425?smooth(8,32,abs(x)):1
  const opening=smooth(40,57,-x)*smooth(47,78,z)
  return max(west,bay*opening)*gate
+}
+
+// The original channel turned inland here. Interpolating the submerged
+// bed with the newer headland left a trench between two grassy slopes.
+// Grade across the dry land, from the ridge to the stair beach, before
+// adding the jointed rock face. Keep the waterline and both banks fixed.
+function stairBeach(field){
+ for(let z=60;z<97;z++){
+   const crest=field[cell(-50,z)],beach=field[cell(-25,min(93,z))]
+   const bend=smooth(66,89,z),taper=smooth(60,69,z)*smooth(97,89,z)
+   for(let x=-49;x<-25;x++){
+     const k=cell(x,z),h=field[k]
+     const seam=.72*sin(.41*z+.19*x)+.42*cos(.71*x-.25*z)+.21*sin(.89*z-.53*x)
+     const slope=smooth(-50+6*bend,-25-3*bend,x+seam)
+     const bank=mix(crest,beach,slope)+seam*4*slope*(1-slope)
+     field[k]+=max(0,bank-h)*taper*smooth(-14,-10,h)*smooth(-25,-30,x)
+   }
+ }
+ // Support the cap behind the nose right up to the final fold.
+ for(let z=81;z<97;z++)for(let x=-55;x<-39;x++){
+   const k=cell(x,z),lip=95+.56*sin(x*1.1)
+   const cover=smooth(-55,-51,x)*smooth(-39,-44,x)*smooth(81,90,z)*smooth(lip+1,lip-2,z)
+   const y=16-.4*(x+50)+.52*sin(x*.75+z*.68)
+   field[k]+=max(0,y-field[k])*cover
+ }
+ // Where the turf peels away, wrap the same grey bedrock around the
+ // shoulder. Use the actual grade so grass stays on the flatter ledges.
+ for(let z=64;z<103;z++)for(let x=-66;x<-26;x++){
+   const k=cell(x,z)
+   const slope=.5*hypot(field[k+1]-field[k-1],field[k+W]-field[k-W])
+   const mask=smooth(-66,-54,x)*smooth(-26,-34,x)*smooth(64,72,z)*smooth(103,98,z)
+   faces[k]=max(faces[k],round(255*mask*smooth(.66,1.34,slope)))
+ }
 }
 export function shoreRidge(field,width,farX,north){
  W=width;left=farX;top=north
@@ -69,6 +102,20 @@ export function shoreRidge(field,width,farX,north){
    const rise=max(0,crest-max(foot,field[k]))
    field[k]+=opacity*rise*smooth(2,9,r)
    strata[k]=round(255*opacity*seams(key,z*.6-x*.4,depth))
+ }
+
+ // The first Badlands mesa used to meet the sea in a single tall cut.
+ // Step its outer shoulder down to the tidal cliffs before projecting
+ // them, keeping the sandstone strata exposed around the point.
+ for(let s=1109;s<1200;s++)for(let t=-164;t< -97;t++){
+   const x=offsetX+t,z=offsetZ+s,k=cell(x,z),r=d[k]
+   if(!r||r>38||field[k]<12)continue
+   const fade=smooth(1108,1123,s)*smooth(1200,1160,s)*smooth(-97,-120,t)*smooth(-165,-147,t)
+   const fold=1.7*sin(.19*z+.11*x)+.84*cos(.39*z-.23*x)+.43*sin(.74*x+.33*z)
+   const u=r+fold
+   const ledge=13+.24*r+fold+12*smooth(11,16,u)+14*smooth(18,22,u-.85*sin(.36*z))
+     +11*smooth(23,28,u+1.63*cos(.27*x))+16*smooth(28,35,u)
+   field[k]=mix(field[k],min(field[k],ledge),fade)
  }
 
  // Project from each exterior vertex toward the edge of the upper turf.
@@ -103,6 +150,18 @@ export function shoreRidge(field,width,farX,north){
    faces[k]=round(255*coverage*smooth(1.9,3.7,h-field[k])*smooth(9.1,6.4,r))
  }
  washShoulder(field,d,strata,cell,shelved)
+ stairBeach(field)
+ // The old water channel left a steep, concave notch behind the headland.
+ // Keep the crest and pasture heights and roll the shoulder between them.
+ for(let x=-137;x<=-73;x++){
+   const crest=field[cell(x,63)],base=field[cell(x,88)]
+   const blend=smooth(-137,-118,x)*smooth(-73,-86,x)
+   for(let z=64;z<88;z++){
+     const t=smooth(63,88,z),k=cell(x,z)
+     const slope=mix(crest,base,t)+.8*sin(.34*x+.22*z)*t*(1-t)
+     field[k]=mix(field[k],slope,blend*smooth(63,70,z)*smooth(88,83,z))
+   }
+ }
  layBeds(field,d,W,left,top,faces,fault,offsetX+24)
 }
 

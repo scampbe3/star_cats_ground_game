@@ -4,13 +4,13 @@
 
 Extract the ZIP before opening the game. The image galleries described below can be generated from source with `node array/shots.cjs` and `node array/gallery.cjs` after building.
 
-Open **Star Cats - The Listening Array.html** in Chrome or Edge with WebGL 2 enabled. The 45 Explore starts lead into one continuous offline level. The Dry Dock, War Table and Lower Collar are separate Crosscut test rooms.
+Open **Star Cats - The Listening Array.html** in Chrome or Edge with WebGL 2 enabled. The 46 Explore starts lead into one continuous offline level. The Dry Dock, Launch Vault, War Table, Officers’ Keep and Lower Collar are separate Crosscut test rooms.
 
 ## Harbor interiors
 
 These three Explore shortcuts open in the same coastal level. The rooms are unoccupied and their props are scenery.
 
-- **Ticket Booth** starts beside the service window at Rain Gate. The public passage remains open.
+- **Ticket Booth** starts on the west promenade, facing the service window set into the cliff just left of the striped West Cut gate.
 - **Seaside Workshop** starts in the middle apartment at Lantern Court. Walk through the red curtains to reach the solar balcony and stairs.
 - **Dockside Bunker** starts on the Lantern Docks apron. Walk through the open folding door beside the repair bench to reach the bunks and kitchenette.
 
@@ -25,9 +25,19 @@ These are part of the continuous world. Use the named Explore starts to find the
 * **Research Island** — Take the first left and climb the switchback stairs to the receiver lab. Look beside the hologram for the drafting desk. Sheets hang around the cot under the clock on the far wall.
 * **Bluff Path** — Descend the stairs and follow the flagstones to the pine beside the small signal dish. The ochre canopy shelters a bedroll, a raincoat and a coil of rope.
 * **Rolling Plains** — Go past the second wind vane. Take the narrow right fork lined with poppies and follow it through the hills to the stone steps beside the terraced garden.
-* **Split Wash · Bike** — Take the right fork past the toll booth and follow the high road toward the suspension bridge. Before the first cables, turn right and follow the red-tipped cairns uphill on foot. The radio bench overlooks the crossing.
+* **Split Wash · Bike** — Take the right fork past the toll booth and follow the high road toward the suspension bridge. Before the first cables, turn right and climb the sloping rock shelf to Volt’s cave on foot. The radio bench overlooks the crossing.
 
 After a test build, run `node array/places-test.cjs` from the work directory to check walking routes, shot collision and camera clearance in all six locations.
+
+## Crosscut Launch Vault
+
+Choose **Crosscut · Launch Vault** from the main menu. Rose starts on the overlook facing the launch gate. Walk left or right for the stairs down to the hangar deck. Stay close to the wall with the circular door to reach the upper galleries.
+
+The vault starts with 57 ships in storage and one on the second carrier from the left. Watch it settle into a top berth and the platform close above it. The four carriers then collect 38 more ships from their own lift shafts, adding one ship roughly every 56 seconds. All racks fill from the bottom up. The last delivery normally lands at 35 minutes 54 seconds. The cranes park and the racks stay full until a restart or a new visit.
+
+Rose can cross between the shafts and the first racks. A fall returns her to the overlook. A carrier waits if she is on its empty platform. Look for the spare engine and wing plates along the left wall, coolant and cable on the right, and service equipment beside the outer racks. The gates stay sealed. Press **P** or **Esc** and choose **Main menu** to leave.
+
+After a test build, run `node array/launch-vault-test.cjs` from the work directory to check the racks, carrier, walkways, recovery and scene isolation.
 
 ## Crosscut Lower Collar
 
@@ -36,6 +46,21 @@ Choose **Lower Collar · Rim** to start above the shaft or **Lower Collar · Rin
 To reach the lower ring, step off directly below the observation window onto the broad landing by the lower door. Cross the bridge on the southeast face of the ring. Follow the hall to its left turn, then climb the long ramp. The door at the top opens onto the far side of the same chasm. Follow the copper edge behind the pipe columns to the pressure regulator. Return through the same sliding door. The door below the observation window and the rim entrance stay sealed.
 
 If you miss a landing, Rose returns to the level she last stood on. Press **P** or **Esc** and choose **Restart** to return to your original start, or **Main menu** to leave.
+
+## Crosscut Officers’ Keep
+
+Choose **Crosscut · Officers’ Keep** from the main menu. Walk to either end of the entrance balcony and descend to the quarters. Each side has twelve cabins. Facing the captain’s door, cabins **01** and **08** on the left and **15** and **23** on the right stand open. The other twenty cabins stay shut.
+
+Both lower walkways run the full length of the shaft. Take either staircase down, cross the bridge halfway along if you want to switch sides, then climb the stairs at the far end to the captain’s walk.
+
+The hatches at the two ends of the lower bridge open automatically. Each leads under the cabins to a different part of the Keep, with a return passage to the captain’s walk.
+
+- On the left, follow the tray symbol to the ration counter. Climb the broad steps opposite it and pass through the duty office.
+- On the right, follow the two arrows to the mess and lift well. Stand on the platform and press **E** to ride. If the lift is at the other landing, press **E** beside the call post. The stairs along the inside wall connect the same decks.
+
+Press **E** near the captain’s door to open or close it from either side. Inside, take the stairs on the left past the chart room to the captain’s private quarters and observation window. The high watchtowers, enclosed skybridge and circular entrance remain inaccessible.
+
+A fall into the shaft returns Rose to the balcony. Press **P** or **Esc** and choose **Restart** to reset the captain’s door or **Main menu** to leave.
 
 ## Crosscut war table
 
@@ -77,7 +102,7 @@ Choose **Boat Lift** to start beside the sea steps at the damaged receiving bed.
 
 **Lantern Docks** starts on the middle pier facing the sea steps. All three piers meet at the foot of the wall. Follow the switchback stairs up to Lantern Court, or press **E** beside the piston lift to call it. Step onto the grating and press **E** to ride. The lift stops if you walk underneath it. Step clear to let it finish descending.
 
-**Kestrel** floats across the foot of the middle sea steps, bow to your right. Walk down the steps and press **E** beside the saddle to board. Use **W / S** for throttle and reverse, **A / D** to steer while moving, **Space** to brake and **Shift** for a burst. Use **F** to draw or sheathe the katana. Left-click to cut forward on the right. Left-click again to cut forward on the left. Pull alongside an open dock edge and press **E** to step ashore. Restart from the pause menu to return the skimmer to the middle steps.
+**Kestrel** floats across the foot of the middle sea steps, bow to your right. Walk down the steps and press **E** beside the saddle to board. Use **W / S** for throttle and reverse, **A / D** to steer while moving, **Space** to brake and **Shift** for a burst. Left-click or press **X** to draw the katana. The next two left clicks cut forward on the right and then the left. Press **X** to sheathe it. Pull alongside an open dock edge and press **E** to step ashore. Restart from the pause menu to return the skimmer to the middle steps.
 
 The water between the docks is open. Use the Rain Gate passage above to cross between the courts. If you fall into deep water beside a pier, Rose returns to that side's dock.
 
@@ -97,9 +122,10 @@ Long Common sits in the middle of the wide plain that curves around the arena. C
 * At the **Field Garage**, look beside the battery lockers in the open side bay. Press **E** once to uncover the bike and again to ride. On the first ride it lifts off the red stand. Turn left as you leave the garage to head for the pasture.
 * Hold **W** to accelerate. **A** and **D** steer, **S** brakes and reverses, and **Space** brakes to a stop. Use the mouse to look around. The camera follows the turn when you ride on. Tap **Shift** for two short bursts of power. Give the motor 12 seconds to recover.
 * On foot, press **1** to switch between shotgun and katana. Press **3** to draw the pistol and **3** again to return to your previous weapon. Scroll down to cycle through all three primaries. Press **2** or scroll up to change secondary equipment.
+* You can switch to a gun during the last 75 milliseconds of an on-foot katana swing. Switching cancels any queued follow-up cuts.
 * **Left-click** once per pistol shot. The pistol fires on press, carries 12 rounds and reaches 75 metres. **Middle-click** toggles aim. Press **R** to reload early or let Rose reload automatically when the magazine empties. A reload takes one second. Each gun keeps its own ammo count.
-* Press **X** on foot to stow the current weapon or draw it again. Selecting a weapon while empty-handed draws it.
-* Press **F** on the bike or Kestrel to draw or sheathe the katana. Rose keeps her left hand on the bars. **Left-click** to cut forward on her right and finish with the blade pointing back on her left. **Left-click again** to cut forward on her left and return to her right guard. You can queue both clicks during the draw. Stepping off restores her previous weapon on foot.
+* On foot, **left-click** with empty hands to draw the selected primary. Click again to shoot or strike. **X** still stows or draws the weapon, and selecting a weapon draws it.
+* On the bike or Kestrel, **left-click** or press **X** to draw the katana. Press **X** to sheathe it. Rose keeps her left hand on the bars. **Left-click** to cut forward on her right and finish with the blade pointing back on her left. **Left-click again** to cut forward on her left and return to her right guard. You can queue both clicks during the draw. Stepping off restores her previous weapon on foot.
 * The bike can climb slightly steeper banks than Rose can walk up. It slows under load and eases back when the climb is too steep. Steer across the bank or reverse to take a different line.
 * Ride off a ledge to carry your momentum onto lower ground. If you hit deep water, Rose and the bike return to the last safe stretch of the approach. Release the throttle before setting off again.
 * Press **E** to brake, lower the three landing legs and step off. Find gentler ground if the feet or Rose need more room. The bike stays where you park it until a restart or a new outing. Press **E** nearby to climb back on.
@@ -135,7 +161,13 @@ To take the bike, park it on the deck and dismount. Walk up to the yellow contro
 
 **Drawbridge · Bike** puts you on the near bank with the decks raised. You’ll need to visit the fort before you can cross. The canyon road descends to the last checkpoint and levels off before the bridge. Cross the steel decks and follow the ruts across the 345-metre plain. Just before the crater, a side track leads right through sparse crabgrass to the two ruined houses. Sagging cables link them to a wind pump. Stay on the main track to reach the low lip above the impact basin. Turn right along the near wall and follow the sandy bends down to the dry salt bed, 73 metres below the plain. Four survey stakes survive. Take the same route to climb out.
 
-**Lost Homesteads** and **Crater Rim** start beyond the gorge with the bridge already down, so you can walk back.
+**Forward Camp** starts at the intact front line halfway across the plain. Follow the duckboards along 194 metres of trench to find fourteen covered dugouts, including the signals post, bunk shelter, field kitchen, supply store and repair workshop. Climb the firing steps for a view over the earthworks. The road stays clear for the bike.
+
+The [destroyed camp snapshot](<../Saved assets/Forward Camp - Destroyed.md>) is stored separately for later use.
+
+**Forward Camp**, **Lost Homesteads** and **Crater Rim** start beyond the gorge with the bridge already down, so you can walk back.
+
+After a test build, run `node array/camp-test.cjs` from the work directory to check the trench, crossings, shelters and bike route at 30, 60 and 120 Hz.
 
 **Outer Fields - In Game Gallery.html** includes 37 views of the coast, the settlement, the pasture and the badlands.
 
@@ -213,6 +245,7 @@ Open **Research Island - In Game Gallery.html** for a 95-view tour of the coast 
 | Ore Works | Explore both galleries and ride the lift into the fort. |
 | Bandit Fort · Bike | Walk or ride through the main gate. In the courtyard, climb on the right and cross the catwalk to the captain’s stairs. Press **E** at the console. |
 | Drawbridge · Bike | Visit the fort on the ridge, then ride across the lowered span. |
+| Forward Camp | Explore the dugouts and firing steps along the working front line on the Dusty Plain. |
 | Lost Homesteads | Explore two ruined homes beside a toppled cistern. |
 | Crater Rim | Follow the near wall down to the salt bed and central outcrop. |
 | Far Pasture | Walk through the last grassland toward the red hills. |
@@ -234,12 +267,12 @@ Open **Research Island - In Game Gallery.html** for a 95-view tour of the coast 
 | Mountain grotto | Walk straight ahead to the sealed entrance beneath the overhang. |
 | Rain Gate climb | Cross five gaps underneath the bridge and climb the final ladder into Rose's home. |
 | Weather Room | Walk up to the windows beside the brass telescope. The damaged dish on the horizon is the same one you see from Cracked Cove. |
-| Cloudbank | Turn left to find West Cut. Or climb up to the blue balcony to shoot through the gaps in the glass, then follow the upper bridge while hugging either rail. |
-| Cableway Court | Take the incline beside the broad stairs to the upper gallery. The rear passage now has a guard and a finished facade. The low loop of cable blocks movement. |
+| Cloudbank | Turn left to find West Cut. Climb to the blue balcony for a view over the inlet, or take the lower crossing to Cableway Court. |
+| Cableway Court | Climb both flights to the upper gallery and follow the diagonal walkway to the tram platform beside the maple. |
 | The Last Tap | Take the stairs to the right of the red wheel. Turn left onto its gallery. Walk beneath the plaza arcade across the square to find the tea counter and sleeping alcove. |
 | Rain Gate | From the red maple beside the pipe road, take the steps around the corner to visit the battery workshop. Walk past the capped pipes to the passage through the near pier. Continue to the shorter quay at Lantern Court and look up at the matching broken spans. |
-| Clock Hall | Walk past the yellow tree to Cloudbank or climb the broad staircase on the left. Two short timber seats flank the planter. |
-| Tram gallery | Look inside the red-shuttered booth, then follow the level footbridge to the stranded tram. |
+| Clock Hall | Follow either side of the three yellow trees toward Cloudbank or climb the broad staircase on the left. Look for the broken seats along the windows. |
+| Tram gallery | Step into the dispatch booth to see the gearing in its broken clock wall. The flat footbridge leads to the tram. |
 | Arena Stadium | Use the rail-free stairs or walk along the seating rows. You can jump over the seats. |
 | Drowned Exchange | Walk the central crossing past both hanging displays. Check the cables and vent blocks from the water below. |
 
@@ -276,7 +309,7 @@ Rose's bunk, telescope and kitchenette are decorative. The island visible in the
 3. At either end of the east–west diameter, take the stairs down from the concourse to **Skimmer Cut**. The 17-metre-wide track runs under both island bridges. Look for the wreck in the flooded bend under the timekeepers' box. The lights on the far bend mark the start line. The skimmer is a wreck and cannot be driven.
 4. Cross the bridge facing the main tunnel to the **Drowned Exchange**. Inside the portal, turn left to the lamp and cot. The level central crossing continues between the two fallen screen banks. Take the stairs off one side to the flooded floor or the other to the transformer deck. The far doorway leads to the second bridge back to the stands. You can retrace the whole route on foot.
 
-To visit Cloudbank directly, choose **Start at Cloudbank**. On foot, walk straight through Clock Hall or take the paved fork along the sea wall. The paths meet again below the pines.
+To visit Cloudbank directly, choose **Start at Cloudbank**. On foot, follow the path through Clock Hall or take the paved fork along the sea wall. The paths meet again below the pines.
 
 The left fork climbs to the lower terrace. To balance on the parapet, jump onto the left side of the first stair, walk up the slope and turn left at the landing. Turn right for the corner apartment and its blue-tiled balcony. Continue up the open stairwell for the roof garden and the upper apartments. The right fork runs under the apartments to a headland overlooking the water. Some of the units on the cliff face are closed.
 
@@ -288,20 +321,28 @@ Back on the promenade, follow the ochre line past the pines. The yellow shutters
 
 **Via Cableway Court**
 
-1. From the tunnel under Cloudbank, stay on the paved path and cross the low bridge. The curved bridge from the upper balcony is a second route. Follow the gallery around the corner and descend both flights to the plaza.
+1. From the tunnel under Cloudbank, stay on the paved path and cross the low bridge directly into the plaza.
 2. The red pump wheel marks **the Last Tap**. Turn from the filter and look past the pump stairs to see **Cableway Court**, with the hanging banner, red maple and blue shelter across the square. The two menu starts are different views of this same place. The rail beside the pump now overlooks a deep inlet. Follow the rail around the corner to see the channel continue beneath the low bridge.
 3. Facing the pump, turn left. The ochre line along the waterfront bends through the arcade under the pump house and meets the road to **Rain Gate**. From the plaza, take the road between the pump stairs and the shuttered bays for a shorter route.
 4. Follow the road beside the waterfalls through the illuminated opening in the near tower. **Lantern Court** is on the other side. The porch steps lead to three apartments and their exterior stairs. The quay ends at the first waterfall. All three return routes work on foot.
 
 ## Clock Hall and the coastal tram
 
-From **Explore the coast**, follow the paving to the teal doors below the torn roof. The broad stair inside rises 12.6 metres to the former station booth. Turn right and cross the flat bridge over the sea to the tram. The car is open and stationary. The rails break off offshore.
+From **Explore the coast**, follow the paving to the teal doors below the torn roof. The broad stair in the left wall climbs nine metres to the dispatch booth and the two broken lifts. Turn right at the top and cross the level bridge to the parked tram. You can board the car and walk between the cabs. The track follows the coastal slopes and levels out at the platform. Both ends of the line are broken.
 
-For the broken clock, start at Cloudbank and turn back toward the coast path. Both end doors stand open. The yellow tree marks the breach where the meadow meets the station floor.
+For the broken clock, start at Cloudbank and turn back toward the coast path. The two open doorways frame three yellow trees. The forked tree stands at the edge of the gallery. The middle tree leans toward the stairs, and the last marks the breach where the meadow meets the station floor.
 
-Both ends of the west seating bank lead up to the gallery. You can walk onto the central handprint plate. The terminals and plate are scenery in this exploration build.
+At the top of the stairs, look ahead into the lift shaft. A direct hit during the Fall tore through the arch and roof above the hoist. The broken sill marks the edge of the landing.
+
+On the gallery, follow the worn tram stencil to the bridge or use the side entrance to explore the old dispatch room. The exposed clockwork fills the back wall beside the route console. In the passage along the opposite side of the booth, a smaller counter faces the near lift and a faded tram emblem faces the far one.
 
 Use WASD and the mouse, Shift to sprint and Space to jump. Tap Space again in the air for a boost. H hides Rose for a clean view. Press P or Esc to pause and see the remaining controls. F3 toggles a live report of frame rate, drawing buffer size, draw calls and triangles.
+
+### The two coastal termini
+
+At **Cableway Court**, climb both sets of stairs to the high gallery. Take the branch beside the curve and follow it around the tower to the maple and the damaged platform. The faded three-bar roundel marks the end of the track.
+
+At **Tide Lens**, cross the causeway from the coast and climb the main Arena stairs. Take the opening on the right as you enter the hall. The two flights share one landing. The tram above is open for boarding. Neither terminus has power, and the broken spans still separate them from Clock Hall.
 
 ## Scope
 
@@ -320,7 +361,7 @@ The build writes the offline HTML into the adjacent outputs folder. It also gene
 
 * array/clock-hall/station.js assembles the station and viaduct. The same builders run for the collision grid and the rendered scene. The original hall and chamber modules remain available for reuse outside the active map.
 * array/heights.js supplies the same triangles for the visible land, foot contact and grass. The west cliff meets the hall directly. Its footprint also controls collision at both approaches and cuts away the buried meadow. The coastal sky, sea and distant cliffs use simplified geometry and materials.
-* The roof silhouette and the ray and movement bounds follow the broken edges in array/clock-hall/canopy.js. The station floor is at 1.4 metres. The gallery, bridge and platform share the 14-metre deck level.
+* The roof silhouette and the ray and movement bounds follow the broken edges in array/clock-hall/canopy.js and array/clock-hall/shaft-breach.js. The station floor is at 1.4 metres. The gallery, bridge and platform share the 10.4-metre deck level.
 * array/incline.js describes the heights along sloping rails. The movement code samples the height under Rose's boots while keeping side contact with the railing. The Seed Bank and Resonator Hall use the angle around each building to follow their curved rails.
 * array/cloud-plan.js lays out the Cloudbank terraces, stairs, balcony rails, windows and doors for both rendering and collision. Projectile rays test the frames and individual panes, including their broken edges. The plants, pines and rock outcrops are static batches. The path uses the existing paving texture on the terrain mesh.
 * array/district.js builds the crossings and plaza. The two passes of the same construction functions create visible geometry and collision shapes. The upper walkway uses a continuous curved guard for movement. The camera passes freely over the handrails. The west route in array/cliff-cut.js meets the original waterfront beneath the pump house.
@@ -333,6 +374,7 @@ The build writes the offline HTML into the adjacent outputs folder. It also gene
 * array/highland-plan.js supplies trail elevations, the cabin headland and recovery points. array/ridge-house.js builds the cabin, radio equipment, garden and collision shapes. array/highland.js, array/highland-stone.js and array/highland-garden.js build the mountain, the rock shelves and the dry spring bed. array/grotto-rock.js builds the limestone. array/crosscut/ builds the hull, the shutter mechanisms, the gate and its scan, the underside of the cliff and the damage to the balcony. The dead tree and stump use the bark and branches from array/grotto-trees.js. array/highland-foliage.js controls the patchy change in plant cover, moss and leaf colour from the cabin to the grotto. array/crosscut/collision.js covers the platform, sealed door, roof and debris. The pine overlooking the dish samples the ground height beneath each root. The summit crags use a separate random seed to preserve the rocks along the trail. The trail is divided into sections so distant grass and groves can be skipped. Near the boulders and grotto the ridge hides the lower coast. The buildings and their planting are skipped there and return on the open western rim.
 * model.js keeps one set of weapons on Rose. weapon-exchange.js guides her hands between the shotgun sling, katana sheath and pistol holster. array/shoulder.js checks both sides of the camera path as Rose turns on foot. The camera eases in ahead of solid corners. In array/layout.js, cameraPass: true is a hint for low rails and slender supports. Use cameraPass: 'open' only for genuinely open structures like cage bars and mesh screens. For freestanding props, wrap the matching geometry and collision builders with foreground(build) from array/foreground.js. This marks just their faces within a shared mesh. Foreground props fade to 20% opacity near Rose. The fade extends toward the crosshair in both normal and aimed views and tapers off at the edges. Walls, floors and moving platforms keep their camera collision. Solid equipment still blocks walking, shots and attempts to board a vehicle through it. Rose and her gear fade together when a solid wall forces a close-up.
 * array/fabric.js merges static geometry by material and visibility. array/surfaces.js creates tiled, mipmapped concrete maps once. The meadow uses a shared atlas, frustum tests and distance-based draw ranges.
+* Use the clean, light-responsive `prop` material for new small objects and furnishings. Reserve the large `wall`, `shell` and `floor` textures for architecture. Their grain, cracks and panel seams can make paint, cloth and paper look like wood or concrete. Shape the silhouette and model details at the scale of the object. Check it at player height both up close and from the approach.
 * array/plains-bend.js maps the settlement and the downstream stretch of the road into two separate coordinate systems. Its inverse lets terrain and player movement share the same elevation grid. array/common-bend.js shapes the rounded inlet, the pasture, the south landing and the trail junction. array/hall-ridge.js breaks up the back of the ridge above the plains. array/plains-plan.js defines the grass track and three wind stations. array/plains-cliff.js shapes the banks and limestone shelves along both coasts. array/plains-cove.js builds their seaward faces and samples the same triangles for ground contact. They share a metre grid with the meadow for rendering and foot contact. array/plains-land.js builds the surface, coastal foam outline and distant islands. array/plains.js places the trees and ground cover. Field grass thins in stages out to 252 metres. The dry wash keeps its shorter range. array/plains-vane.js builds the instruments and animates their streamers.
 * array/long-common.js places the settlement. array/common-plan.js describes the sites, paths and occupancy. Each building module supplies both geometry and collision volumes. The entire settlement turns as a unit, including the water, lamps and slopes.
 * array/badlands-plan.js defines the transition out of the pasture, patches of dry grass, the wash and the eroded mesas. array/badlands.js builds the boulders and their collision surfaces. array/badlands-dust.js places pockets of sand and dry grass on sheltered rock.
@@ -378,6 +420,7 @@ With desktop Chrome installed, run these from work after building.
     node array/highland-test.cjs
     node array/banks-test.cjs
     node array/rail-test.cjs
+    node array/tram-test.cjs
     node array/war-table-test.cjs
     node array/perf.cjs 1920 3 1.8
     node array/timing.cjs
@@ -389,7 +432,7 @@ The lamps test covers twilight transitions, held time, the Long Common fixtures,
 
 The daylight test covers sunrise, noon, sunset, midnight, the old lighting boundaries, shared sky and water uniforms, pixel comparisons across the sky seam and moving shadow edges, shadow alignment during travel, pause, time adjustment and holding time during play.
 
-The route test walks Clock Hall in both directions, crosses the breach and tests the stair, gallery, flat bridge, tram entry, recovery and return path at 30, 60 and 120 steps per second. The west cliff test checks both corners on foot, sprinting, dashing and double jumping, as well as the interior aisle. The Cloudbank test walks the coast, all four stair flights, the balconies, roof terrace and lower passage in both directions at 30, 60 and 120 simulation steps per second.
+The route test walks Clock Hall in both directions, crosses the breach and tests the stair, both lift aisles, booth, clock gallery, flat bridge, tram entry, sloping rail, recovery and return path at 30, 60 and 120 steps per second. The west cliff test checks both corners on foot, sprinting, dashing and double jumping, as well as the interior aisle. The Cloudbank test walks the coast, all four stair flights, the balconies, roof terrace and lower passage in both directions at 30, 60 and 120 simulation steps per second.
 
 The district test walks the new west cut, both crossings, the pump stairs, the seaward arcade, the battery workshop and its stairs, the gate passage, the Lantern Court balconies and the return routes at the same three rates. It checks the reserve cell, covers 192 waypoints per rate, including stops at the counter and the shelter, and runs along each rail while turning the camera. No jumps or teleports are used along the routes. Separate checks walk both aisles beside the bench and enter and leave all three Lantern Court apartments. They also check contact with the seat and the concrete return beside the boiler.
 
